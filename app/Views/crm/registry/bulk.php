@@ -1,7 +1,9 @@
 <?php
 use App\Integrations\Registry;
 
-/** @var array $available, $scopes, $counts, $jobs, $ids; bool $testMode */
+/** @var array $available, $scopes, $counts, $jobs, $ids, $filters, $preview, $form; string $scope; bool $testMode */
+$filterQs = http_build_query($filters);
+$total = (int) ($counts[$scope] ?? 0);
 $statusLabel = ['queued' => ['Σε αναμονή', 'badge-muted'], 'running' => ['Σε εξέλιξη', 'badge-info'], 'done' => ['Ολοκληρώθηκε', 'badge-success'], 'cancelled' => ['Ακυρώθηκε', 'badge-warning']];
 ?>
 <div class="page-header">
@@ -21,21 +23,62 @@ $statusLabel = ['queued' => ['Σε αναμονή', 'badge-muted'], 'running' =>
     <?php if ($testMode): ?>
         <div class="alert alert-warning" style="margin-bottom:16px"><?= icon('alert', 16) ?> <span>Δοκιμαστική λειτουργία: οι πελάτες θα πάρουν <strong>ψεύτικα</strong> στοιχεία. Χρησιμοποιήστε τη μόνο σε δοκιμαστικό οργανισμό.</span></div>
     <?php endif; ?>
-    <form method="post" action="<?= url('/crm/registry/bulk') ?>" class="stack" data-confirm="Να ξεκινήσει η μαζική ενημέρωση; Οι αλλαγές γράφονται απευθείας στους πελάτες.">
+    <div class="card reg-pick" style="margin-bottom:16px">
+        <div class="card-header">
+            <div>
+                <h3><?= icon('users', 16) ?> Ποιοι πελάτες</h3>
+                <p class="small muted">Φιλτράρετε όπως στη λίστα πελατών. Μετρούν μόνο πελάτες με ΑΦΜ που βλέπετε.</p>
+            </div>
+            <span class="reg-total"><strong><?= number_el($total) ?></strong> πελάτες θα ενημερωθούν</span>
+        </div>
+        <form class="toolbar" method="get" action="<?= url('/crm/registry/bulk') ?>" data-reg-filters>
+            <?= partial('crm/companies/_filters', $form + ['perPage' => null]) ?>
+            <input type="hidden" name="scope" value="<?= e($scope) ?>" data-reg-scope>
+            <?php if ($ids): ?><input type="hidden" name="ids" value="<?= e(implode(',', $ids)) ?>"><?php endif; ?>
+            <?php if ($filters): ?>
+                <a class="btn btn-ghost btn-sm" href="<?= url('/crm/registry/bulk', ['scope' => $scope] + ($ids ? ['ids' => implode(',', $ids)] : [])) ?>"><?= icon('x', 14) ?> Καθαρισμός φίλτρων</a>
+            <?php endif; ?>
+        </form>
+        <div class="card-body reg-scope">
+            <span class="small muted">Έλεγχος μητρώου:</span>
+            <div class="reg-seg" role="radiogroup" aria-label="Κατάσταση ελέγχου">
+                <?php foreach ($scopes as $sk => $sl): ?>
+                    <label class="<?= $sk === $scope ? 'active' : '' ?>"><input type="radio" name="scope" value="<?= e($sk) ?>" form="reg-bulk-form" <?= $sk === $scope ? 'checked' : '' ?> data-reg-scope-pick>
+                        <?= e($sl) ?> <span class="badge badge-muted"><?= number_el((int) $counts[$sk]) ?></span></label>
+                <?php endforeach; ?>
+            </div>
+        </div>
+        <?php if ($preview): ?>
+            <div class="table-wrap">
+                <table class="table reg-preview">
+                    <thead><tr><th>Πελάτης</th><th>ΑΦΜ</th><th>Πόλη</th><th>Τελ. έλεγχος</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($preview as $p): ?>
+                        <tr>
+                            <td><a href="<?= url('/crm/companies/' . (int) $p['id']) ?>"><?= e($p['name']) ?></a></td>
+                            <td class="mono small"><?= e($p['vat_number']) ?><?= Registry::validAfm(Registry::cleanAfm($p['vat_number'])) ? '' : ' <span class="badge badge-warning" title="Ο ΑΦΜ δεν είναι έγκυρος· θα εμφανιστεί ως σφάλμα">μη έγκυρος</span>' ?></td>
+                            <td class="small"><?= e($p['city'] ?: '—') ?></td>
+                            <td class="small"><?= $p['registry_synced_at'] ? e(format_date($p['registry_synced_at'])) . ((int) $p['registry_active'] === 0 && $p['registry_active'] !== null ? ' <span class="badge badge-danger">ανενεργή</span>' : '') : '<span class="muted">ποτέ</span>' ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-body small muted reg-preview-foot">
+                <?= $total > count($preview) ? 'Εμφανίζονται οι πρώτοι ' . count($preview) . ' από ' . number_el($total) . '.' : 'Όλοι οι πελάτες που θα ενημερωθούν.' ?>
+                <a href="<?= url('/crm/companies') . '?' . e(http_build_query($filters + ['view' => 'list'])) ?>">Άνοιγμα στη λίστα πελατών</a>
+            </div>
+        <?php else: ?>
+            <div class="card-body small muted">Κανένας πελάτης δεν ταιριάζει σε αυτά τα κριτήρια.</div>
+        <?php endif; ?>
+    </div>
+
+    <form method="post" action="<?= url('/crm/registry/bulk') ?>" class="stack" id="reg-bulk-form" data-confirm="Να ξεκινήσει η μαζική ενημέρωση <?= number_el($total) ?> πελατών; Οι αλλαγές γράφονται απευθείας στους πελάτες.">
         <?= csrf_field() ?>
+        <input type="hidden" name="filters" value="<?= e($filterQs) ?>">
         <?php if ($ids): ?><input type="hidden" name="ids" value="<?= e(implode(',', $ids)) ?>"><?php endif; ?>
         <div class="grid grid-3-1">
             <div class="stack">
-                <div class="card">
-                    <div class="card-header"><h3><?= icon('users', 16) ?> Ποιοι πελάτες</h3></div>
-                    <div class="card-body stack">
-                        <?php foreach ($scopes as $sk => $sl): ?>
-                            <label class="radio-row"><input type="radio" name="scope" value="<?= e($sk) ?>" <?= $sk === ($ids ? 'ids' : 'stale') ? 'checked' : '' ?>>
-                                <span><?= e($sl) ?> <span class="badge badge-muted"><?= (int) $counts[$sk] ?></span></span></label>
-                        <?php endforeach; ?>
-                        <p class="small muted" style="margin:0">Μόνο πελάτες που έχουν ΑΦΜ και βλέπετε. Όσοι έχουν μη έγκυρο ΑΦΜ εμφανίζονται ως σφάλμα στα αποτελέσματα.</p>
-                    </div>
-                </div>
                 <div class="card">
                     <div class="card-header">
                         <div><h3><?= icon('list', 16) ?> Ποια πεδία</h3><p class="small muted">Μόνο τα τσεκαρισμένα πεδία αλλάζουν.</p></div>
@@ -64,7 +107,7 @@ $statusLabel = ['queued' => ['Σε αναμονή', 'badge-muted'], 'running' =>
                         <label class="radio-row"><input type="radio" name="mode" value="overwrite"><span><strong>Αντικατάσταση</strong><br><small class="muted">Κάθε διαφορετική τιμή παίρνει την τιμή του μητρώου.</small></span></label>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-primary"><?= icon('refresh', 16) ?> Έναρξη ενημέρωσης</button>
+                <button type="submit" class="btn btn-primary" <?= $total ? '' : 'disabled' ?>><?= icon('refresh', 16) ?> Ενημέρωση <?= number_el($total) ?> πελατών</button>
             </div>
         </div>
     </form>

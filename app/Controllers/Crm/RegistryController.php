@@ -193,33 +193,60 @@ final class RegistryController extends CrmController
 
     // ------------------------------------------------------------------ μαζική ενημέρωση
 
+    /** Παράμετροι φίλτρων της λίστας πελατών που μεταφέρονται στη μαζική ενημέρωση */
+    private const FILTER_KEYS = ['q', 'owner', 'industry', 'city', 'tag', 'ff'];
+
+    private function filterParams(array $src): array
+    {
+        $out = array_intersect_key($src, array_flip(self::FILTER_KEYS));
+        if (isset($out['ff'])) {
+            $out['ff'] = is_array($out['ff']) ? array_filter($out['ff'], [\App\Crm\FieldCatalog::class, 'active']) : [];
+        }
+        return array_filter($out, static fn ($v) => $v !== '' && $v !== null && $v !== []);
+    }
+
+    /**
+     * Πελάτες με ΑΦΜ που ταιριάζουν στα φίλτρα της λίστας πελατών + στην κατάσταση ελέγχου.
+     * Τα φίλτρα διαβάζονται από το $_GET (ίδια λογική με τη λίστα πελατών και τα δικαιώματα ορατότητας).
+     * @return array{0: string, 1: array, 2: array} FROM/WHERE, παράμετροι, δεδομένα φόρμας φίλτρων
+     */
+    private function candidates(string $scope, array $ids = []): array
+    {
+        [$from, $params, $form] = (new CompanyController())->filterQuery();
+        $from .= " AND co.vat_number IS NOT NULL AND co.vat_number <> ''";
+        $from .= match ($scope) {
+            'never' => ' AND co.registry_synced_at IS NULL',
+            'stale' => ' AND (co.registry_synced_at IS NULL OR co.registry_synced_at < NOW() - INTERVAL 30 DAY)',
+            'ids'   => $ids ? ' AND co.id IN (' . implode(',', $ids) . ')' : ' AND 0',
+            default => '',
+        };
+        return [$from, $params, $form];
+    }
+
     /** GET /crm/registry/bulk */
     public function bulk(): void
     {
-        [$s, $p] = $this->scope('owner_id');
         $tid = $this->tid();
-        $count = static fn (string $extra) => (int) db()->value(
-            "SELECT COUNT(*) FROM crm_companies WHERE tenant_id = ? AND deleted_at IS NULL AND vat_number IS NOT NULL AND vat_number <> '' AND {$s} {$extra}",
-            [$tid, ...$p]
-        );
         $ids = $this->idsParam((string) ($_GET['ids'] ?? ''));
-        $scopes = self::SCOPES;
-        $picked = 0;
-        if ($ids) {
-            $picked = $count('AND id IN (' . implode(',', $ids) . ')');
-            $scopes = ['ids' => 'Οι επιλεγμένοι πελάτες'] + $scopes;
+        $scopes = ($ids ? ['ids' => 'Μόνο οι επιλεγμένοι πελάτες'] : []) + self::SCOPES;
+        $counts = [];
+        $form = [];
+        foreach (array_keys($scopes) as $sk) {
+            [$from, $params, $form] = $this->candidates($sk, $ids);
+            $counts[$sk] = (int) db()->value("SELECT COUNT(*) {$from}", $params);
         }
+        $scope = isset($scopes[(string) ($_GET['scope'] ?? '')]) ? (string) $_GET['scope'] : ($ids ? 'ids' : 'stale');
+        [$from, $params] = $this->candidates($scope, $ids);
         view('crm/registry/bulk', [
             'title'     => 'Μαζική ενημέρωση από ΑΑΔΕ & ΓΕΜΗ',
             'available' => array_keys(Registry::available()),
             'scopes'    => $scopes,
+            'scope'     => $scope,
             'ids'       => $ids,
-            'counts'    => [
-                'ids'   => $picked,
-                'all'   => $count(''),
-                'never' => $count('AND registry_synced_at IS NULL'),
-                'stale' => $count('AND (registry_synced_at IS NULL OR registry_synced_at < NOW() - INTERVAL 30 DAY)'),
-            ],
+            'counts'    => $counts,
+            'filters'   => $this->filterParams($_GET),
+            'preview'   => db()->all("SELECT co.id, co.name, co.vat_number, co.city, co.registry_synced_at, co.registry_active {$from} ORDER BY co.name LIMIT 12", $params),
+            'form'      => $form,
             'jobs'      => db()->all(
                 'SELECT j.*, u.name AS user_name FROM crm_registry_jobs j LEFT JOIN users u ON u.id = j.created_by WHERE j.tenant_id = ? ORDER BY j.id DESC LIMIT 15',
                 [$tid]
@@ -237,29 +264,25 @@ final class RegistryController extends CrmController
         $scope = (string) ($_POST['scope'] ?? 'stale');
         $mode = ($_POST['mode'] ?? 'fill') === 'overwrite' ? 'overwrite' : 'fill';
         $pickedIds = $this->idsParam((string) ($_POST['ids'] ?? ''));
+        parse_str((string) ($_POST['filters'] ?? ''), $filterGet);
+        $filters = $this->filterParams($filterGet);
+        $back = '/crm/registry/bulk?' . http_build_query($filters + ($pickedIds ? ['ids' => implode(',', $pickedIds)] : []));
         if (!$sources || !$fields || !(isset(self::SCOPES[$scope]) || ($scope === 'ids' && $pickedIds))) {
             Session::toast('error', !$sources ? 'Επιλέξτε τουλάχιστον μία ρυθμισμένη πηγή.' : 'Επιλέξτε τουλάχιστον ένα πεδίο.');
-            redirect('/crm/registry/bulk');
+            redirect($back);
         }
         $running = db()->value("SELECT id FROM crm_registry_jobs WHERE tenant_id = ? AND status IN ('queued', 'running') LIMIT 1", [$this->tid()]);
         if ($running) {
             Session::toast('error', 'Υπάρχει ήδη εργασία σε εξέλιξη· ολοκληρώστε ή ακυρώστε την πρώτα.');
             redirect('/crm/registry/jobs/' . (int) $running);
         }
-        [$s, $p] = $this->scope('owner_id');
-        $extra = match ($scope) {
-            'never' => 'AND registry_synced_at IS NULL',
-            'stale' => 'AND (registry_synced_at IS NULL OR registry_synced_at < NOW() - INTERVAL 30 DAY)',
-            'ids'   => 'AND id IN (' . implode(',', $pickedIds) . ')',
-            default => '',
-        };
-        $ids = array_map('intval', array_column(db()->all(
-            "SELECT id FROM crm_companies WHERE tenant_id = ? AND deleted_at IS NULL AND vat_number IS NOT NULL AND vat_number <> '' AND {$s} {$extra} ORDER BY name",
-            [$this->tid(), ...$p]
-        ), 'id'));
+        // Τα φίλτρα εφαρμόζονται με την ίδια λογική της λίστας πελατών (διαβάζονται από το $_GET)
+        $_GET = $filters;
+        [$from, $params] = $this->candidates($scope, $pickedIds);
+        $ids = array_map('intval', array_column(db()->all("SELECT co.id {$from} ORDER BY co.name", $params), 'id'));
         if (!$ids) {
             Session::toast('info', 'Δεν βρέθηκαν πελάτες για ενημέρωση με αυτά τα κριτήρια.');
-            redirect('/crm/registry/bulk');
+            redirect($back);
         }
         $jobId = db()->transaction(function () use ($sources, $mode, $fields, $ids) {
             $jobId = (int) db()->insert('crm_registry_jobs', [
@@ -275,7 +298,7 @@ final class RegistryController extends CrmController
             return $jobId;
         });
         Audit::log('crm.registry_bulk_started', 'Μαζική ενημέρωση από ' . implode(', ', array_map(static fn ($s) => Registry::SOURCES[$s], $sources)) . ' · ' . count($ids) . ' πελάτες', 'registry_job', $jobId, [
-            'sources' => $sources, 'mode' => $mode, 'fields' => $fields, 'scope' => $scope,
+            'sources' => $sources, 'mode' => $mode, 'fields' => $fields, 'scope' => $scope, 'filters' => $filters,
         ]);
         redirect('/crm/registry/jobs/' . $jobId);
     }

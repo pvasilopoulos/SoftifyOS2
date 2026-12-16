@@ -25,7 +25,7 @@ $perPage = (int) ($page['perPage'] ?? 25);
             <a class="btn btn-ghost btn-icon-only" href="<?= url('/crm/list-views', ['entity' => 'companies']) ?>" title="Ρυθμίσεις ευρετηρίου" aria-label="Ρυθμίσεις ευρετηρίου"><?= icon('settings', 16) ?></a>
         <?php endif; ?>
         <?php if (can('crm.companies.edit') && App\Integrations\Registry::available()): ?>
-            <a class="btn btn-ghost" href="<?= url('/crm/registry/bulk') ?>" title="Μαζική ενημέρωση πελατών από ΑΑΔΕ & ΓΕΜΗ"><?= icon('refresh', 16) ?> ΑΑΔΕ / ΓΕΜΗ</a>
+            <a class="btn btn-ghost" href="<?= url('/crm/registry/bulk') . ($filtersActive ? '?' . e(http_build_query(array_intersect_key($_GET, array_flip(['q', 'owner', 'industry', 'city', 'tag', 'ff'])))) : '') ?>" title="Μαζική ενημέρωση από ΑΑΔΕ & ΓΕΜΗ των πελατών που ταιριάζουν στα φίλτρα"><?= icon('refresh', 16) ?> ΑΑΔΕ / ΓΕΜΗ</a>
         <?php endif; ?>
         <?php if (can('crm.companies.export')): ?>
             <a class="btn btn-ghost" href="<?= e(url('/crm/companies/export', $_GET)) ?>"><?= icon('download', 16) ?> Εξαγωγή</a>
@@ -38,47 +38,7 @@ $perPage = (int) ($page['perPage'] ?? 25);
 
 <div class="card">
     <form class="toolbar" method="get" action="<?= url('/crm/companies') ?>">
-        <?php if ($f('q')): ?>
-            <div class="search-box">
-                <?= icon('search', 16) ?>
-                <input class="input" type="search" name="q" value="<?= e($_GET['q'] ?? '') ?>" placeholder="Επωνυμία, ΑΦΜ, email, πόλη…" data-autosubmit-delay>
-            </div>
-        <?php endif; ?>
-        <?php if ($f('industry')): ?>
-            <select class="input" name="industry" data-autosubmit><?= list_options('industry', (int) ($_GET['industry'] ?? 0), 'Όλοι οι κλάδοι') ?></select>
-        <?php endif; ?>
-        <?php if ($f('owner')): ?>
-            <select class="input" name="owner" data-autosubmit>
-                <option value="">Όλοι οι υπεύθυνοι</option>
-                <option value="me" <?= ($_GET['owner'] ?? '') === 'me' ? 'selected' : '' ?>>Δικές μου</option>
-                <option value="none" <?= ($_GET['owner'] ?? '') === 'none' ? 'selected' : '' ?>>Χωρίς υπεύθυνο</option>
-                <?php foreach (tenant_members() as $m): ?>
-                    <option value="<?= (int) $m['id'] ?>" <?= (string) ($_GET['owner'] ?? '') === (string) $m['id'] ? 'selected' : '' ?>><?= e($m['name']) ?></option>
-                <?php endforeach; ?>
-            </select>
-        <?php endif; ?>
-        <?php if ($cities && $f('city')): ?>
-            <select class="input" name="city" data-autosubmit>
-                <option value="">Όλες οι πόλεις</option>
-                <?php foreach ($cities as $city): ?>
-                    <option <?= ($_GET['city'] ?? '') === $city ? 'selected' : '' ?>><?= e($city) ?></option>
-                <?php endforeach; ?>
-            </select>
-        <?php endif; ?>
-        <?php if ($allTags && $f('tag')): ?>
-            <select class="input" name="tag" data-autosubmit>
-                <option value="">Όλες οι ετικέτες</option>
-                <?php foreach ($allTags as $t): ?>
-                    <option <?= ($_GET['tag'] ?? '') === $t['name'] ? 'selected' : '' ?>><?= e($t['name']) ?></option>
-                <?php endforeach; ?>
-            </select>
-        <?php endif; ?>
-        <?php if ($f('per_page')): ?>
-            <select class="input input-narrow" name="per_page" data-autosubmit title="Εγγραφές ανά σελίδα">
-                <?php foreach (ListViews::PER_PAGE as $n): ?><option value="<?= $n ?>" <?= $perPage === $n ? 'selected' : '' ?>><?= $n ?> / σελ.</option><?php endforeach; ?>
-            </select>
-        <?php endif; ?>
-        <?= partial('crm/list_views/_field_filters', ['entity' => 'companies', 'lv' => $lv]) ?>
+        <?= partial('crm/companies/_filters', ['lv' => $lv, 'cities' => $cities, 'allTags' => $allTags, 'perPage' => $perPage]) ?>
         <?php if (!empty($_GET['view'])): ?><input type="hidden" name="view" value="<?= e($view) ?>"><?php endif; ?>
         <?php foreach (['sort', 'dir'] as $hk): ?>
             <?php if (!empty($_GET[$hk])): ?><input type="hidden" name="<?= $hk ?>" value="<?= e($_GET[$hk]) ?>"><?php endif; ?>

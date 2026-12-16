@@ -115,6 +115,17 @@
         tick();
     }
 
+    // ------------------------------------------------------------ μαζική ενημέρωση: αλλαγή κατάστασης ελέγχου → νέα μέτρηση/προεπισκόπηση
+    var filt = document.querySelector('[data-reg-filters]');
+    if (filt) {
+        document.querySelectorAll('[data-reg-scope-pick]').forEach(function (r) {
+            r.addEventListener('change', function () {
+                filt.querySelector('[data-reg-scope]').value = r.value;
+                filt.requestSubmit ? filt.requestSubmit() : filt.submit();
+            });
+        });
+    }
+
     // ------------------------------------------------------------ δοκιμή σύνδεσης
     var test = document.querySelector('[data-registry-test]');
     if (test) {

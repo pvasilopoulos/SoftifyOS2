@@ -590,6 +590,16 @@ final class CompanyController extends CrmController
     }
 
     /** Πόλεις για το φίλτρο */
+    /**
+     * Τα φίλτρα της λίστας πελατών (από το τρέχον $_GET) για χρήση από άλλες σελίδες, π.χ. μαζική ενημέρωση ΑΑΔΕ/ΓΕΜΗ.
+     * @return array{0: string, 1: array, 2: array} FROM/WHERE, παράμετροι, δεδομένα της φόρμας φίλτρων
+     */
+    public function filterQuery(): array
+    {
+        [$from, $params] = $this->query();
+        return [$from, $params, ['lv' => $this->lv(), 'cities' => $this->cities(), 'allTags' => Tags::all()]];
+    }
+
     private function cities(): array
     {
         [$s, $p] = $this->scope('owner_id');
