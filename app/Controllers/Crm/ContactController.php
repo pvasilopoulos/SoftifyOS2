@@ -164,6 +164,10 @@ final class ContactController extends CrmController
         $contact = [
             'lifecycle' => 'lead', 'owner_id' => $this->userId(), 'lead_score' => 0,
             'company_id' => (int) input('company_id', 0) ?: null,
+            // προσυμπλήρωση π.χ. από email του Outlook
+            'email'      => filter_var((string) input('email', ''), FILTER_VALIDATE_EMAIL) ?: null,
+            'first_name' => mb_substr(trim((string) input('first_name', '')), 0, 100) ?: null,
+            'last_name'  => mb_substr(trim((string) input('last_name', '')), 0, 100) ?: null,
         ];
         view('crm/contacts/form', [
             'title'     => 'Νέα επαφή',

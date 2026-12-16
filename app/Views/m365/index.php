@@ -79,7 +79,7 @@ $fmt = static fn (?string $dt) => $dt ? date('d/m/Y H:i', strtotime($dt)) : '—
             <ul class="ms-list">
                 <?php foreach ($summary['events'] as $ev): ?>
                     <li><a href="<?= e((string) ($ev['webLink'] ?? '#')) ?>" target="_blank" rel="noopener noreferrer">
-                        <span class="ms-from"><?= e(date('D d/m H:i', strtotime((string) $ev['start']['dateTime']))) ?></span>
+                        <span class="ms-from"><?= e(date('d/m H:i', strtotime((string) $ev['start']['dateTime']))) ?></span>
                         <span class="ms-subj"><?= e((string) ($ev['subject'] ?: '(χωρίς τίτλο)')) ?><?php if (!empty($ev['location']['displayName'])): ?> <span class="ms-prev">· <?= e($ev['location']['displayName']) ?></span><?php endif; ?></span>
                         <time><?= !empty($ev['onlineMeeting']['joinUrl']) ? 'Teams' : '' ?></time>
                     </a></li>

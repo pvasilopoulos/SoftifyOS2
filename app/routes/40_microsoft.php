@@ -30,3 +30,8 @@ $router->post('/m365/calendar', [M365Controller::class, 'createEvent'], ['auth',
 // Ρυθμίσεις συστήματος: εφαρμογή Microsoft Entra, σύνδεση και connector
 $router->get('/settings/microsoft', [MicrosoftSettingsController::class, 'index'], ['auth', 'can:settings.view']);
 $router->post('/settings/microsoft', [MicrosoftSettingsController::class, 'save'], ['auth', 'can:settings.edit']);
+
+// Email: ενέργειες και συνημμένα
+$router->post('/m365/mail/action', [M365Controller::class, 'action'], ['auth', 'can:m365.mail']);
+$router->get('/m365/mail/attachment', [M365Controller::class, 'attachment'], ['auth', 'can:m365.mail']);
+$router->post('/m365/calendar/event', [M365Controller::class, 'eventAction'], ['auth', 'can:m365.calendar']);

@@ -55,7 +55,7 @@ final class Microsoft
 
     public static function connectorEnabled(): bool
     {
-        return self::configured() && self::setting('ms_connector_enabled') === '1';
+        return MicrosoftFake::enabled() || (self::configured() && self::setting('ms_connector_enabled') === '1');
     }
 
     /** common / organizations / consumers ή συγκεκριμένος κατάλογος (GUID ή domain) */
@@ -207,7 +207,7 @@ final class Microsoft
     /** Ο λογαριασμός έχει δώσει δικαιώματα Email / Ημερολογίου */
     public static function connected(?array $account): bool
     {
-        return $account !== null && !empty($account['refresh_token']) && !empty($account['scopes']);
+        return MicrosoftFake::enabled() || ($account !== null && !empty($account['refresh_token']) && !empty($account['scopes']));
     }
 
     /** Αποθήκευση / ενημέρωση της σύνδεσης χρήστη ↔ λογαριασμού Microsoft */
@@ -289,6 +289,9 @@ final class Microsoft
      */
     public static function graph(int $userId, string $method, string $path, array $query = [], ?array $body = null, array $headers = []): array
     {
+        if (MicrosoftFake::enabled()) {
+            return MicrosoftFake::graph($method, $path, $query, $body);
+        }
         $url = self::GRAPH . $path . ($query ? '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : '');
         $headers[] = 'Authorization: Bearer ' . self::accessToken($userId);
         $headers[] = 'Accept: application/json';
