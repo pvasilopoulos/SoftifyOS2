@@ -477,7 +477,7 @@ final class FieldCatalog
             'select', 'multiselect' => '<select class="input" data-autosubmit name="' . $name . '"><option value="">Όλα</option>' . implode('', array_map(
                 static fn ($o) => '<option' . $sel((string) $o) . '>' . e($o) . '</option>', $f['cf']['options'] ?? []
             )) . '</select>',
-            default => '<input class="input" type="search" name="' . $name . '" value="' . e($s) . '" placeholder="περιέχει… («-» = κενό)">',
+            default => '<input class="input" type="search" name="' . $name . '" value="' . e($s) . '" title="Περιέχει… (γράψτε «-» για κενό)">',
         };
         return '<label class="ff-field' . (self::active($in) ? ' is-active' : '') . '" data-ff="' . e($f['key']) . '"><span class="ff-label">' . $label . '</span>' . $control . '</label>';
     }
