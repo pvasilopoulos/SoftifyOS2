@@ -24,6 +24,9 @@ $router->post('/logout', [AuthController::class, 'logout'], ['auth']);
 
 // ---------------------------------------------------------------- Dashboard
 $router->get('/', [DashboardController::class, 'index'], ['auth']);
+$router->post('/dashboard/layout', [DashboardController::class, 'save'], ['auth']);
+$router->post('/dashboard/layout/reset', [DashboardController::class, 'reset'], ['auth']);
+$router->post('/dashboard/widget', [DashboardController::class, 'widget'], ['auth']);
 
 // ---------------------------------------------------------------- Users
 $router->get('/users', [UserController::class, 'index'], ['auth', 'can:users.view']);

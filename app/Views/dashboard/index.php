@@ -1,141 +1,113 @@
 <?php
+use App\Core\Gate;
+use App\Dashboard\Widgets;
+
 $me = auth();
 $hour = (int) date('G');
-$greeting = $hour < 12 ? 'Καλημέρα' : ($hour < 18 ? 'Καλό απόγευμα' : 'Καλησπέρα');
+$greeting = $hour < 5 ? 'Καλό βράδυ' : ($hour < 12 ? 'Καλημέρα' : ($hour < 18 ? 'Καλό απόγευμα' : 'Καλησπέρα'));
 $myRoles = array_filter($resolved['roles'], static fn ($r) => $r['direct']);
+$roleLabel = static function (?int $id) use ($roles): string {
+    foreach ($roles as $r) {
+        if ($r['id'] === $id) {
+            return $r['label'];
+        }
+    }
+    return (string) (Gate::allRoles()[$id]['label'] ?? '');
+};
+$sourceLabel = match ($current['source']) {
+    'user' => 'Η δική σας διάταξη',
+    'role' => 'Διάταξη ρόλου «' . $roleLabel($current['role_id']) . '»',
+    'org'  => 'Διάταξη οργανισμού',
+    default => 'Προεπιλεγμένη διάταξη',
+};
+$editLabel = $edit ? match ($edit['scope']) {
+    'user' => 'Η δική μου αρχική',
+    'role' => 'Ρόλος «' . $roleLabel($edit['id']) . '»',
+    default => 'Όλος ο οργανισμός',
+} : '';
 ?>
-<div class="page-header">
+<div class="page-header dw-header">
     <div>
         <h1><?= e($greeting) ?>, <?= e(explode(' ', $me['name'])[0]) ?> 👋</h1>
         <p class="subtitle">
             <?php foreach ($myRoles as $r): ?><?= role_chip($r['role']) ?> <?php endforeach; ?>
-            <span class="muted">· <?= App\Core\Gate::isSuper((int) $me['id']) ? 'Πλήρης πρόσβαση' : count(array_diff_key($resolved['allow'], $resolved['deny'])) . ' ενεργά δικαιώματα' ?></span>
+            <span class="muted">· <?= Gate::isSuper((int) $me['id']) ? 'Πλήρης πρόσβαση' : count(array_diff_key($resolved['allow'], $resolved['deny'])) . ' ενεργά δικαιώματα' ?></span>
+            <?php if (!$edit): ?>
+                <span class="dw-source" title="Ποια διάταξη βλέπετε"><?= icon($current['locked'] ? 'lock' : 'layout', 12) ?> <?= e($sourceLabel) ?><?= $current['locked'] ? ' · κλειδωμένη' : '' ?></span>
+            <?php endif; ?>
         </p>
     </div>
+    <?php if (!$edit): ?>
     <div class="actions">
-        <?php if (can('users.create')): ?>
-            <a class="btn btn-primary btn-icon-only" href="<?= url('/users/create') ?>" title="Νέος χρήστης" aria-label="Νέος χρήστης"><?= icon('plus', 16) ?></a>
-        <?php endif; ?>
-    </div>
-</div>
-
-<?php if ($stats): ?>
-<div class="grid grid-4">
-    <a class="stat" href="<?= can('users.view') ? url('/users') : '#' ?>">
-        <div class="stat-icon" style="--c:#6366f1"><?= icon('users', 20) ?></div>
-        <div>
-            <div class="stat-value" data-count="<?= (int) $stats['total'] ?>"><?= (int) $stats['total'] ?></div>
-            <div class="stat-label">Χρήστες <span class="trend up">+<?= (int) $stats['new_month'] ?> / 30ημ.</span></div>
-        </div>
-    </a>
-    <a class="stat" href="<?= can('users.view') ? url('/users', ['status' => 'active']) : '#' ?>">
-        <div class="stat-icon" style="--c:#10b981"><?= icon('user-check', 20) ?></div>
-        <div>
-            <div class="stat-value" data-count="<?= (int) $stats['active'] ?>"><?= (int) $stats['active'] ?></div>
-            <div class="stat-label">Ενεργοί · <span class="online-dot"></span> <?= (int) $stats['online'] ?> online</div>
-        </div>
-    </a>
-    <a class="stat" href="<?= can('users.view') ? url('/users', ['status' => 'pending']) : '#' ?>">
-        <div class="stat-icon" style="--c:#f59e0b"><?= icon('clock', 20) ?></div>
-        <div>
-            <div class="stat-value" data-count="<?= (int) $stats['pending'] ?>"><?= (int) $stats['pending'] ?></div>
-            <div class="stat-label">Σε αναμονή έγκρισης</div>
-        </div>
-    </a>
-    <a class="stat" href="<?= can('audit.view') ? url('/audit', ['action' => 'auth.failed']) : '#' ?>">
-        <div class="stat-icon" style="--c:#ef4444"><?= icon('alert', 20) ?></div>
-        <div>
-            <div class="stat-value" data-count="<?= (int) $stats['failed_24h'] ?>"><?= (int) $stats['failed_24h'] ?></div>
-            <div class="stat-label">Αποτυχημένες συνδέσεις 24ώρου</div>
-        </div>
-    </a>
-</div>
-
-<div class="grid grid-3-1 mt">
-    <div class="card">
-        <div class="card-header">
-            <div>
-                <h3>Δραστηριότητα συνδέσεων</h3>
-                <p class="muted small">Τελευταίες 14 ημέρες</p>
-            </div>
-            <div class="legend">
-                <span><i style="background:var(--primary)"></i> Επιτυχείς</span>
-                <span><i style="background:var(--danger)"></i> Αποτυχημένες</span>
-            </div>
-        </div>
-        <div class="card-body">
-            <div class="chart" data-chart='<?= e(json_encode($chart, JSON_UNESCAPED_UNICODE)) ?>'></div>
-        </div>
-    </div>
-    <div class="card">
-        <div class="card-header"><h3>Κατανομή ρόλων</h3></div>
-        <div class="card-body">
-            <?php $maxRole = max([1, ...array_map('intval', array_column($roles, 'total'))]); ?>
-            <div class="bars">
-                <?php foreach ($roles as $r): ?>
-                    <div class="bar-row">
-                        <div class="bar-label"><span class="swatch" style="background:<?= e($r['color']) ?>"></span><?= e($r['label']) ?></div>
-                        <div class="bar-track"><div class="bar-fill" style="width:<?= round($r['total'] / $maxRole * 100) ?>%;background:<?= e($r['color']) ?>"></div></div>
-                        <div class="bar-value"><?= (int) $r['total'] ?></div>
+        <details class="dw-menu" data-dw-menu>
+            <summary class="btn btn-ghost"><?= icon('settings', 16) ?> Προσαρμογή</summary>
+            <div class="dw-menu-pop card">
+                <?php if ($current['locked']): ?>
+                    <p class="muted small dw-menu-note"><?= icon('lock', 12) ?> Ο διαχειριστής έχει κλειδώσει την αρχική για <?= $current['source'] === 'org' ? 'όλο τον οργανισμό' : 'τον ρόλο σας' ?>.</p>
+                <?php else: ?>
+                    <a href="<?= e(url('/', ['edit' => 'user'])) ?>"><?= icon('user', 15) ?><span><strong>Η αρχική μου</strong><small><?= $current['has_own'] ? 'Επεξεργασία της δικής σας διάταξης' : 'Φτιάξτε τη δική σας διάταξη' ?></small></span></a>
+                <?php endif; ?>
+                <?php if ($manage): ?>
+                    <div class="dw-menu-sep">Για άλλους</div>
+                    <a href="<?= e(url('/', ['edit' => 'org'])) ?>"><?= icon('building', 15) ?><span><strong>Όλος ο οργανισμός</strong><small><?= isset($overview['org:0']) ? 'Ορισμένη' . ($overview['org:0']['locked'] ? ' · 🔒 κλειδωμένη' : '') : 'Προεπιλογή εφαρμογής' ?></small></span></a>
+                    <div class="dw-menu-roles">
+                        <?php foreach ($roles as $r): $o = $overview['role:' . $r['id']] ?? null; ?>
+                            <a href="<?= e(url('/', ['edit' => 'role:' . $r['id']])) ?>"><?= icon('shield', 14) ?><span><strong><?= e($r['label']) ?></strong><small><?= $o ? 'Δική του διάταξη' . ($o['locked'] ? ' · 🔒' : '') : 'Κληρονομεί από οργανισμό' ?></small></span></a>
+                        <?php endforeach; ?>
                     </div>
-                <?php endforeach; ?>
+                <?php endif; ?>
             </div>
-            <div class="mini-stats">
-                <div><strong><?= (int) $stats['roles'] ?></strong><span>Ρόλοι</span></div>
-                <div><strong><?= (int) $stats['permissions'] ?></strong><span>Δικαιώματα</span></div>
-                <div><strong><?= (int) $stats['suspended'] ?></strong><span>Σε αναστολή</span></div>
-            </div>
+        </details>
+    </div>
+    <?php endif; ?>
+</div>
+
+<?php if ($edit): ?>
+<div class="dw-editbar card" data-dw-editbar
+     data-scope="<?= e($edit['scope']) ?>" data-scope-id="<?= (int) $edit['id'] ?>" data-exists="<?= $edit['exists'] ? 1 : 0 ?>">
+    <div class="dw-editbar-info">
+        <span class="dw-editbar-icon"><?= icon('layout', 18) ?></span>
+        <div>
+            <strong>Επεξεργασία αρχικής · <?= e($editLabel) ?></strong>
+            <small class="muted">
+                <?php if ($edit['scope'] === 'user'): ?>
+                    Σύρετε για αλλαγή σειράς, αλλάξτε μέγεθος, ρυθμίσεις ή αφαιρέστε widgets. Ισχύει μόνο για εσάς.
+                <?php else: ?>
+                    Οι χρήστες βλέπουν μόνο τα widgets που επιτρέπουν τα δικαιώματά τους. Η προεπισκόπηση δείχνει τα δικά σας δεδομένα.
+                    <?= $edit['exists'] ? '' : '<br>Δεν έχει οριστεί ακόμη: ξεκινάτε από ' . ($edit['scope'] === 'role' ? 'τη διάταξη οργανισμού' : 'την προεπιλογή') . '.' ?>
+                <?php endif; ?>
+            </small>
         </div>
     </div>
-</div>
-<?php else: ?>
-<div class="card">
-    <div class="card-body empty">
-        <?= icon('shield', 36) ?>
-        <h3>Καλώς ήρθατε</h3>
-        <p class="muted">Ο λογαριασμός σας δεν έχει πρόσβαση στα στατιστικά. Επικοινωνήστε με τον διαχειριστή αν χρειάζεστε περισσότερα δικαιώματα.</p>
-        <a class="btn btn-ghost" href="<?= url('/profile#permissions') ?>">Δείτε τα δικαιώματά σας</a>
+    <div class="dw-editbar-actions">
+        <?php if ($edit['scope'] !== 'user'): ?>
+            <label class="dw-lock" title="Οι χρήστες δεν μπορούν να φτιάξουν δική τους διάταξη">
+                <input type="checkbox" data-dw-locked <?= !empty($edit['locked']) ? 'checked' : '' ?>> <?= icon('lock', 14) ?> Κλείδωμα
+            </label>
+        <?php endif; ?>
+        <button type="button" class="btn btn-ghost" data-dw-add><?= icon('plus', 16) ?> Widget</button>
+        <?php if ($edit['exists']): ?>
+            <button type="button" class="btn btn-ghost" data-dw-reset title="Διαγραφή αυτής της διάταξης"><?= icon('refresh', 16) ?> Επαναφορά</button>
+        <?php endif; ?>
+        <a class="btn btn-ghost" href="<?= e(url('/')) ?>">Άκυρο</a>
+        <button type="button" class="btn btn-primary" data-dw-save><?= icon('check', 16) ?> Αποθήκευση</button>
     </div>
 </div>
+<script type="application/json" data-dw-library><?= json_encode(['widgets' => $library, 'categories' => Widgets::CATEGORIES, 'sizes' => Widgets::SIZES], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
 <?php endif; ?>
 
-<div class="grid grid-2 mt">
-    <div class="card">
-        <div class="card-header">
-            <h3><?= can('audit.view') ? 'Πρόσφατη δραστηριότητα' : 'Η δραστηριότητά μου' ?></h3>
-            <?php if (can('audit.view')): ?><a class="link" href="<?= url('/audit') ?>">Όλη η καταγραφή →</a><?php endif; ?>
-        </div>
-        <div class="card-body">
-            <?= partial('partials/timeline', ['items' => $recent, 'showUser' => can('audit.view')]) ?>
-        </div>
-    </div>
-    <div class="card">
-        <div class="card-header"><h3>Ασφάλεια λογαριασμού</h3></div>
-        <div class="card-body">
-            <?php
-            $checks = [
-                ['Έλεγχος δύο βημάτων', (bool) $me['totp_enabled'], $me['totp_enabled'] ? 'Ενεργός' : 'Συνιστάται η ενεργοποίηση'],
-                ['Κωδικός πρόσβασης', !$me['must_change_password'], $me['password_changed_at'] ? 'Αλλαγή ' . time_ago($me['password_changed_at']) : 'Δεν έχει αλλάξει ποτέ'],
-                ['Τελευταία σύνδεση', true, format_date($me['last_login_at']) . ' · ' . ($me['last_login_ip'] ?? '')],
-            ];
-            $score = (int) round(count(array_filter(array_column($checks, 1))) / count($checks) * 100);
-            ?>
-            <div class="score">
-                <div class="score-ring" style="--p:<?= $score ?>"><span><?= $score ?>%</span></div>
-                <div>
-                    <strong>Βαθμός ασφάλειας</strong>
-                    <p class="muted small">Βελτιώστε τον ενεργοποιώντας όλα τα μέτρα προστασίας.</p>
-                </div>
+<div class="dw-grid<?= $edit ? ' is-editing' : '' ?>" data-dw-grid>
+    <?php foreach ($widgets as $w): $key = (string) $w['key']; if (!Widgets::exists($key)) { continue; } ?>
+        <?= partial('dashboard/widget', ['w' => $w + ['settings' => []], 'edit' => (bool) $edit]) ?>
+    <?php endforeach; ?>
+    <?php if (!$widgets): ?>
+        <div class="card dw-blank" style="--span:12">
+            <div class="card-body empty">
+                <?= icon('layout', 36) ?>
+                <h3>Η αρχική είναι άδεια</h3>
+                <p class="muted"><?= $edit ? 'Προσθέστε widgets με το κουμπί «Widget».' : 'Δεν υπάρχουν widgets που να επιτρέπουν τα δικαιώματά σας.' ?></p>
+                <?php if (!$edit && !$current['locked']): ?><a class="btn btn-ghost" href="<?= e(url('/', ['edit' => 'user'])) ?>"><?= icon('settings', 16) ?> Προσαρμογή</a><?php endif; ?>
             </div>
-            <ul class="checklist">
-                <?php foreach ($checks as [$label, $ok, $hint]): ?>
-                    <li class="<?= $ok ? 'ok' : 'warn' ?>">
-                        <span class="check-icon"><?= icon($ok ? 'check' : 'alert', 14) ?></span>
-                        <div><strong><?= e($label) ?></strong><small><?= e($hint) ?></small></div>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
-            <a class="btn btn-ghost btn-block" href="<?= url('/profile#security') ?>"><?= icon('lock', 16) ?> Ρυθμίσεις ασφαλείας</a>
         </div>
-    </div>
+    <?php endif; ?>
 </div>

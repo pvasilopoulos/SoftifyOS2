@@ -3,80 +3,156 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\Audit;
 use App\Core\Controller;
 use App\Core\Gate;
+use App\Dashboard\Layouts;
+use App\Dashboard\Widgets;
 
+/**
+ * Αρχική οθόνη με widgets. Η διάταξη ορίζεται ανά χρήστη, ρόλο ή οργανισμό (Layouts::resolve).
+ * ?edit=user | role:<id> | org ανοίγει την επεξεργασία της αντίστοιχης διάταξης.
+ */
 final class DashboardController extends Controller
 {
     public function index(): void
     {
-        $user = $this->user();
-        $uid = (int) $user['id'];
+        $uid = $this->userId();
         $resolved = Gate::resolve($uid);
-        $data = [
+        $current = Layouts::resolve($uid);
+        $manage = Layouts::canManage();
+
+        $edit = null;
+        $widgets = $current['widgets'];
+        $raw = (string) input('edit', '');
+        if ($raw !== '') {
+            [$scope, $sid] = $this->parseScope($raw, $current['role_id']);
+            if ($scope === 'user' && !$current['locked']) {
+                $edit = ['scope' => 'user', 'id' => $uid, 'exists' => $current['has_own']];
+            } elseif ($scope !== 'user' && $manage && ($scope === 'org' || isset(Gate::allRoles()[$sid]))) {
+                $row = Layouts::get($scope, $sid);
+                $fallback = $scope === 'role' ? Layouts::get('org', 0) : null;
+                $widgets = $row['widgets'] ?? $fallback['widgets'] ?? Layouts::defaults();
+                $edit = ['scope' => $scope, 'id' => $sid, 'exists' => (bool) $row, 'locked' => (bool) ($row['locked'] ?? false)];
+            }
+        }
+
+        $roles = [];
+        if ($manage) {
+            foreach (Gate::allRoles() as $r) {
+                $roles[] = ['id' => (int) $r['id'], 'label' => $r['label'], 'level' => (int) $r['level']];
+            }
+            usort($roles, static fn ($a, $b) => $b['level'] <=> $a['level']);
+        }
+
+        view('dashboard/index', [
             'title'    => 'Πίνακας ελέγχου',
             'resolved' => $resolved,
-            'stats'    => null,
-            'chart'    => [],
-            'recent'   => [],
-            'roles'    => [],
-        ];
+            'current'  => $current,
+            'widgets'  => $widgets,
+            'edit'     => $edit,
+            'manage'   => $manage,
+            'roles'    => $roles,
+            'overview' => $manage ? Layouts::overview() : [],
+            'library'  => $edit ? $this->library($edit['scope']) : [],
+        ]);
+    }
 
-        if (can('dashboard.view')) {
-            $data['stats'] = db()->first(
-                "SELECT
-                    (SELECT COUNT(*) FROM users WHERE deleted_at IS NULL) AS total,
-                    (SELECT COUNT(*) FROM users WHERE deleted_at IS NULL AND status = 'active') AS active,
-                    (SELECT COUNT(*) FROM users WHERE deleted_at IS NULL AND status = 'pending') AS pending,
-                    (SELECT COUNT(*) FROM users WHERE deleted_at IS NULL AND status = 'suspended') AS suspended,
-                    (SELECT COUNT(*) FROM users WHERE deleted_at IS NULL AND created_at >= ?) AS new_month,
-                    (SELECT COUNT(*) FROM roles) AS roles,
-                    (SELECT COUNT(*) FROM permissions) AS permissions,
-                    (SELECT COUNT(DISTINCT user_id) FROM user_sessions WHERE revoked_at IS NULL AND last_activity >= ?) AS online,
-                    (SELECT COUNT(*) FROM login_attempts WHERE success = 0 AND created_at >= ?) AS failed_24h",
-                [date('Y-m-d H:i:s', strtotime('-30 days')), date('Y-m-d H:i:s', strtotime('-15 minutes')), date('Y-m-d H:i:s', strtotime('-24 hours'))]
-            );
+    /** Αποθήκευση διάταξης */
+    public function save(): void
+    {
+        [$scope, $sid] = $this->target();
+        $widgets = Layouts::sanitize($_POST['widgets'] ?? []);
+        Layouts::save($scope, $sid, $widgets, !empty($_POST['locked']));
+        if ($scope !== 'user') {
+            Audit::log('dashboard.layout_saved', 'Διάταξη αρχικής: ' . $this->scopeLabel($scope, $sid) . ' (' . count($widgets) . ' widgets)', 'dashboard', $sid ?: null);
+        }
+        json(['ok' => true, 'message' => 'Η διάταξη αποθηκεύτηκε · ' . $this->scopeLabel($scope, $sid)]);
+    }
 
-            // Συνδέσεις 14 ημερών
-            $rows = db()->all(
-                'SELECT DATE(created_at) AS d, SUM(success = 1) AS ok, SUM(success = 0) AS fail
-                 FROM login_attempts WHERE created_at >= ? GROUP BY DATE(created_at)',
-                [date('Y-m-d 00:00:00', strtotime('-13 days'))]
-            );
-            $byDay = array_column($rows, null, 'd');
-            $days = ['Κυρ', 'Δευ', 'Τρί', 'Τετ', 'Πέμ', 'Παρ', 'Σάβ'];
-            for ($i = 13; $i >= 0; $i--) {
-                $ts = strtotime("-{$i} days");
-                $d = date('Y-m-d', $ts);
-                $data['chart'][] = [
-                    'label' => $days[(int) date('w', $ts)] . ' ' . date('j/n', $ts),
-                    'ok'    => (int) ($byDay[$d]['ok'] ?? 0),
-                    'fail'  => (int) ($byDay[$d]['fail'] ?? 0),
-                ];
+    /** Επαναφορά: διαγραφή της διάταξης ώστε να ισχύει η επόμενη στη σειρά */
+    public function reset(): void
+    {
+        [$scope, $sid] = $this->target();
+        Layouts::reset($scope, $sid);
+        if ($scope !== 'user') {
+            Audit::log('dashboard.layout_reset', 'Επαναφορά διάταξης αρχικής: ' . $this->scopeLabel($scope, $sid), 'dashboard', $sid ?: null);
+        }
+        json(['ok' => true, 'message' => 'Έγινε επαναφορά']);
+    }
+
+    /** Προεπισκόπηση ενός widget (για προσθήκη/ρυθμίσεις χωρίς ανανέωση) */
+    public function widget(): void
+    {
+        $key = (string) ($_POST['key'] ?? '');
+        if (!Widgets::exists($key)) {
+            json(['error' => 'Άγνωστο widget'], 422);
+        }
+        $w = ['key' => $key, 'settings' => Widgets::cleanSettings($key, $_POST['settings'] ?? [])];
+        json(['html' => Widgets::render($w), 'title' => Widgets::title($w), 'settings' => $w['settings']]);
+    }
+
+    // ------------------------------------------------------------------
+
+    private function parseScope(string $raw, ?int $roleId): array
+    {
+        if ($raw === 'org') {
+            return ['org', 0];
+        }
+        if (preg_match('/^role:(\d+)$/', $raw, $m)) {
+            return ['role', (int) $m[1]];
+        }
+        if ($raw === 'role' && $roleId) {
+            return ['role', $roleId];
+        }
+        return ['user', $this->userId()];
+    }
+
+    /** Ποια διάταξη αλλάζει το αίτημα, με έλεγχο δικαιωμάτων */
+    private function target(): array
+    {
+        $scope = (string) ($_POST['scope'] ?? 'user');
+        $uid = $this->userId();
+        if ($scope === 'user') {
+            if (Layouts::resolve($uid)['locked']) {
+                json(['error' => 'Η διάταξη είναι κλειδωμένη από τον διαχειριστή.'], 403);
             }
-
-            $data['roles'] = db()->all(
-                'SELECT r.label, r.color, COUNT(u.id) AS total FROM roles r
-                 LEFT JOIN user_roles ur ON ur.role_id = r.id AND (ur.expires_at IS NULL OR ur.expires_at > ?)
-                 LEFT JOIN users u ON u.id = ur.user_id AND u.deleted_at IS NULL
-                 GROUP BY r.id ORDER BY r.level DESC',
-                [now()]
-            );
+            return ['user', $uid];
         }
-
-        if (can('audit.view')) {
-            $data['recent'] = db()->all(
-                'SELECT a.*, u.name AS user_name, u.email AS user_email FROM audit_logs a
-                 LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 8'
-            );
-        } else {
-            $data['recent'] = db()->all(
-                'SELECT a.*, u.name AS user_name, u.email AS user_email FROM audit_logs a
-                 LEFT JOIN users u ON u.id = a.user_id WHERE a.user_id = ? ORDER BY a.id DESC LIMIT 8',
-                [$uid]
-            );
+        if (!Layouts::canManage()) {
+            json(['error' => 'Δεν έχετε δικαίωμα να αλλάξετε διατάξεις ρόλων ή οργανισμού.'], 403);
         }
+        if ($scope === 'org') {
+            return ['org', 0];
+        }
+        $sid = (int) ($_POST['scope_id'] ?? 0);
+        if ($scope !== 'role' || !isset(Gate::allRoles()[$sid])) {
+            json(['error' => 'Άγνωστος ρόλος'], 422);
+        }
+        return ['role', $sid];
+    }
 
-        view('dashboard/index', $data);
+    private function scopeLabel(string $scope, int $sid): string
+    {
+        return match ($scope) {
+            'org'   => 'Όλος ο οργανισμός',
+            'role'  => 'Ρόλος «' . (Gate::allRoles()[$sid]['label'] ?? $sid) . '»',
+            default => 'Μόνο για μένα',
+        };
+    }
+
+    /** Βιβλιοθήκη: για ρόλο/οργανισμό όλα τα widgets (κάθε χρήστης θα δει όσα του επιτρέπονται) */
+    private function library(string $scope): array
+    {
+        $own = Widgets::library();
+        if ($scope === 'user') {
+            return $own;
+        }
+        $out = [];
+        foreach (Widgets::ALL as $k => $w) {
+            $out[$k] = $own[$k] ?? ['label' => $w[0], 'description' => $w[1], 'icon' => $w[2], 'svg' => icon($w[2], 15), 'category' => $w[4], 'size' => $w[5], 'settings' => Widgets::schema($k), 'restricted' => true];
+            $out[$k]['perms'] = $w[3];
+        }
+        return $out;
     }
 }
