@@ -28,7 +28,7 @@ $perPage = (int) ($page['perPage'] ?? 25);
             <a class="btn btn-ghost" href="<?= url('/crm/registry/bulk') . ($filtersActive ? '?' . e(http_build_query(array_intersect_key($_GET, array_flip(['q', 'owner', 'industry', 'city', 'tag', 'ff'])))) : '') ?>" title="Μαζική ενημέρωση από ΑΑΔΕ & ΓΕΜΗ των πελατών που ταιριάζουν στα φίλτρα"><?= icon('refresh', 16) ?> ΑΑΔΕ / ΓΕΜΗ</a>
         <?php endif; ?>
         <?php if (App\Integrations\Claude::available()): ?>
-            <a class="btn btn-ghost" href="<?= url('/ai/search') ?>" title="Αναζήτηση πελατών με φυσική γλώσσα"><?= icon('sparkles', 16) ?> Αναζήτηση με AI</a>
+            <a class="btn btn-ghost" href="<?= url('/ai/search') ?>" title="Αναζήτηση πελατών με SoftiAI (φυσική γλώσσα)" aria-label="Αναζήτηση πελατών με SoftiAI"><?= icon('sparkles', 16) ?> AI</a>
         <?php endif; ?>
         <?php if (can('crm.companies.export')): ?>
             <a class="btn btn-ghost" href="<?= e(url('/crm/companies/export', $_GET)) ?>"><?= icon('download', 16) ?> Εξαγωγή</a>
