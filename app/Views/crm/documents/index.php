@@ -18,7 +18,7 @@ $today = date('Y-m-d');
     </div>
     <div class="actions">
         <?php if (can('crm.customize')): ?>
-            <a class="btn btn-ghost btn-icon-only" href="<?= url('/crm/list-views', ['entity' => $type . 's']) ?>" title="Ρυθμίσεις ευρετηρίου" aria-label="Ρυθμίσεις ευρετηρίου"><?= icon('settings', 16) ?></a>
+            <?php if (can('crm.customize')): ?><a class="btn btn-ghost btn-icon-only" href="<?= url('/crm/list-views', ['entity' => $type . 's']) ?>" title="Ρυθμίσεις ευρετηρίου" aria-label="Ρυθμίσεις ευρετηρίου"><?= icon('settings', 16) ?></a><?php endif; ?>
         <?php endif; ?>
         <?php if (can("{$perm}.export")): ?><a class="btn btn-ghost" href="<?= e(url("{$base}/export", $_GET)) ?>"><?= icon('download', 16) ?> Εξαγωγή CSV</a><?php endif; ?>
         <?php if (can("{$perm}.create")): ?>

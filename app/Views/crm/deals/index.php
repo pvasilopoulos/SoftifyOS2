@@ -20,7 +20,7 @@ $pipelineNames = array_column($pipelines, 'name', 'id');
             <a class="active" href="<?= e(url('/crm/deals/list')) ?>" aria-current="page"><?= icon('list', 15) ?> Λίστα</a>
         </div>
         <?php if (can('crm.customize')): ?>
-            <a class="btn btn-ghost btn-icon-only" href="<?= url('/crm/list-views', ['entity' => 'deals']) ?>" title="Ρυθμίσεις ευρετηρίου" aria-label="Ρυθμίσεις ευρετηρίου"><?= icon('settings', 16) ?></a>
+            <?php if (can('crm.customize')): ?><a class="btn btn-ghost btn-icon-only" href="<?= url('/crm/list-views', ['entity' => 'deals']) ?>" title="Ρυθμίσεις ευρετηρίου" aria-label="Ρυθμίσεις ευρετηρίου"><?= icon('settings', 16) ?></a><?php endif; ?>
         <?php endif; ?>
         <?php if (can('crm.deals.export')): ?>
             <a class="btn btn-ghost" href="<?= e(url('/crm/deals/export', $_GET)) ?>"><?= icon('download', 16) ?> Εξαγωγή</a>
