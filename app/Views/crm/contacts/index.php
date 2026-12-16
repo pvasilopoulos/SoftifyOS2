@@ -19,10 +19,10 @@ $filtersActive = array_filter(array_intersect_key($_GET, array_flip(['q', 'owner
             <a class="btn btn-ghost" href="<?= url('/crm/contacts/import') ?>"><?= icon('upload', 16) ?> Εισαγωγή</a>
         <?php endif; ?>
         <?php if (can('crm.contacts.export')): ?>
-            <a class="btn btn-ghost" href="<?= e(url('/crm/contacts/export', $_GET)) ?>"><?= icon('download', 16) ?> Εξαγωγή</a>
+            <a class="btn btn-ghost btn-icon-only" href="<?= e(url('/crm/contacts/export', $_GET)) ?>" title="Εξαγωγή" aria-label="Εξαγωγή"><?= icon('download', 16) ?></a>
         <?php endif; ?>
         <?php if (can('crm.contacts.create')): ?>
-            <a class="btn btn-primary" href="<?= url('/crm/contacts/create') ?>"><?= icon('plus', 16) ?> Νέα επαφή</a>
+            <a class="btn btn-primary btn-icon-only" href="<?= url('/crm/contacts/create') ?>" title="Νέα επαφή" aria-label="Νέα επαφή"><?= icon('plus', 16) ?></a>
         <?php endif; ?>
     </div>
 </div>

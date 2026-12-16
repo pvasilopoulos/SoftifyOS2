@@ -8,7 +8,7 @@
             <a class="btn btn-ghost" href="<?= url('/permissions') ?>"><?= icon('grid', 16) ?> Πίνακας δικαιωμάτων</a>
         <?php endif; ?>
         <?php if (can('roles.create')): ?>
-            <a class="btn btn-primary" href="<?= url('/roles/create') ?>"><?= icon('plus', 16) ?> Νέος ρόλος</a>
+            <a class="btn btn-primary btn-icon-only" href="<?= url('/roles/create') ?>" title="Νέος ρόλος" aria-label="Νέος ρόλος"><?= icon('plus', 16) ?></a>
         <?php endif; ?>
     </div>
 </div>

@@ -20,9 +20,9 @@ $today = date('Y-m-d');
         <?php if (can('crm.customize')): ?>
             <?php if (can('crm.customize')): ?><a class="btn btn-ghost btn-icon-only" href="<?= url('/crm/list-views', ['entity' => $type . 's']) ?>" title="Ρυθμίσεις ευρετηρίου" aria-label="Ρυθμίσεις ευρετηρίου"><?= icon('settings', 16) ?></a><?php endif; ?>
         <?php endif; ?>
-        <?php if (can("{$perm}.export")): ?><a class="btn btn-ghost" href="<?= e(url("{$base}/export", $_GET)) ?>"><?= icon('download', 16) ?> Εξαγωγή CSV</a><?php endif; ?>
+        <?php if (can("{$perm}.export")): ?><a class="btn btn-ghost btn-icon-only" href="<?= e(url("{$base}/export", $_GET)) ?>" title="Εξαγωγή CSV" aria-label="Εξαγωγή CSV"><?= icon('download', 16) ?></a><?php endif; ?>
         <?php if (can("{$perm}.create")): ?>
-            <a class="btn btn-primary" href="<?= url("{$base}/create") ?>"><?= icon('plus', 16) ?> <?= $isQuote ? 'Νέα προσφορά' : 'Νέο τιμολόγιο' ?></a>
+            <?php $__new = $isQuote ? 'Νέα προσφορά' : 'Νέο τιμολόγιο'; ?><a class="btn btn-primary btn-icon-only" href="<?= url("{$base}/create") ?>" title="<?= $__new ?>" aria-label="<?= $__new ?>"><?= icon('plus', 16) ?></a>
         <?php endif; ?>
     </div>
 </div>

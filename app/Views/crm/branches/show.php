@@ -35,7 +35,7 @@ $hasBranchOps = (bool) array_filter($branchOps, static fn ($o) => $o['value'] !=
     </div>
     <?php if ($canEdit): ?>
         <div class="record-hero-actions">
-            <button class="btn btn-primary" data-modal-open="#space-new"><?= icon('plus', 16) ?> Νέος χώρος</button>
+            <button class="btn btn-primary btn-icon-only" data-modal-open="#space-new" title="Νέος χώρος" aria-label="Νέος χώρος"><?= icon('plus', 16) ?></button>
             <a class="btn btn-ghost" href="<?= url("/crm/branches/{$bid}/edit") ?>"><?= icon('edit', 16) ?> Επεξεργασία</a>
             <form method="post" action="<?= url("/crm/branches/{$bid}/delete") ?>">
                 <?= csrf_field() ?>

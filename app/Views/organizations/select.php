@@ -4,7 +4,7 @@
         <p class="subtitle">Κάθε οργανισμός έχει τα δικά του δεδομένα CRM, μέλη, ρόλους και ρυθμίσεις.</p>
     </div>
     <?php if ($canCreate): ?>
-        <div class="actions"><button class="btn btn-primary" data-modal-open="#new-org"><?= icon('plus', 16) ?> Νέος οργανισμός</button></div>
+        <div class="actions"><button class="btn btn-primary btn-icon-only" data-modal-open="#new-org" title="Νέος οργανισμός" aria-label="Νέος οργανισμός"><?= icon('plus', 16) ?></button></div>
     <?php endif; ?>
 </div>
 

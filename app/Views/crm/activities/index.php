@@ -29,7 +29,7 @@ $editBtn = static fn (array $a): string => '<a class="btn-icon act-edit" href="'
     <div class="actions">
         <a class="btn btn-ghost" href="<?= url('/crm/calendar') ?>"><?= icon('calendar', 16) ?> Ημερολόγιο</a>
         <?php if ($canCreate): ?>
-            <button type="button" class="btn btn-primary" data-modal-open="#activity-modal"><?= icon('plus', 16) ?> Νέα δραστηριότητα</button>
+            <button type="button" class="btn btn-primary btn-icon-only" data-modal-open="#activity-modal" title="Νέα δραστηριότητα" aria-label="Νέα δραστηριότητα"><?= icon('plus', 16) ?></button>
         <?php endif; ?>
     </div>
 </div>

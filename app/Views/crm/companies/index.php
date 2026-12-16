@@ -31,10 +31,10 @@ $perPage = (int) ($page['perPage'] ?? 25);
             <a class="btn btn-ghost" href="<?= url('/ai/search') ?>" title="Αναζήτηση πελατών με SoftiAI (φυσική γλώσσα)" aria-label="Αναζήτηση πελατών με SoftiAI"><?= icon('sparkles', 16) ?> AI</a>
         <?php endif; ?>
         <?php if (can('crm.companies.export')): ?>
-            <a class="btn btn-ghost" href="<?= e(url('/crm/companies/export', $_GET)) ?>"><?= icon('download', 16) ?> Εξαγωγή</a>
+            <a class="btn btn-ghost btn-icon-only" href="<?= e(url('/crm/companies/export', $_GET)) ?>" title="Εξαγωγή" aria-label="Εξαγωγή"><?= icon('download', 16) ?></a>
         <?php endif; ?>
         <?php if (can('crm.companies.create')): ?>
-            <a class="btn btn-primary" href="<?= url('/crm/companies/create') ?>"><?= icon('plus', 16) ?> Νέος πελάτης</a>
+            <a class="btn btn-primary btn-icon-only" href="<?= url('/crm/companies/create') ?>" title="Νέος πελάτης" aria-label="Νέος πελάτης"><?= icon('plus', 16) ?></a>
         <?php endif; ?>
     </div>
 </div>

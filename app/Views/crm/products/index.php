@@ -12,7 +12,7 @@ $filtersActive = ($_GET['q'] ?? '') !== '' || $active !== '1';
     </div>
     <div class="actions">
         <?php if ($canManage): ?>
-            <a class="btn btn-primary" href="<?= url('/crm/products/create') ?>"><?= icon('plus', 16) ?> Νέο προϊόν</a>
+            <a class="btn btn-primary btn-icon-only" href="<?= url('/crm/products/create') ?>" title="Νέο προϊόν" aria-label="Νέο προϊόν"><?= icon('plus', 16) ?></a>
         <?php endif; ?>
     </div>
 </div>

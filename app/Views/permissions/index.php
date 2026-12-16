@@ -10,7 +10,7 @@ $cols = $nRoles + 2;
     </div>
     <?php if ($canManage): ?>
     <div class="actions">
-        <button class="btn btn-primary" data-modal-open="#new-permission"><?= icon('plus', 16) ?> Νέο δικαίωμα</button>
+        <button class="btn btn-primary btn-icon-only" data-modal-open="#new-permission" title="Νέο δικαίωμα" aria-label="Νέο δικαίωμα"><?= icon('plus', 16) ?></button>
     </div>
     <?php endif; ?>
 </div>

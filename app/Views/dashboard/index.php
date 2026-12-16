@@ -14,7 +14,7 @@ $myRoles = array_filter($resolved['roles'], static fn ($r) => $r['direct']);
     </div>
     <div class="actions">
         <?php if (can('users.create')): ?>
-            <a class="btn btn-primary" href="<?= url('/users/create') ?>"><?= icon('plus', 16) ?> Νέος χρήστης</a>
+            <a class="btn btn-primary btn-icon-only" href="<?= url('/users/create') ?>" title="Νέος χρήστης" aria-label="Νέος χρήστης"><?= icon('plus', 16) ?></a>
         <?php endif; ?>
     </div>
 </div>

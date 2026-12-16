@@ -23,10 +23,10 @@ $pipelineNames = array_column($pipelines, 'name', 'id');
             <?php if (can('crm.customize')): ?><a class="btn btn-ghost btn-icon-only" href="<?= url('/crm/list-views', ['entity' => 'deals']) ?>" title="Ρυθμίσεις ευρετηρίου" aria-label="Ρυθμίσεις ευρετηρίου"><?= icon('settings', 16) ?></a><?php endif; ?>
         <?php endif; ?>
         <?php if (can('crm.deals.export')): ?>
-            <a class="btn btn-ghost" href="<?= e(url('/crm/deals/export', $_GET)) ?>"><?= icon('download', 16) ?> Εξαγωγή</a>
+            <a class="btn btn-ghost btn-icon-only" href="<?= e(url('/crm/deals/export', $_GET)) ?>" title="Εξαγωγή" aria-label="Εξαγωγή"><?= icon('download', 16) ?></a>
         <?php endif; ?>
         <?php if (can('crm.deals.create')): ?>
-            <a class="btn btn-primary" href="<?= url('/crm/deals/create') ?>"><?= icon('plus', 16) ?> Νέα ευκαιρία</a>
+            <a class="btn btn-primary btn-icon-only" href="<?= url('/crm/deals/create') ?>" title="Νέα ευκαιρία" aria-label="Νέα ευκαιρία"><?= icon('plus', 16) ?></a>
         <?php endif; ?>
     </div>
 </div>

@@ -16,10 +16,10 @@ $canBulk = can_any(['users.edit', 'users.delete', 'users.assign_roles']);
     </div>
     <div class="actions">
         <?php if (can('users.export')): ?>
-            <a class="btn btn-ghost" href="<?= e(url('/users/export', $_GET)) ?>"><?= icon('download', 16) ?> Εξαγωγή CSV</a>
+            <a class="btn btn-ghost btn-icon-only" href="<?= e(url('/users/export', $_GET)) ?>" title="Εξαγωγή CSV" aria-label="Εξαγωγή CSV"><?= icon('download', 16) ?></a>
         <?php endif; ?>
         <?php if (can('users.create')): ?>
-            <a class="btn btn-primary" href="<?= url('/users/create') ?>"><?= icon('plus', 16) ?> Νέος χρήστης</a>
+            <a class="btn btn-primary btn-icon-only" href="<?= url('/users/create') ?>" title="Νέος χρήστης" aria-label="Νέος χρήστης"><?= icon('plus', 16) ?></a>
         <?php endif; ?>
     </div>
 </div>

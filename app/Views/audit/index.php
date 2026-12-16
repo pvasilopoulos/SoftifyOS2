@@ -24,7 +24,7 @@ foreach (['ip' => 'IP', 'request' => 'Αίτημα', 'session' => 'Συνεδρ�
     </div>
     <div class="actions">
         <?php if (can('audit.export')): ?>
-            <a class="btn btn-ghost" href="<?= e(url('/audit/export', $g)) ?>"><?= icon('download', 16) ?> Εξαγωγή CSV</a>
+            <a class="btn btn-ghost btn-icon-only" href="<?= e(url('/audit/export', $g)) ?>" title="Εξαγωγή CSV" aria-label="Εξαγωγή CSV"><?= icon('download', 16) ?></a>
         <?php endif; ?>
     </div>
 </div>

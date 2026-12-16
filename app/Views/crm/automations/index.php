@@ -50,7 +50,7 @@ $describeAction = static function (array $a) use ($valueLabel, $labels): string 
         <p class="subtitle">Όταν συμβαίνει κάτι στο CRM και ισχύουν οι συνθήκες, εκτελούνται αυτόματα ενέργειες.</p>
     </div>
     <div class="actions">
-        <a class="btn btn-primary" href="<?= url('/crm/automations/create') ?>"><?= icon('plus', 16) ?> Νέος αυτοματισμός</a>
+        <a class="btn btn-primary btn-icon-only" href="<?= url('/crm/automations/create') ?>" title="Νέος αυτοματισμός" aria-label="Νέος αυτοματισμός"><?= icon('plus', 16) ?></a>
     </div>
 </div>
 

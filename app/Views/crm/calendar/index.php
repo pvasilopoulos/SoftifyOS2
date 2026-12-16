@@ -12,7 +12,7 @@ $canEdit = can('crm.activities.edit');
     <div class="actions">
         <a class="btn btn-ghost" href="<?= url('/crm/activities') ?>"><?= icon('list', 16) ?> Λίστα</a>
         <?php if ($canCreate): ?>
-            <button type="button" class="btn btn-primary" data-cal-new><?= icon('plus', 16) ?> Νέα δραστηριότητα</button>
+            <button type="button" class="btn btn-primary btn-icon-only" data-cal-new title="Νέα δραστηριότητα" aria-label="Νέα δραστηριότητα"><?= icon('plus', 16) ?></button>
         <?php endif; ?>
     </div>
 </div>

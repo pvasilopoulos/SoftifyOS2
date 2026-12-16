@@ -17,7 +17,7 @@ $statusBadge = static function (?int $code): string {
         <p class="subtitle">Ειδοποιήστε εξωτερικά συστήματα σε πραγματικό χρόνο για ό,τι συμβαίνει στο CRM, ή συνδεθείτε μέσω REST API.</p>
     </div>
     <div class="actions">
-        <a class="btn btn-primary" href="<?= url('/crm/webhooks/create') ?>"><?= icon('plus', 16) ?> Νέο webhook</a>
+        <a class="btn btn-primary btn-icon-only" href="<?= url('/crm/webhooks/create') ?>" title="Νέο webhook" aria-label="Νέο webhook"><?= icon('plus', 16) ?></a>
     </div>
 </div>
 

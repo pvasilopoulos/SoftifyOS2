@@ -17,7 +17,7 @@ $today = date('Y-m-d');
             <a href="<?= e(url('/crm/deals/list', ['pipeline' => $pipeline['id'] ?? null, 'status' => 'open', 'owner' => $owner !== 'all' ? $owner : null, 'q' => $_GET['q'] ?? null])) ?>"><?= icon('list', 15) ?> Λίστα</a>
         </div>
         <?php if ($canCreate && $pipeline): ?>
-            <a class="btn btn-primary" href="<?= url('/crm/deals/create', ['pipeline' => $pipeline['id']]) ?>"><?= icon('plus', 16) ?> Νέα ευκαιρία</a>
+            <a class="btn btn-primary btn-icon-only" href="<?= url('/crm/deals/create', ['pipeline' => $pipeline['id']]) ?>" title="Νέα ευκαιρία" aria-label="Νέα ευκαιρία"><?= icon('plus', 16) ?></a>
         <?php endif; ?>
     </div>
 </div>

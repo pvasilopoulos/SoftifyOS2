@@ -31,7 +31,7 @@ $lostTotal = array_sum(array_column($lostReasons, 'n'));
         </p>
     </div>
     <div class="actions">
-        <a class="btn btn-ghost" href="<?= e(url('/crm/reports/export', $f['query'])) ?>"><?= icon('download', 16) ?> Εξαγωγή CSV</a>
+        <a class="btn btn-ghost btn-icon-only" href="<?= e(url('/crm/reports/export', $f['query'])) ?>" title="Εξαγωγή CSV" aria-label="Εξαγωγή CSV"><?= icon('download', 16) ?></a>
     </div>
 </div>
 

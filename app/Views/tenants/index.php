@@ -4,7 +4,7 @@
         <h1>Οργανισμοί πλατφόρμας</h1>
         <p class="subtitle">Multi-tenant: κάθε οργανισμός έχει απομονωμένα δεδομένα, μέλη και ρυθμίσεις.</p>
     </div>
-    <?php if ($canManage): ?><div class="actions"><button class="btn btn-primary" data-modal-open="#new-tenant"><?= icon('plus', 16) ?> Νέος οργανισμός</button></div><?php endif; ?>
+    <?php if ($canManage): ?><div class="actions"><button class="btn btn-primary btn-icon-only" data-modal-open="#new-tenant" title="Νέος οργανισμός" aria-label="Νέος οργανισμός"><?= icon('plus', 16) ?></button></div><?php endif; ?>
 </div>
 
 <div class="grid grid-3">
