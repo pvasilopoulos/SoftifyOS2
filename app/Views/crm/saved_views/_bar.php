@@ -1,6 +1,6 @@
 <?php
 /**
- * Γραμμή αποθηκευμένων προβολών πάνω από μια λίστα: καρτέλες (καρφιτσωμένες), όλες οι προβολές με αναζήτηση,
+ * Γραμμή αποθηκευμένων προβολών πάνω από μια λίστα: αναπτυσσόμενη επιλογή προβολής (αγαπημένες πρώτες, αναζήτηση),
  * ένδειξη «Τροποποιημένη» με Αποθήκευση / Αποθήκευση ως νέα / Επαναφορά.
  *
  * @var string $entity
@@ -42,47 +42,50 @@ $groups = ['tenant' => 'Οργανισμού', 'role' => 'Ρόλου', 'user' =>
      data-list-url="<?= e(url($listUrl)) ?>" data-active="<?= (int) ($active['id'] ?? 0) ?>" data-can-share="<?= $canShare ? '1' : '' ?>">
     <script type="application/json" data-sv-data><?= json_encode(['views' => $data, 'roles' => $roles, 'icons' => SavedViews::ICONS, 'colors' => SavedViews::COLORS], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
     <template data-sv-icons><?php foreach (SavedViews::ICONS as $ic): ?><span data-icon="<?= e($ic) ?>"><?= icon($ic, 16) ?></span><?php endforeach; ?></template>
-    <div class="sv-tabs" role="tablist" aria-label="Προβολές λίστας">
-        <a class="sv-tab<?= !$active ? ' is-active' : '' ?>" href="<?= e(url($listUrl, ['sv' => 0])) ?>" role="tab" aria-selected="<?= !$active ? 'true' : 'false' ?>" title="Όλες οι εγγραφές, χωρίς αποθηκευμένη προβολή">
-            <span class="sv-ico" style="--c:#64748b"><?= icon('list', 14) ?></span><span class="sv-name">Όλα</span>
-        </a>
-        <?php foreach ($pinned as $pid): $v = $views[$pid]; ?>
-            <a class="sv-tab<?= $active && $active['id'] === $pid ? ' is-active' : '' ?>" href="<?= e(SavedViews::url($v, $listUrl)) ?>" role="tab" data-sv-id="<?= $pid ?>" draggable="true"
-               aria-selected="<?= $active && $active['id'] === $pid ? 'true' : 'false' ?>" title="<?= e($v['name'] . ' · ' . SavedViews::scopeLabel($v) . ($v['description'] ? "\n" . $v['description'] : '')) ?>">
-                <?= $viewIcon($v) ?><span class="sv-name"><?= e($v['name']) ?></span>
-                <?php if ($v['locked']): ?><span class="sv-flag" title="Κλειδωμένη"><?= icon('lock', 11) ?></span><?php endif; ?>
-                <?php if ($active && $active['id'] === $pid && $dirty): ?><span class="sv-dot" title="Τροποποιημένη"></span><?php endif; ?>
-            </a>
-        <?php endforeach; ?>
-        <?php if ($active && !in_array($active['id'], $pinned, true)): ?>
-            <a class="sv-tab is-active is-temp" href="<?= e(SavedViews::url($active, $listUrl)) ?>" role="tab" aria-selected="true">
-                <?= $viewIcon($active) ?><span class="sv-name"><?= e($active['name']) ?></span><?php if ($dirty): ?><span class="sv-dot"></span><?php endif; ?>
-            </a>
-        <?php endif; ?>
-    </div>
     <div class="sv-more">
-            <button type="button" class="sv-tab sv-all" data-sv-menu aria-haspopup="true" aria-expanded="false" title="Όλες οι προβολές">
-                <?= icon('layers', 14) ?><span class="sv-name">Προβολές</span><?php if ($views): ?><span class="sv-count"><?= count($views) ?></span><?php endif; ?><?= icon('chevron', 13) ?>
+            <button type="button" class="sv-pick<?= $active ? ' has-view' : '' ?>" data-sv-menu aria-haspopup="true" aria-expanded="false" title="Επιλογή προβολής λίστας">
+                <?= $active ? $viewIcon($active) : '<span class="sv-ico" style="--c:#64748b">' . icon('list', 14) . '</span>' ?>
+                <span class="sv-pick-text"><small>Προβολή</small><span class="sv-name"><?= e($active['name'] ?? 'Όλα') ?></span></span>
+                <?php if ($active && $active['locked']): ?><span class="sv-flag" title="Κλειδωμένη"><?= icon('lock', 11) ?></span><?php endif; ?>
+                <?php if ($dirty): ?><span class="sv-dot" title="Τροποποιημένη"></span><?php endif; ?>
+                <?php if ($views): ?><span class="sv-count" title="Αποθηκευμένες προβολές"><?= count($views) ?></span><?php endif; ?>
+                <span class="sv-caret"><?= icon('chevron', 14) ?></span>
             </button>
             <div class="sv-menu" data-sv-pop hidden>
                 <div class="sv-menu-search"><?= icon('search', 14) ?><input type="text" placeholder="Αναζήτηση προβολής…" data-sv-q aria-label="Αναζήτηση προβολής"></div>
                 <div class="sv-menu-body">
+                    <div class="sv-group" data-sv-group>
+                        <div class="sv-row<?= !$active ? ' is-active' : '' ?>" data-sv-row="0" data-search="όλα όλες εγγραφές">
+                            <a href="<?= e(url($listUrl, ['sv' => 0])) ?>" class="sv-row-main">
+                                <span class="sv-ico" style="--c:#64748b"><?= icon('list', 15) ?></span>
+                                <span class="sv-row-text"><strong>Όλα</strong><small>Όλες οι εγγραφές, χωρίς αποθηκευμένη προβολή</small></span>
+                            </a>
+                            <?php if (!$active): ?><span class="sv-check"><?= icon('check', 15) ?></span><?php endif; ?>
+                        </div>
+                    </div>
                     <?php if (!$views): ?>
                         <div class="sv-empty"><?= icon('layers', 22) ?><p><strong>Δεν υπάρχουν αποθηκευμένες προβολές.</strong><br>Ρυθμίστε φίλτρα και στήλες και αποθηκεύστε τα ως προβολή για να τα ξαναβρίσκετε με ένα κλικ.</p></div>
                     <?php endif; ?>
-                    <?php foreach ($groups as $gk => $gl): $gv = array_filter($views, static fn ($v) => $v['scope'] === $gk); if (!$gv) { continue; } ?>
+                    <?php
+                    $fav = array_values(array_filter(array_map(static fn ($id) => $views[$id] ?? null, $pinned)));
+                    $sections = ['fav' => ['Αγαπημένες', $fav]];
+                    foreach ($groups as $gk => $gl) {
+                        $sections[$gk] = [$gl, array_filter($views, static fn ($v) => $v['scope'] === $gk && !in_array($v['id'], $pinned, true))];
+                    }
+                    foreach ($sections as $gk => [$gl, $gv]): if (!$gv) { continue; } ?>
                         <div class="sv-group" data-sv-group>
-                            <div class="sv-group-head"><?= e($gl) ?> <span><?= count($gv) ?></span></div>
-                            <?php foreach ($gv as $v): ?>
-                                <div class="sv-row<?= $active && $active['id'] === $v['id'] ? ' is-active' : '' ?>" data-sv-row="<?= $v['id'] ?>" data-search="<?= e(mb_strtolower($v['name'] . ' ' . ($v['description'] ?? '') . ' ' . SavedViews::scopeLabel($v))) ?>">
+                            <div class="sv-group-head"><?= $gk === 'fav' ? icon('star', 11) . ' ' : '' ?><?= e($gl) ?> <span><?= count($gv) ?></span></div>
+                            <?php foreach ($gv as $v): $isFav = in_array($v['id'], $pinned, true); $isAct = $active && $active['id'] === $v['id']; ?>
+                                <div class="sv-row<?= $isAct ? ' is-active' : '' ?>" data-sv-row="<?= $v['id'] ?>" data-search="<?= e(mb_strtolower($v['name'] . ' ' . ($v['description'] ?? '') . ' ' . SavedViews::scopeLabel($v))) ?>">
                                     <a href="<?= e(SavedViews::url($v, $listUrl)) ?>" class="sv-row-main">
                                         <?= $viewIcon($v, 15) ?>
                                         <span class="sv-row-text">
-                                            <strong><?= e($v['name']) ?></strong>
+                                            <strong><?= e($v['name']) ?><?php if ($isAct && $dirty): ?> <span class="sv-dot" title="Τροποποιημένη"></span><?php endif; ?></strong>
                                             <small><?= e(SavedViews::scopeLabel($v)) ?><?= $v['locked'] ? ' · κλειδωμένη' : '' ?><?= $v['is_default'] ? ' · προεπιλογή' : '' ?><?= $v['id'] === $myDefault ? ' · η προεπιλογή μου' : '' ?><?= $v['description'] ? ' · ' . e($v['description']) : '' ?></small>
                                         </span>
                                     </a>
-                                    <button type="button" class="sv-icon-btn<?= in_array($v['id'], $pinned, true) ? ' is-on' : '' ?>" data-sv-pin="<?= $v['id'] ?>" title="<?= in_array($v['id'], $pinned, true) ? 'Αφαίρεση από τις καρτέλες' : 'Καρφίτσωμα ως καρτέλα' ?>"><?= icon('pin', 14) ?></button>
+                                    <?php if ($isAct): ?><span class="sv-check"><?= icon('check', 15) ?></span><?php endif; ?>
+                                    <button type="button" class="sv-icon-btn<?= $isFav ? ' is-on' : '' ?>" data-sv-pin="<?= $v['id'] ?>" title="<?= $isFav ? 'Αφαίρεση από τις αγαπημένες' : 'Προσθήκη στις αγαπημένες' ?>"><?= icon('star', 14) ?></button>
                                     <button type="button" class="sv-icon-btn" data-sv-actions="<?= $v['id'] ?>" title="Ενέργειες"><?= icon('more', 14) ?></button>
                                 </div>
                             <?php endforeach; ?>

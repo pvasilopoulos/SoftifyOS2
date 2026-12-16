@@ -99,7 +99,7 @@
             e.preventDefault();
             try {
                 const r = await api(`${base}/${pin.dataset.svPin}/pin`, { method: 'POST', json: {} });
-                toast(r.pinned ? 'Η προβολή μπήκε στις καρτέλες.' : 'Η προβολή βγήκε από τις καρτέλες.', 'success');
+                toast(r.pinned ? 'Η προβολή μπήκε στις αγαπημένες.' : 'Η προβολή βγήκε από τις αγαπημένες.', 'success');
                 setTimeout(() => location.reload(), 350);
             } catch (err) { fail(err, 'Δεν έγινε η αλλαγή.'); }
             return;
@@ -234,7 +234,7 @@
   <div class="sv-checks">
     <label class="check" data-shared-only><input type="checkbox" name="locked"${cur.locked ? ' checked' : ''}> <span><strong>Κλειδωμένη</strong> — οι χρήστες δεν αλλάζουν στήλες/φίλτρα· αποθηκεύουν αλλαγές μόνο ως νέα προβολή</span></label>
     <label class="check"><input type="checkbox" name="is_default"${cur.is_default ? ' checked' : ''}> <span><strong>Προεπιλογή</strong> — <span data-default-hint>ανοίγει όταν μπαίνω στη λίστα</span></span></label>
-    ${isNew ? '<label class="check"><input type="checkbox" name="pin" checked> <span><strong>Καρτέλα</strong> — να φαίνεται ως καρτέλα πάνω από τη λίστα</span></label>' : ''}
+    ${isNew ? '<label class="check"><input type="checkbox" name="pin" checked> <span><strong>Αγαπημένη</strong> — να φαίνεται πρώτη στη λίστα προβολών</span></label>' : ''}
     ${hasDates || cur.relative ? `<label class="check"><input type="checkbox" name="relative"${cur.relative ? ' checked' : ''}> <span><strong>Κυλιόμενες ημερομηνίες</strong> — οι ημερομηνίες των φίλτρων μετακινούνται με τη σημερινή (π.χ. «τελευταίες 30 ημέρες», «αυτός ο μήνας»)</span></label>` : ''}
   </div>
   <p class="sv-error" data-err hidden></p>
@@ -294,35 +294,6 @@
         });
     }
 
-    // ------------------------------------------------------------------ σειρά καρτελών με σύρσιμο
-    const tabs = $('.sv-tabs');
-    let dragEl = null;
-    tabs.addEventListener('dragstart', (e) => {
-        dragEl = e.target.closest('[data-sv-id]');
-        if (!dragEl) return;
-        dragEl.classList.add('is-drag');
-        e.dataTransfer.effectAllowed = 'move';
-        try { e.dataTransfer.setData('text/plain', dragEl.dataset.svId); } catch (x) { /* IE */ }
-    });
-    tabs.addEventListener('dragover', (e) => {
-        if (!dragEl) return;
-        const over = e.target.closest('[data-sv-id]');
-        if (!over || over === dragEl) return;
-        e.preventDefault();
-        const r = over.getBoundingClientRect();
-        over.parentNode.insertBefore(dragEl, e.clientX < r.left + r.width / 2 ? over : over.nextSibling);
-    });
-    tabs.addEventListener('dragend', async () => {
-        if (!dragEl) return;
-        dragEl.classList.remove('is-drag');
-        dragEl = null;
-        const ids = $$('.sv-tab[data-sv-id]').map((t) => Number(t.dataset.svId));
-        try { await api(`${base}/order`, { method: 'POST', json: { ids } }); } catch (err) { fail(err, 'Η σειρά δεν αποθηκεύτηκε.'); }
-    });
-
-    // Η ενεργή καρτέλα πάντα ορατή (κινητό: οριζόντια κύλιση)
-    const act = $('.sv-tab.is-active');
-    if (act && tabs.scrollWidth > tabs.clientWidth) act.scrollIntoView({ block: 'nearest', inline: 'center' });
 })();
 
 /* Σελίδα διαχείρισης προβολών */
