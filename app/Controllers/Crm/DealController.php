@@ -141,6 +141,7 @@ final class DealController extends CrmController
                  JOIN crm_pipelines pl ON pl.id = d.pipeline_id AND pl.tenant_id = d.tenant_id
                  LEFT JOIN crm_companies co ON co.id = d.company_id AND co.tenant_id = d.tenant_id
                  LEFT JOIN crm_contacts c ON c.id = d.contact_id AND c.tenant_id = d.tenant_id
+                 LEFT JOIN crm_branches dbr ON dbr.id = d.branch_id AND dbr.tenant_id = d.tenant_id
                  LEFT JOIN users u ON u.id = d.owner_id
                  WHERE ' . implode(' AND ', $where);
         return [$from, $params];
@@ -198,7 +199,7 @@ final class DealController extends CrmController
             $params,
             "d.*, s.name AS stage_name, s.color AS stage_color, s.probability AS stage_probability, s.rotting_days,
              pl.name AS pipeline_name, co.name AS company_name, TRIM(CONCAT(c.first_name, ' ', COALESCE(c.last_name, ''))) AS contact_name,
-             u.name AS owner_name, u.email AS owner_email",
+             u.name AS owner_name, u.email AS owner_email, dbr.name AS branch_name",
             "{$sort} {$dir}, d.id DESC",
             (int) ($this->filterOn('per_page') && input('per_page') ? input('per_page') : $lvd['per_page'])
         );

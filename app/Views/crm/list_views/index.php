@@ -163,7 +163,7 @@ $sortedKeys = static function (array $all, array $selected): array {
                             <option value="0" <?= isset($layer['defaults']['avatar']) && (int) $layer['defaults']['avatar'] === 0 ? 'selected' : '' ?>>Κρυφό</option>
                         </select>
                     </label>
-                    <?php foreach (['co' => 'Κάτω από τον πελάτη', 'br' => 'Κάτω από το υποκατάστημα', 'sp' => 'Κάτω από τον χώρο', 'ct' => 'Κάτω από την επαφή'] as $lvl => $lvlLabel): if (!array_key_exists('sub_' . $lvl, $def['defaults'])) { continue; }
+                    <?php foreach (['co' => 'Κάτω από τον πελάτη', 'br' => 'Κάτω από το υποκατάστημα', 'sp' => 'Κάτω από τον χώρο', 'ct' => 'Κάτω από την επαφή', 'dl' => 'Κάτω από την ευκαιρία'] as $lvl => $lvlLabel): if (!array_key_exists('sub_' . $lvl, $def['defaults'])) { continue; }
                         $dk = 'sub_' . $lvl;
                         $own = array_key_exists($dk, $layer['defaults'] ?? []);
                         $selSub = $own ? (array) $layer['defaults'][$dk] : (array) ($inh['defaults'][$dk] ?? []);
@@ -354,7 +354,7 @@ $sortedKeys = static function (array $all, array $selected): array {
                     <?php endforeach; ?>
                     <?php if (array_key_exists('avatar', $def['defaults'])): ?>
                         <tr><td><?= e($def['avatarLabel'] ?? 'Εικονίδιο πελάτη') ?></td><td><?= !empty($eff['defaults']['avatar']) ? 'Εμφανίζεται' : 'Κρυφό' ?></td><td><span class="lv-src lv-src-<?= e($effSrc['defaults.avatar'] ?? 'default') ?>"><?= e($srcLabel($effSrc['defaults.avatar'] ?? 'default')) ?></span></td></tr>
-                        <?php foreach (['co' => 'Γραμμή πελάτη', 'br' => 'Γραμμή υποκαταστήματος', 'sp' => 'Γραμμή χώρου', 'ct' => 'Γραμμή επαφής'] as $lvl => $lvlLabel): if (!array_key_exists('sub_' . $lvl, $def['defaults'])) { continue; } $o = ListViews::subOptions($lvl); ?>
+                        <?php foreach (['co' => 'Γραμμή πελάτη', 'br' => 'Γραμμή υποκαταστήματος', 'sp' => 'Γραμμή χώρου', 'ct' => 'Γραμμή επαφής', 'dl' => 'Γραμμή ευκαιρίας'] as $lvl => $lvlLabel): if (!array_key_exists('sub_' . $lvl, $def['defaults'])) { continue; } $o = ListViews::subOptions($lvl); ?>
                             <tr><td><?= e($lvlLabel) ?></td><td><?= e(implode(' · ', array_map(static fn ($k) => $o[$k] ?? $k, (array) ($eff['defaults']['sub_' . $lvl] ?? []))) ?: '—') ?></td><td><span class="lv-src lv-src-<?= e($effSrc['defaults.sub_' . $lvl] ?? 'default') ?>"><?= e($srcLabel($effSrc['defaults.sub_' . $lvl] ?? 'default')) ?></span></td></tr>
                         <?php endforeach; ?>
                     <?php endif; ?>

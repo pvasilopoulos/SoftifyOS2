@@ -36,7 +36,7 @@ final class ListViews
     {
         $out = [];
         foreach (FieldCatalog::fields($level) as $k => $f) {
-            if ($f['field'] !== 'name' && !in_array($f['type'], ['textarea', 'multiselect'], true)) {
+            if (!in_array($f['field'], ['name', 'title'], true) && !in_array($f['type'], ['textarea', 'multiselect'], true)) {
                 $out[$k] = $f['label'];
             }
         }
@@ -53,7 +53,7 @@ final class ListViews
      * Η γραμμή κάτω από το όνομα ως «ετικέτες»: κάθε πεδίο ξεχωριστά, με εικονίδιο και το όνομα του πεδίου στο tooltip.
      * @param array $extra επιπλέον ετικέτες, π.χ. [['text' => 'ανενεργός', 'cls' => 'is-warn']]
      */
-    public static function sublineHtml(array $keys, array $row, array $cfValues = [], array $extra = []): string
+    public static function sublineHtml(array $keys, array $row, array $cfValues = [], array $extra = [], bool $links = false): string
     {
         $parts = [...self::sublineParts($keys, $row, $cfValues), ...$extra];
         if (!$parts) {
@@ -61,8 +61,9 @@ final class ListViews
         }
         $html = '';
         foreach ($parts as $p) {
-            $html .= '<span class="sub-item' . (!empty($p['cls']) ? ' ' . e($p['cls']) : '') . '"' . (!empty($p['label']) ? ' title="' . e($p['label']) . '"' : '') . '>'
-                . (!empty($p['icon']) ? icon($p['icon'], 12) : '') . '<span>' . e($p['text']) . '</span></span>';
+            $tag = $links && !empty($p['href']) ? 'a' : 'span';
+            $html .= '<' . $tag . ($tag === 'a' ? ' href="' . e(url($p['href'])) . '"' : '') . ' class="sub-item' . (!empty($p['cls']) ? ' ' . e($p['cls']) : '') . '"' . (!empty($p['label']) ? ' title="' . e($p['label']) . '"' : '') . '>'
+                . (!empty($p['icon']) ? icon($p['icon'], 12) : '') . '<span>' . e($p['text']) . '</span></' . $tag . '>';
         }
         return '<span class="sub-meta">' . $html . '</span>';
     }
@@ -71,10 +72,14 @@ final class ListViews
     public static function sublineParts(array $keys, array $row, array $cfValues = []): array
     {
         $prefix = ['vat_number' => 'ΑΦΜ ', 'tax_office' => 'ΔΟΥ ', 'postal_code' => 'ΤΚ ', 'season_months' => 'Μήνες: ', 'floor' => 'Όροφος ', 'code' => '#'];
-        $suffix = ['area_m2' => ' m²', 'capacity' => ' άτ.', 'employees' => ' εργαζ.'];
+        $suffix = ['area_m2' => ' m²', 'capacity' => ' άτ.', 'employees' => ' εργαζ.', 'probability' => '%'];
+        // Σύνδεσμοι (μόνο όπου το κελί δεν είναι ήδη σύνδεσμος): πεδίο => [στήλη id, διαδρομή]
+        $hrefs = ['company_name' => ['company_id', '/crm/companies/'], 'contact_name' => ['contact_id', '/crm/contacts/'], 'branch_name' => ['branch_id', '/crm/branches/']];
         $icons = [
             'address' => 'pin', 'phone' => 'phone', 'mobile' => 'phone', 'email' => 'mail', 'website' => 'globe',
             'opening_hours' => 'clock', 'hours' => 'clock', 'industry_id' => 'briefcase', 'owner_id' => 'user', 'contact_id' => 'user',
+            'branch_name' => 'layers', 'contact_name' => 'user', 'pipeline_name' => 'columns', 'stage_name' => 'flag', 'status' => 'activity',
+            'probability' => 'trending', 'expected_close' => 'calendar', 'priority' => 'alert', 'amount' => 'dollar', 'closed_at' => 'calendar',
             'job_title' => 'briefcase', 'company_name' => 'building', 'lifecycle' => 'activity', 'lead_score' => 'trending',
             'birthday' => 'calendar', 'last_activity_at' => 'clock',
             'area_m2' => 'grid', 'capacity' => 'users', 'employees' => 'users', 'floor' => 'layers',
@@ -94,6 +99,13 @@ final class ListViews
             $txt = $f['type'] === 'bool' ? $f['label'] : FieldCatalog::plain($f, $row, $cfValues);
             if ($f['key'] === 'ct.lifecycle') {
                 $txt = lifecycle_options()[$raw][0] ?? $raw;
+            } elseif ($f['key'] === 'dl.priority') {
+                $txt = ['high' => 'Υψηλή προτεραιότητα', 'low' => 'Χαμηλή προτεραιότητα'][$raw] ?? '';
+            } elseif ($f['key'] === 'dl.status') {
+                $txt = ['open' => 'Ανοιχτή', 'won' => 'Κερδήθηκε', 'lost' => 'Χάθηκε'][$raw] ?? $raw;
+            }
+            if ($txt === '') {
+                continue;
             }
             if ($f['type'] === 'date') {
                 $txt = format_date($raw, 'd/m/Y');
@@ -109,6 +121,7 @@ final class ListViews
                     'label' => $f['label'],
                     'text'  => ($prefix[$f['field']] ?? '') . $txt,
                     'icon'  => $icons[$f['field']] ?? ($typeIcons[$f['type']] ?? null),
+                    'href'  => isset($hrefs[$f['field']]) && !empty($row[$hrefs[$f['field']][0]]) ? $hrefs[$f['field']][1] . (int) $row[$hrefs[$f['field']][0]] : null,
                 ];
             }
         }
@@ -270,7 +283,12 @@ final class ListViews
                 'created_at' => 'Ημ. δημιουργίας', 'title' => 'Τίτλος', 'company' => 'Πελάτης', 'stage' => 'Στάδιο', 'amount' => 'Ποσό',
                 'expected_close' => 'Αναμ. κλείσιμο', 'owner' => 'Υπεύθυνος', 'closed_at' => 'Ημ. κλεισίματος',
             ],
-            'defaults' => ['sort' => 'created_at', 'dir' => 'desc', 'per_page' => 25],
+            'defaults' => [
+                'sort' => 'created_at', 'dir' => 'desc', 'per_page' => 25,
+                'avatar' => 0,
+                'sub_dl' => ['dl.company_name', 'dl.contact_name', 'dl.pipeline_name'],
+            ],
+            'avatarLabel' => 'Εικονίδιο ευκαιρίας (στο χρώμα του σταδίου)',
         ],
         'quotes' => [
             'label'   => 'Προσφορές',
@@ -585,7 +603,7 @@ final class ListViews
             if (isset($def['avatar']) && in_array((string) $def['avatar'], ['0', '1'], true)) {
                 $out['defaults']['avatar'] = (int) $def['avatar'];
             }
-            foreach (['co', 'br', 'sp', 'ct'] as $lvl) {
+            foreach (['co', 'br', 'sp', 'ct', 'dl'] as $lvl) {
                 if (array_key_exists('sub_' . $lvl, $d['defaults']) && isset($def['sub_' . $lvl]) && is_array($def['sub_' . $lvl])) {
                     $allowed = self::subOptions($lvl);
                     $out['defaults']['sub_' . $lvl] = array_slice(array_values(array_unique(array_filter(

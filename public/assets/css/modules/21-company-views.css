@@ -115,3 +115,6 @@
 .br-name-cell .tt-icon { margin-top: 1px; }
 .br-name-text { min-width: 0; }
 .br-name-text .sub-meta { margin-top: 5px; }
+a.sub-item { text-decoration: none; }
+a.sub-item:hover { border-color: var(--primary); color: var(--primary); text-decoration: none; }
+a.sub-item:hover .icon { color: var(--primary); }

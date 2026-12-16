@@ -146,14 +146,11 @@ $pipelineNames = array_column($pipelines, 'name', 'id');
             <?php foreach ($page['items'] as $d): $did = (int) $d['id']; $overdue = $d['status'] === 'open' && $d['expected_close'] && $d['expected_close'] < $today; ?>
                 <tr>
                     <td>
+                        <?php if (!empty($lv['defaults']['avatar'])): ?><span class="deal-icon" style="--c:<?= e($d['stage_color'] ?: '#6366f1') ?>" title="<?= e($d['stage_name']) ?>"><?= icon('target', 14) ?></span><?php endif; ?>
                         <a href="<?= url("/crm/deals/{$did}") ?>"><strong><?= e($d['title']) ?></strong></a>
                         <?= in_array('priority', $visible, true) ? '' : priority_badge($d['priority']) ?>
                         <?php if ($d['rotting']): ?><span class="rot-badge" title="Χωρίς αλλαγή σταδίου για <?= (int) $d['rotting'] ?> ημέρες"><?= icon('clock', 11) ?> <?= (int) $d['rotting'] ?> ημ.</span><?php endif; ?>
-                        <div class="deal-row-sub">
-                            <?php if ($d['company_name'] && !in_array('company', $visible, true)): ?><a href="<?= url("/crm/companies/{$d['company_id']}") ?>"><?= icon('building', 12) ?> <?= e($d['company_name']) ?></a><?php endif; ?>
-                            <?php if ($d['contact_name'] && !in_array('contact', $visible, true)): ?><a href="<?= url("/crm/contacts/{$d['contact_id']}") ?>"><?= icon('user', 12) ?> <?= e($d['contact_name']) ?></a><?php endif; ?>
-                            <?php if (count($pipelines) > 1 && !in_array('pipeline', $visible, true)): ?><span class="muted"><?= icon('columns', 12) ?> <?= e($d['pipeline_name']) ?></span><?php endif; ?>
-                        </div>
+                        <?= App\Crm\ListViews::sublineHtml((array) ($lv['defaults']['sub_dl'] ?? []), $d, $cfValues[$did] ?? [], [], true) ?>
                         <?= App\Crm\Tags::chips($tags[$did] ?? []) ?>
                     </td>
                     <?php foreach ($visible as $k): ?>

@@ -209,3 +209,5 @@ body.kanban-dragging .kanban-dropzones { transform: translate(-50%, 0); opacity:
     .deal-hero-amount { font-size: 22px; }
     .date-range .input { width: 100%; }
 }
+/* Λίστα ευκαιριών: εικονίδιο στο χρώμα του σταδίου */
+.deal-icon { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 6px; vertical-align: middle; border-radius: 7px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }

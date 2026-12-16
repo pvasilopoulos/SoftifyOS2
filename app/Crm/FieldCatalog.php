@@ -22,10 +22,29 @@ final class FieldCatalog
         'br' => ['branch', 'Υποκατάστημα'],
         'sp' => ['space', 'Χώρος'],
         'ct' => ['contact', 'Επαφή'],
+        'dl' => ['deal', 'Ευκαιρία'],
     ];
 
     /** πεδίο => [ετικέτα, τύπος, λίστα (για τύπο list)] */
     private const BUILTIN = [
+        // Ευκαιρίες: για τη γραμμή κάτω από τον τίτλο στη λίστα ευκαιριών
+        'dl' => [
+            'title'          => ['Τίτλος', 'text'],
+            'company_name'   => ['Πελάτης', 'text'],
+            'branch_name'    => ['Υποκατάστημα', 'text'],
+            'contact_name'   => ['Επαφή', 'text'],
+            'pipeline_name'  => ['Pipeline', 'text'],
+            'stage_name'     => ['Στάδιο', 'text'],
+            'status'         => ['Κατάσταση', 'text'],
+            'amount'         => ['Ποσό', 'money'],
+            'probability'    => ['Πιθανότητα', 'number'],
+            'expected_close' => ['Αναμ. κλείσιμο', 'date'],
+            'priority'       => ['Προτεραιότητα', 'text'],
+            'source_id'      => ['Πηγή', 'list', 'source'],
+            'owner_id'       => ['Υπεύθυνος', 'user'],
+            'created_at'     => ['Ημ. δημιουργίας', 'date'],
+            'closed_at'      => ['Ημ. κλεισίματος', 'date'],
+        ],
         // Επαφές: για τη γραμμή κάτω από το όνομα στη λίστα επαφών
         'ct' => [
             'name'             => ['Όνομα', 'text'],
