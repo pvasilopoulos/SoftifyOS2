@@ -148,15 +148,32 @@
 }
 @keyframes sheetUp { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
 
-/* ---------- Φίλτρα: αναδιπλούμενο πάνελ στο κινητό */
+/* ---------- Φίλτρα: αναζήτηση πάντα ορατή, τα υπόλοιπα πίσω από το κουμπί «Φίλτρα» */
 .filters-toggle { display: none; }
+.toolbar.has-filters .filters-toggle { display: inline-flex; flex: none; height: 38px; }
+.toolbar.has-filters .search-box { flex: 0 1 420px; }
+.toolbar.has-filters.filters-collapsed > :not(.search-box):not(.filters-toggle):not(.filter-chips):not(a):not([type="hidden"]) { display: none !important; }
+.toolbar.has-filters:not(.filters-collapsed) > .filter-chips .filter-chip { display: none; }
+.toolbar.has-filters:not(.filters-collapsed) > .ff-bar { padding-top: 10px; border-top: 1px dashed var(--border); }
+.filters-toggle[aria-expanded="true"] { background: var(--surface-3); }
+.filters-toggle.has-active { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); color: var(--primary); }
+.filters-toggle .filters-count { min-width: 18px; height: 18px; border-radius: 9px; background: var(--primary); color: #fff; font-size: 11px; display: inline-grid; place-items: center; padding: 0 5px; }
+.filter-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1 1 auto; min-width: 0; }
+.filter-chip {
+    display: inline-flex; align-items: center; gap: 6px; max-width: 260px; padding: 4px 8px 4px 11px; border-radius: 99px; font: inherit; font-size: 12.5px;
+    border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border)); background: var(--primary-soft); color: var(--primary); cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.filter-chip .icon { flex: none; opacity: .7; }
+.filter-chip:hover { border-color: var(--primary); }
+.filter-chip:hover .icon { opacity: 1; }
+.filter-chips-clear { font-size: 12.5px; }
 @media (max-width: 640px) {
     .toolbar.has-filters { gap: 8px; }
     .toolbar.has-filters .search-box { flex: 1 1 0; min-width: 0; }
-    .toolbar.has-filters .filters-toggle { display: inline-flex; flex: none; }
-    .toolbar.has-filters.filters-collapsed > :not(.search-box):not(.filters-toggle):not([type="hidden"]) { display: none !important; }
+    .toolbar.has-filters .filter-chips { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .toolbar.has-filters .filter-chip { flex: none; }
     .toolbar.has-filters:not(.filters-collapsed) > :not(.search-box):not(.filters-toggle) { flex: 1 1 100%; width: 100%; }
-    .filters-toggle .filters-count { min-width: 18px; height: 18px; border-radius: 9px; background: var(--primary); color: #fff; font-size: 11px; display: inline-grid; place-items: center; padding: 0 5px; }
 }
 
 /* ---------- Πίνακες → κάρτες (όταν δεν χωράνε σε οθόνη < 1024px) */

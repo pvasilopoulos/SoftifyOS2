@@ -156,32 +156,103 @@
         });
     }
 
-    // ---- Φίλτρα (mobile)
+    // ---- Φίλτρα: πάντα ορατή η αναζήτηση· τα υπόλοιπα πίσω από το κουμπί «Φίλτρα» (desktop & κινητό)
+    var FILTER_ICON = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>';
+    var X_ICON = '<svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+    function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function isOn(el) {
+        if (el.type === 'checkbox' || el.type === 'radio') return el.checked;
+        if (el.tagName === 'SELECT') return el.value !== '' && el.selectedIndex !== 0;
+        return el.value.trim() !== '';
+    }
+    // Ενεργά φίλτρα → [{label, els}] για τα chips
+    function activeFilters(controls) {
+        var out = [];
+        controls.forEach(function (c) {
+            if (c.classList.contains('ff-bar')) {
+                c.querySelectorAll('.ff-field').forEach(function (fld) {
+                    var els = Array.prototype.filter.call(fld.querySelectorAll('input[name^="ff["], select[name^="ff["]'), function (el) { return el.type !== 'hidden' && isOn(el); });
+                    if (!els.length) return;
+                    var lab = fld.querySelector('.ff-label');
+                    var val = els.map(function (el) { return el.tagName === 'SELECT' ? el.options[el.selectedIndex].text : el.value.trim(); }).join(' – ');
+                    out.push({ label: (lab ? lab.textContent.trim().replace(/^.*·\s*/, '') + ': ' : '') + val, els: els });
+                });
+                return;
+            }
+            if (c.classList.contains('per-page') || (c.name === 'per_page')) return; // όχι chip για «ανά σελίδα»
+            var els = c.matches('select, input') ? [c] : Array.prototype.slice.call(c.querySelectorAll('select, input:not([type=hidden])'));
+            els = els.filter(isOn);
+            if (!els.length) return;
+            var text;
+            if (els[0].type === 'checkbox') text = c.textContent.trim();
+            else if (els[0].tagName === 'SELECT') text = els[0].options[els[0].selectedIndex].text;
+            else {
+                var cap = c.title || (c.matches('label') ? Array.prototype.filter.call(c.childNodes, function (n) { return n.nodeType === 3; }).map(function (n) { return n.textContent.trim(); }).filter(Boolean)[0] || '' : '');
+                text = (cap ? cap + ': ' : '') + els.map(function (el) { return el.type === 'date' && el.value ? el.value.split('-').reverse().join('/') : el.value; }).join(' – ');
+            }
+            out.push({ label: text, els: els });
+        });
+        return out;
+    }
     function setupFilters() {
         document.querySelectorAll('form.toolbar, .toolbar').forEach(function (tb) {
             if (tb.dataset.filtersReady) return;
             var controls = Array.prototype.filter.call(tb.children, function (c) {
-                return c.matches('select, input:not([type=hidden]):not([type=search]), label.check, .check, .field') && !c.classList.contains('search-box');
+                return c.matches('select, input:not([type=hidden]):not([type=search]), label, .check, .field, .ff-bar') && !c.classList.contains('search-box');
             });
-            if (controls.length < 2) return;
+            var ffBar = tb.querySelector(':scope > .ff-bar');
+            if (controls.length < 2 && !(controls.length && ffBar)) return;
             tb.dataset.filtersReady = '1';
-            var active = controls.filter(function (c) {
-                var el = c.matches('select, input') ? c : c.querySelector('select, input');
-                if (!el) return false;
-                return el.type === 'checkbox' ? el.checked : (el.value !== '' && el.selectedIndex !== 0);
-            }).length;
+            var active = activeFilters(controls);
+            var key = 'softify.filters.open:' + location.pathname;
             var btn = document.createElement('button');
             btn.type = 'button';
-            btn.className = 'btn btn-ghost btn-sm filters-toggle';
-            btn.setAttribute('aria-expanded', 'false');
-            btn.innerHTML = '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg> Φίλτρα' + (active ? ' <span class="filters-count">' + active + '</span>' : '');
+            btn.className = 'btn btn-ghost btn-sm filters-toggle' + (active.length ? ' has-active' : '');
+            btn.innerHTML = FILTER_ICON + ' Φίλτρα' + (active.length ? ' <span class="filters-count">' + active.length + '</span>' : '');
             var search = tb.querySelector(':scope > .search-box');
             if (search && search.nextSibling) tb.insertBefore(btn, search.nextSibling); else tb.insertBefore(btn, tb.firstChild);
-            tb.classList.add('has-filters', 'filters-collapsed');
-            btn.addEventListener('click', function () {
-                var open = tb.classList.toggle('filters-collapsed') === false;
-                btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-            });
+            // Chips ενεργών φίλτρων (ορατά όταν το πάνελ είναι κλειστό)
+            var chips = null;
+            if (active.length) {
+                chips = document.createElement('div');
+                chips.className = 'filter-chips';
+                chips.innerHTML = active.map(function (a, i) {
+                    return '<button type="button" class="filter-chip" data-fc="' + i + '" title="Αφαίρεση φίλτρου">' + esc(a.label) + X_ICON + '</button>';
+                }).join('');
+                btn.after(chips);
+                // Το «Καθαρισμός» της φόρμας μπαίνει στο τέλος των chips
+                var clr = tb.querySelector(':scope > a.btn');
+                if (clr) { clr.className = 'link-btn filter-chips-clear'; chips.appendChild(clr); }
+                else if (active.length > 1) chips.insertAdjacentHTML('beforeend', '<button type="button" class="link-btn filter-chips-clear" data-fc="all">Καθαρισμός όλων</button>');
+                chips.addEventListener('click', function (e) {
+                    var b = e.target.closest('[data-fc]');
+                    if (!b) return;
+                    var list = b.dataset.fc === 'all' ? active : [active[+b.dataset.fc]];
+                    list.forEach(function (a) {
+                        a.els.forEach(function (el) {
+                            if (el.type === 'checkbox' || el.type === 'radio') el.checked = false;
+                            else if (el.tagName === 'SELECT') el.selectedIndex = 0;
+                            else el.value = '';
+                            el.disabled = true; // να μη σταλεί καθόλου
+                        });
+                    });
+                    // Καθαρό URL: δεν στέλνονται κενά πεδία ούτε η σελίδα
+                    tb.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select').forEach(function (el) { if (el.value === '') el.disabled = true; });
+                    var pg = tb.querySelector('[name="page"]');
+                    if (pg) pg.disabled = true;
+                    if (tb.tagName === 'FORM') tb.submit();
+                });
+            }
+            var open = false;
+            try { open = localStorage.getItem(key) === '1'; } catch (e) {}
+            var set = function (on, remember) {
+                tb.classList.toggle('filters-collapsed', !on);
+                btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+                if (remember) { try { if (on) localStorage.setItem(key, '1'); else localStorage.removeItem(key); } catch (e) {} }
+            };
+            tb.classList.add('has-filters');
+            set(open, false);
+            btn.addEventListener('click', function () { set(tb.classList.contains('filters-collapsed'), true); });
         });
     }
 
