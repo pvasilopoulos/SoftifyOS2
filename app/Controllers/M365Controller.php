@@ -112,10 +112,7 @@ final class M365Controller extends Controller
             $data = Microsoft::graph($uid, 'GET', '/me/mailFolders/' . $folder . '/messages', $query, null, $headers);
             $messages = $data['value'] ?? [];
             $more = count($messages) > self::PER_PAGE && $q === '';
-            $counts = [];
-            foreach (Microsoft::graph($uid, 'GET', '/me/mailFolders', ['$select' => 'id,displayName,unreadItemCount,wellKnownName', '$top' => 50])['value'] ?? [] as $f) {
-                $counts[strtolower((string) ($f['wellKnownName'] ?? ''))] = (int) $f['unreadItemCount'];
-            }
+            $counts = $this->unreadCounts($uid);
             view('m365/mail', [
                 'title'    => self::FOLDERS[$folder][0] . ' · Email',
                 'folder'   => $folder,
@@ -349,6 +346,33 @@ final class M365Controller extends Controller
     // ------------------------------------------------------------------ βοηθητικά
 
     /** Εκτελεί μια λειτουργία του connector· χωρίς σύνδεση δείχνει την οθόνη σύνδεσης */
+    /**
+     * Μη αναγνωσμένα ανά φάκελο, με μία κλήση $batch στους γνωστούς φακέλους (inbox, sentitems, …).
+     * Το wellKnownName του mailFolder υπάρχει μόνο στο beta του Graph, γι' αυτό ζητείται κάθε φάκελος με το όνομά του.
+     * Οι μετρήσεις είναι προαιρετικές: σφάλμα εδώ δεν χαλά τη λίστα των email.
+     */
+    private function unreadCounts(int $uid): array
+    {
+        $requests = [];
+        foreach (array_keys(self::FOLDERS) as $key) {
+            $requests[] = ['id' => $key, 'method' => 'GET', 'url' => '/me/mailFolders/' . $key . '?$select=unreadItemCount'];
+        }
+        try {
+            $res = Microsoft::graph($uid, 'POST', '/$batch', [], ['requests' => $requests]);
+        } catch (NotConnected $e) {
+            throw $e;
+        } catch (RuntimeException) {
+            return [];
+        }
+        $counts = [];
+        foreach ($res['responses'] ?? [] as $r) {
+            if ((int) ($r['status'] ?? 0) === 200 && isset($r['body']['unreadItemCount'])) {
+                $counts[(string) $r['id']] = (int) $r['body']['unreadItemCount'];
+            }
+        }
+        return $counts;
+    }
+
     private function guard(callable $fn): void
     {
         $uid = (int) Auth::id();
