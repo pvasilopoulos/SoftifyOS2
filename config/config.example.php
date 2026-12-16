@@ -22,4 +22,16 @@ return [
         'session_name'  => 'softify_sid',
         'remember_days' => 30,
     ],
+    // ACS Courier (Ρυθμίσεις → Κουμπιά ενεργειών → «ACS: νέο voucher» / «ACS: πορεία αποστολής»)
+    // Τα στοιχεία τα δίνει η ACS. Με fake = true δεν γίνονται κλήσεις (δοκιμαστικά vouchers).
+    'acs' => [
+        'api_key'          => '',
+        'company_id'       => '',
+        'company_password' => '',
+        'user_id'          => '',
+        'user_password'    => '',
+        'billing_code'     => '',
+        'sender'           => '',
+        'fake'             => false,
+    ],
 ];

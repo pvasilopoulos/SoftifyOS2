@@ -1,5 +1,9 @@
 /* Διατάξεις σελίδας εγγραφής */
 .rl-is-hidden { display: none !important; }
+/* «+ Νέα καρτέλα» στη γραμμή καρτελών (επεξεργασία) */
+.rl-tab-new { display: inline-flex; align-items: center; gap: 6px; flex: none; align-self: center; margin-left: 6px; padding: 6px 12px; border: 1px dashed var(--primary, #6366f1); border-radius: 8px; background: none; color: var(--primary, #6366f1); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.rl-tab-new:hover { background: var(--primary-soft, rgba(99, 102, 241, .08)); }
+.rl-tab-new svg { width: 14px; height: 14px; }
 .rl-collapsed:not(.rl-open) > :not(.card-header):not(.rl-card-bar) { display: none !important; }
 .rl-fold { margin-left: auto; width: 26px; height: 26px; border: 0; border-radius: 7px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 .rl-fold:hover { background: var(--surface-2); color: var(--text); }

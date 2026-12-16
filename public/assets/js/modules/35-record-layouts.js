@@ -760,6 +760,7 @@ ${(fs.length ? fs : [{ key: 'user.name', label: 'Χρήστης' }, { key: 'toda
     <button type="button" class="btn btn-ghost btn-sm" data-outline title="Δομή σελίδας: όλες οι καρτέλες και ενότητες">${I.tree} <span>Δομή</span></button>
     <button type="button" class="btn btn-ghost btn-sm" data-library title="Βιβλιοθήκη: νέες ενότητες και ό,τι αφαιρέσατε από τη σελίδα">${I.layers} <span>Βιβλιοθήκη</span></button>
     <button type="button" class="btn btn-ghost btn-sm" data-tabs-mgr title="Καρτέλες: νέα, σειρά, μετονομασία, απόκρυψη, συνθήκες, αντιγραφή">${I.layout} <span>Καρτέλες</span></button>
+    <button type="button" class="btn btn-ghost btn-sm" data-add-tab title="Νέα καρτέλα">${I.plus} <span>Νέα καρτέλα</span></button>
     <button type="button" class="btn btn-ghost btn-sm" data-dev="mobile" title="Προεπισκόπηση σε κινητό">${I.phone} <span>Κινητό</span></button>
     <label class="rl-density" title="Πυκνότητα"><input type="checkbox" data-density${root.classList.contains('rl-compact') ? ' checked' : ''}> <span>Συμπαγής</span></label>
     <button type="button" class="btn btn-ghost btn-sm btn-icon" data-more title="Περισσότερα: φόρτωση, εισαγωγή, εξαγωγή">${I.more}</button>
@@ -786,6 +787,7 @@ ${(fs.length ? fs : [{ key: 'user.name', label: 'Χρήστης' }, { key: 'toda
     function touch() {
         if (!bar) { dirty = true; return; }
         $$('.rl-region').forEach(refreshRegionBar);
+        tabNewBtn();
         const sn = snap();
         if (sn === hist[hpos]) { if (outline) renderOutline(); return; }
         hist = hist.slice(0, hpos + 1);
@@ -1025,6 +1027,7 @@ ${others.length ? `<button type="button" class="rl-pop-row" data-m="load"><span 
         cards().forEach(decorateCard);
         zones().forEach(decorateZone);
         buttons().forEach(decorateTab);
+        tabNewBtn();
         $$('[data-panel][data-rl-custom]').forEach(decorateRegions);
         kpis().forEach(decorateKpi);
         bindDnD();
@@ -1072,6 +1075,20 @@ ${others.length ? `<button type="button" class="rl-pop-row" data-m="load"><span 
         b.appendChild(g);
         b.classList.toggle('rl-is-default', b.dataset.tab === defaultTab);
     }
+    // «+ Νέα καρτέλα» πάντα τελευταίο στη γραμμή καρτελών
+    function tabNewBtn() {
+        if (!tabsEl || !root.classList.contains('rl-editing')) return;
+        let n = tabsEl.querySelector(':scope > .rl-tab-new');
+        if (!n) {
+            n = document.createElement('button');
+            n.type = 'button';
+            n.className = 'rl-tab-new';
+            n.dataset.rlUi = '1';
+            n.title = 'Νέα καρτέλα';
+            n.innerHTML = I.plus + '<span>Νέα καρτέλα</span>';
+        }
+        tabsEl.appendChild(n);
+    }
     function decorateKpi(k) {
         k.classList.add('rl-kpi');
         k.draggable = true;
@@ -1089,6 +1106,7 @@ ${others.length ? `<button type="button" class="rl-pop-row" data-m="load"><span 
     // ---- ενέργειες στις ενότητες / καρτέλες / KPI
     root.addEventListener('click', (e) => {
         if (!root.classList.contains('rl-editing')) return;
+        if (e.target.closest('.rl-tab-new')) { e.preventDefault(); e.stopPropagation(); tabDialog(null); return; }
         const kt = e.target.closest('[data-rl-kpitoggle]');
         if (kt) {
             e.preventDefault(); e.stopPropagation();
