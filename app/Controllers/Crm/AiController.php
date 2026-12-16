@@ -11,7 +11,7 @@ use App\Integrations\Microsoft;
 use RuntimeException;
 
 /**
- * AI βοηθός (Claude): σύνοψη πελάτη, προτεινόμενες επόμενες ενέργειες, σύνοψη και προσχέδιο απάντησης email,
+ * SoftiAI (Claude): σύνοψη πελάτη, προτεινόμενες επόμενες ενέργειες, σύνοψη και προσχέδιο απάντησης email,
  * αναζήτηση πελατών με φυσική γλώσσα. Το AI δεν γράφει ποτέ SQL: επιστρέφει δομημένα φίλτρα που εκτελεί ο κώδικας.
  */
 final class AiController extends CrmController
@@ -21,7 +21,7 @@ final class AiController extends CrmController
     public function __construct()
     {
         if (!Claude::enabled()) {
-            is_ajax() ? json(['ok' => false, 'error' => 'Ο AI βοηθός δεν είναι ενεργός. Ρυθμίσεις → AI βοηθός.'], 503) : abort(404);
+            is_ajax() ? json(['ok' => false, 'error' => 'Το SoftiAI δεν είναι ενεργό. Ρυθμίσεις → SoftiAI.'], 503) : abort(404);
         }
     }
 
@@ -277,7 +277,7 @@ final class AiController extends CrmController
     public function search(): void
     {
         $q = mb_substr(trim((string) input('q', '')), 0, 300);
-        $data = ['title' => 'Αναζήτηση με AI', 'q' => $q, 'rows' => [], 'explain' => null, 'chips' => [], 'error' => null];
+        $data = ['title' => 'Αναζήτηση με SoftiAI', 'q' => $q, 'rows' => [], 'explain' => null, 'chips' => [], 'error' => null];
         if ($q !== '') {
             $tid = $this->tid();
             $labels = static fn (string $list) => implode(', ', array_column(db()->all('SELECT label FROM crm_lists WHERE tenant_id = ? AND list = ? ORDER BY position, label', [$tid, $list]), 'label'));

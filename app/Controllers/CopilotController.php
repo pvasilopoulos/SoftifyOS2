@@ -13,13 +13,13 @@ use App\Crm\Scope;
 use App\Integrations\Claude;
 use RuntimeException;
 
-/** Ο βοηθός σε κάθε σελίδα (πάνελ «Ρώτα το AI») */
+/** Ο βοηθός σε κάθε σελίδα (πάνελ «Ρώτα το SoftiAI») */
 final class CopilotController extends Controller
 {
     public function __construct()
     {
         if (!Claude::enabled()) {
-            json(['ok' => false, 'error' => 'Ο AI βοηθός δεν είναι ενεργός. Ρυθμίσεις → AI βοηθός.'], 503);
+            json(['ok' => false, 'error' => 'Το SoftiAI δεν είναι ενεργό. Ρυθμίσεις → SoftiAI.'], 503);
         }
     }
 
@@ -42,7 +42,7 @@ final class CopilotController extends Controller
         } catch (RuntimeException $e) {
             json(['ok' => false, 'error' => $e->getMessage()], 502);
         }
-        Audit::log('ai.copilot', 'Ερώτηση στον AI βοηθό', null, null, [
+        Audit::log('ai.copilot', 'Ερώτηση στο SoftiAI', null, null, [
             'conversation' => $out['conversation_id'],
             'question'     => mb_strimwidth($message, 0, 300, '…'),
             'tools'        => array_values(array_unique(array_column($out['steps'], 'tool'))),

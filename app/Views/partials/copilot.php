@@ -1,14 +1,14 @@
 <?php
-/** Πάνελ του AI βοηθού (ανοίγει από την πάνω μπάρα ή με Ctrl J) */
+/** Πάνελ του SoftiAI (ανοίγει από την πάνω μπάρα ή με Ctrl J) */
 $__cpName = explode(' ', (string) (App\Core\Auth::user()['name'] ?? ''))[0];
 ?>
 <div class="cp-backdrop" data-copilot-close hidden></div>
-<aside class="cp" id="copilot" data-copilot hidden aria-label="AI βοηθός"
+<aside class="cp" id="copilot" data-copilot hidden aria-label="SoftiAI"
        data-url="<?= url('/ai/copilot') ?>" data-base="<?= e(App\Core\App::$basePath) ?>">
     <header class="cp-head">
         <span class="cp-logo"><?= icon('sparkles', 16) ?></span>
         <div class="cp-title">
-            <strong>AI βοηθός</strong>
+            <strong>SoftiAI</strong>
             <small data-cp-context>Γενικά</small>
         </div>
         <div class="dropdown" data-dropdown>
@@ -29,7 +29,7 @@ $__cpName = explode(' ', (string) (App\Core\Auth::user()['name'] ?? ''))[0];
     </div>
 
     <form class="cp-input" data-cp-form>
-        <textarea rows="1" maxlength="4000" placeholder="Ρώτα κάτι… (Enter για αποστολή)" data-cp-text aria-label="Μήνυμα προς τον AI βοηθό"></textarea>
+        <textarea rows="1" maxlength="4000" placeholder="Ρώτα κάτι… (Enter για αποστολή)" data-cp-text aria-label="Μήνυμα προς το SoftiAI"></textarea>
         <button type="submit" class="cp-send" data-cp-send aria-label="Αποστολή"><?= icon('send', 16) ?></button>
     </form>
     <p class="cp-foot">Το AI μπορεί να κάνει λάθη. Δεν αλλάζει δεδομένα χωρίς τη δική σου επιβεβαίωση.</p>

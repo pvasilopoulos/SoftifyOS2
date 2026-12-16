@@ -10,7 +10,7 @@ use App\Core\Session;
 use App\Core\Settings;
 use App\Integrations\Claude;
 
-/** Ρυθμίσεις του AI βοηθού: κλειδί API (κρυπτογραφημένο), μοντέλο, ενεργοποίηση, χρήση */
+/** Ρυθμίσεις του SoftiAI: κλειδί API (κρυπτογραφημένο), μοντέλο, ενεργοποίηση, χρήση */
 final class AiSettingsController extends Controller
 {
     public function index(): void
@@ -21,7 +21,7 @@ final class AiSettingsController extends Controller
              FROM ai_requests WHERE created_at >= NOW() - INTERVAL 30 DAY"
         );
         view('settings/ai', [
-            'title'    => 'AI βοηθός',
+            'title'    => 'SoftiAI',
             'enabled'  => setting('ai_enabled', '0') === '1',
             'model'    => Claude::model(),
             'hasKey'   => Claude::apiKey() !== '',
@@ -61,10 +61,10 @@ final class AiSettingsController extends Controller
             $changes['ai_api_key'] = ['from' => '••••', 'to' => '•••• (νέο)'];
         }
         if ($changes) {
-            Audit::log('settings.ai', 'Αλλαγή ρυθμίσεων AI βοηθού', 'settings', null, $changes);
+            Audit::log('settings.ai', 'Αλλαγή ρυθμίσεων SoftiAI', 'settings', null, $changes);
         }
         if ($enabled === '1' && Claude::apiKey() === '' && !Claude::fake()) {
-            Session::toast('warning', 'Ο AI βοηθός θα λειτουργήσει μόλις αποθηκευτεί κλειδί API.');
+            Session::toast('warning', 'Το SoftiAI θα λειτουργήσει μόλις αποθηκευτεί κλειδί API.');
         } else {
             Session::toast('success', $changes ? 'Οι ρυθμίσεις AI αποθηκεύτηκαν.' : 'Δεν υπήρχαν αλλαγές.');
         }

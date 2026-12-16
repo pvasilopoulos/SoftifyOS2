@@ -1,4 +1,4 @@
--- AI βοηθός σε κάθε σελίδα: συνομιλίες. Idempotent.
+-- SoftiAI σε κάθε σελίδα: συνομιλίες. Idempotent.
 -- messages: το ιστορικό όπως το δέχεται το Messages API (μαζί με τα μπλοκ thinking/tool_use, αμετάβλητα)
 
 CREATE TABLE IF NOT EXISTS ai_conversations (
@@ -14,3 +14,6 @@ CREATE TABLE IF NOT EXISTS ai_conversations (
     updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     KEY idx_aic_user (user_id, tenant_id, updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Το AI της εφαρμογής ονομάζεται SoftiAI
+UPDATE permissions SET label = 'SoftiAI' WHERE name = 'ai.use' AND label = 'AI βοηθός';

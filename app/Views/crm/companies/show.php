@@ -69,7 +69,7 @@ $address = trim(implode(', ', array_filter([$co['address'], trim(($co['postal_co
 <?php if (App\Integrations\Claude::available()): ?>
     <div class="card ai-card" data-ai-company="<?= (int) $cid ?>" data-ai-url="<?= e(url('/ai/company/' . (int) $cid)) ?>" data-ai-activity="<?= e(url('/crm/activities')) ?>">
         <div class="ai-card-head">
-            <span class="ai-badge"><?= icon('sparkles', 15) ?> AI βοηθός</span>
+            <span class="ai-badge"><?= icon('sparkles', 15) ?> SoftiAI</span>
             <div class="ai-card-actions">
                 <button type="button" class="btn btn-ghost btn-sm" data-ai-do="summary"><?= icon('file', 15) ?> Σύνοψη πελάτη</button>
                 <button type="button" class="btn btn-ghost btn-sm" data-ai-do="next"><?= icon('target', 15) ?> Τι να κάνω μετά;</button>

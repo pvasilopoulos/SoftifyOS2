@@ -132,7 +132,7 @@ final class Claude
     {
         $key = self::apiKey();
         if ($key === '') {
-            throw new RuntimeException('Δεν έχει οριστεί κλειδί API για τον AI βοηθό.');
+            throw new RuntimeException('Δεν έχει οριστεί κλειδί API για το SoftiAI.');
         }
         $model = (string) $body['model'];
         $headers = [

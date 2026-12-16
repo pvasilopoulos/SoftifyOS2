@@ -12,7 +12,7 @@ $on = $fake || ($enabled && $hasKey);
 ?>
 <div class="page-header">
     <div>
-        <h1><?= icon('sparkles', 22) ?> AI βοηθός</h1>
+        <h1><?= icon('sparkles', 22) ?> SoftiAI</h1>
         <p class="subtitle">Σύνοψη πελάτη, προτάσεις επόμενων ενεργειών, απαντήσεις σε email και αναζήτηση με φυσική γλώσσα, με το Claude της Anthropic.</p>
     </div>
 </div>
@@ -56,7 +56,7 @@ $on = $fake || ($enabled && $hasKey);
             </div>
             <label class="setting-row" for="ai_enabled" style="display:flex;gap:12px;align-items:flex-start">
                 <span class="switch"><input type="checkbox" id="ai_enabled" name="ai_enabled" value="1" <?= $enabled ? 'checked' : '' ?> <?= $dis ?>><i></i></span>
-                <span><strong>Ενεργός AI βοηθός</strong><span class="help" style="display:block">Εμφανίζεται σε όσους ρόλους έχουν το δικαίωμα «AI βοηθός» (Ρόλοι → Δικαιώματα).</span></span>
+                <span><strong>Ενεργό SoftiAI</strong><span class="help" style="display:block">Εμφανίζεται σε όσους ρόλους έχουν το δικαίωμα «SoftiAI» (Ρόλοι → Δικαιώματα).</span></span>
             </label>
             <div class="alert alert-warning" style="display:block">
                 <strong>Προστασία δεδομένων.</strong> Όταν ένας χρήστης πατά κουμπί του AI, στέλνονται στην Anthropic μόνο τα στοιχεία που χρειάζονται για τη συγκεκριμένη ενέργεια

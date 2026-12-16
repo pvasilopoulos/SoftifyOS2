@@ -153,8 +153,8 @@ $toasts = Session::getFlash('_toasts', []);
             <div class="topbar-actions">
                 <?php $__copilot = App\Integrations\Claude::available() && App\Core\Tenant::id(); ?>
                 <?php if ($__copilot): ?>
-                <button class="cp-trigger" data-copilot-open title="Ρώτα το AI (Ctrl J)" aria-label="Ρώτα το AI">
-                    <?= icon('sparkles', 16) ?><span>Ρώτα το AI</span>
+                <button class="cp-trigger" data-copilot-open title="Ρώτα το SoftiAI (Ctrl J)" aria-label="Ρώτα το SoftiAI">
+                    <?= icon('sparkles', 16) ?><span>SoftiAI</span>
                 </button>
                 <?php endif; ?>
                 <button class="btn-icon" data-theme-toggle title="Εναλλαγή θέματος" aria-label="Εναλλαγή θέματος">

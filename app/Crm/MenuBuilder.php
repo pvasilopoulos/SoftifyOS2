@@ -99,7 +99,7 @@ final class MenuBuilder
             ['/crm/webhooks', 'webhook', 'Webhooks & API', 'crm.webhooks.manage'],
         ] : [], [
             ['/settings/microsoft', 'key', 'Microsoft 365 (σύνδεση & connector)', 'settings.view'],
-            ['/settings/ai', 'sparkles', 'AI βοηθός', 'settings.view'],
+            ['/settings/ai', 'sparkles', 'SoftiAI', 'settings.view'],
             ['/m365', 'link', 'Ο λογαριασμός μου Microsoft', ['m365.connect', 'm365.mail', 'm365.calendar']],
         ]);
     }

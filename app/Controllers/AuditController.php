@@ -21,7 +21,7 @@ final class AuditController extends Controller
         'data'       => ['Αλλαγές δεδομένων', 'database'],
         'view'       => ['Προβολές', 'eye'],
         'm365'       => ['Microsoft 365', 'mail'],
-        'ai'         => ['AI βοηθός', 'sparkles'],
+        'ai'         => ['SoftiAI', 'sparkles'],
         'audit'      => ['Καταγραφή', 'activity'],
     ];
 
@@ -181,7 +181,7 @@ final class AuditController extends Controller
     public function aiAnalyze(): void
     {
         if (!\App\Integrations\Claude::enabled() || !can('ai.use')) {
-            json(['ok' => false, 'error' => 'Ο AI βοηθός δεν είναι ενεργός.'], 503);
+            json(['ok' => false, 'error' => 'Το SoftiAI δεν είναι ενεργό.'], 503);
         }
         $hasFilters = (bool) array_filter(array_intersect_key($_GET, array_flip(['user', 'action', 'cat', 'sev', 'from', 'to', 'range', 'q', 'entity', 'ip', 'request', 'session'])));
         if (!$hasFilters) {

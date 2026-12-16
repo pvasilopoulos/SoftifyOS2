@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS ai_requests (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO permissions (name, label, description, module, is_system) VALUES
-('ai.use', 'AI βοηθός', 'Σύνοψη πελάτη, πρόταση επόμενης ενέργειας, προσχέδιο απάντησης email, αναζήτηση με φυσική γλώσσα', 'ai', 1);
+('ai.use', 'SoftiAI', 'Σύνοψη πελάτη, πρόταση επόμενης ενέργειας, προσχέδιο απάντησης email, αναζήτηση με φυσική γλώσσα', 'ai', 1);
 
 -- Όποιος βλέπει πελάτες παίρνει και τον AI βοηθό
 INSERT IGNORE INTO role_permissions (role_id, permission_id)

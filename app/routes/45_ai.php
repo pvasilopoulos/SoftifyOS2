@@ -6,7 +6,7 @@ use App\Controllers\Crm\AiController;
 
 /** @var App\Core\Router $router */
 
-// AI βοηθός (Claude)
+// SoftiAI (Claude)
 $router->get('/settings/ai', [AiSettingsController::class, 'index'], ['auth', 'can:settings.view']);
 $router->post('/settings/ai', [AiSettingsController::class, 'save'], ['auth', 'can:settings.edit']);
 

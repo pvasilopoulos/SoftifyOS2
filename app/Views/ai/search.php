@@ -10,7 +10,7 @@ $examples = [
 <div class="page-header">
     <div>
         <a class="back-link" href="<?= url('/crm/companies') ?>"><?= icon('back', 14) ?> Πελάτες</a>
-        <h1><?= icon('sparkles', 22) ?> Αναζήτηση με AI</h1>
+        <h1><?= icon('sparkles', 22) ?> Αναζήτηση με SoftiAI</h1>
         <p class="subtitle">Γράψτε τι ψάχνετε όπως θα το λέγατε σε συνάδελφο. Το AI το μετατρέπει σε φίλτρα, που βλέπετε πριν από τα αποτελέσματα.</p>
     </div>
 </div>
