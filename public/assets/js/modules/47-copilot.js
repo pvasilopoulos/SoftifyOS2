@@ -56,12 +56,17 @@
             if (m) { ctx.entity_type = e[1]; ctx.entity_id = m[1]; ctx.entity_label = e[2]; }
             return !!m;
         });
+        var mailId = /^\/m365\/mail/.test(path) && new URLSearchParams(location.search).get('id');
+        if (mailId) { ctx.entity_type = 'email'; ctx.entity_id = mailId; ctx.entity_label = 'Email'; }
         return ctx;
     }
 
     function suggestions(ctx) {
         if (ctx.entity_type === 'company') return ['Δώσε μου σύνοψη αυτού του πελάτη', 'Τι να κάνω μετά με αυτόν τον πελάτη;', 'Έχει ανεξόφλητα τιμολόγια;', 'Ποιος άλλαξε στοιχεία του πρόσφατα;'];
         if (ctx.entity_type === 'deal') return ['Πώς πάει αυτή η ευκαιρία;', 'Τι λείπει για να κλείσει;', 'Φτιάξε υπενθύμιση για αύριο στις 10:00'];
+        if (ctx.entity_type === 'email') return ['Δώσε μου σύνοψη αυτού του email', 'Γράψε μια ευγενική απάντηση', 'Ποιος είναι ο αποστολέας στο CRM;', 'Φτιάξε υπενθύμιση για αυτό το email'];
+        if (/^\/m365\/mail/.test(ctx.path)) return ['Ποια αδιάβαστα email έχω;', 'Ποια email είναι από πελάτες μας;', 'Βρες email για προσφορές αυτή την εβδομάδα'];
+        if (/^\/m365\/calendar/.test(ctx.path)) return ['Τι έχω αυτή την εβδομάδα;', 'Βρες μου ελεύθερη ώρα για συνάντηση 1 ώρας', 'Προετοίμασέ με για την επόμενη συνάντηση'];
         if (ctx.entity_type === 'contact') return ['Ποιος είναι αυτός ο άνθρωπος και τι έχουμε κάνει μαζί του;', 'Φτιάξε υπενθύμιση να τον πάρω τηλέφωνο'];
         if (/^\/audit/.test(ctx.path)) return ['Τι σημαντικό έγινε σήμερα;', 'Υπάρχουν αποτυχημένες ή ύποπτες συνδέσεις αυτή την εβδομάδα;', 'Ποιος άλλαξε δικαιώματα ή ρυθμίσεις τις τελευταίες 7 ημέρες;'];
         if (/invoices|quotes/.test(ctx.path)) return ['Ποια τιμολόγια είναι ληξιπρόθεσμα;', 'Ποιες προσφορές περιμένουν απάντηση;', 'Πώς πάνε οι εισπράξεις του μήνα;'];
@@ -120,7 +125,34 @@
         var d = new Date(s.replace(' ', 'T'));
         return isNaN(d) ? s : d.toLocaleString('el-GR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     }
+    function fmtRange(p) {
+        if (p.all_day) return new Date(p.start.replace(' ', 'T')).toLocaleDateString('el-GR', { weekday: 'short', day: '2-digit', month: '2-digit' }) + ' · όλη μέρα';
+        var e = new Date(p.end.replace(' ', 'T'));
+        return fmtDate(p.start) + '–' + (isNaN(e) ? '' : e.toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' }));
+    }
     function proposalCard(p) {
+        if (p.kind === 'email') {
+            return '<div class="cp-proposal cp-proposal-mail" data-proposal="' + esc(p.id) + '">'
+                + '<div class="cp-proposal-head"><span class="cp-tag strong">' + (p.reply ? (p.reply_all ? 'Απάντηση σε όλους' : 'Απάντηση') : 'Νέο email') + '</span>'
+                + (p.reply ? '<span class="muted small">σε «' + esc(p.reply.subject || '(χωρίς θέμα)') + '» · ' + esc(p.reply.from) + '</span>' : '') + '</div>'
+                + '<label class="cp-field"><span>Προς</span><input type="text" name="to" value="' + esc((p.to || []).join(', ')) + '"' + (p.reply ? ' placeholder="ο αποστολέας"' : '') + '></label>'
+                + '<label class="cp-field"><span>Κοιν.</span><input type="text" name="cc" value="' + esc((p.cc || []).join(', ')) + '"></label>'
+                + '<label class="cp-field"><span>Θέμα</span><input type="text" name="subject" maxlength="255" value="' + esc(p.subject) + '"></label>'
+                + '<textarea name="body" rows="7" aria-label="Κείμενο email">' + esc(p.body) + '</textarea>'
+                + '<div class="cp-proposal-actions"><button type="button" class="btn btn-primary btn-sm" data-cp-accept>Αποστολή</button>'
+                + '<button type="button" class="btn btn-ghost btn-sm" data-cp-dismiss>Όχι</button></div></div>';
+        }
+        if (p.kind === 'event') {
+            return '<div class="cp-proposal" data-proposal="' + esc(p.id) + '">'
+                + '<div class="cp-proposal-head"><span class="cp-tag strong">Συνάντηση Outlook</span><span class="muted small">' + esc(fmtRange(p)) + '</span>'
+                + (p.teams ? '<span class="cp-tag">Teams</span>' : '') + '</div>'
+                + '<strong>' + esc(p.subject) + '</strong>'
+                + (p.location ? '<p class="small muted">📍 ' + esc(p.location) + '</p>' : '')
+                + (p.body ? '<p class="small muted">' + esc(p.body) + '</p>' : '')
+                + ((p.attendees || []).length ? '<div class="cp-tags">' + p.attendees.map(function (a) { return '<span class="cp-tag">' + esc(a) + '</span>'; }).join('') + '</div>' : '')
+                + '<div class="cp-proposal-actions"><button type="button" class="btn btn-primary btn-sm" data-cp-accept>Προσθήκη στο ημερολόγιο</button>'
+                + '<button type="button" class="btn btn-ghost btn-sm" data-cp-dismiss>Όχι</button></div></div>';
+        }
         var links = Object.keys(p.links || {}).map(function (k) { return '<span class="cp-tag">' + esc(p.links[k].label) + '</span>'; }).join('');
         return '<div class="cp-proposal" data-proposal="' + esc(p.id) + '">'
             + '<div class="cp-proposal-head"><span class="cp-tag strong">' + esc(TYPE[p.type] || p.type) + '</span>'
@@ -263,15 +295,18 @@
         var btn = e.target.closest('[data-cp-accept], [data-cp-dismiss]');
         if (!btn) return;
         var card = btn.closest('[data-proposal]');
-        card.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
-        request(url + '/' + conversation + '/proposal', { proposal_id: card.dataset.proposal, do: btn.hasAttribute('data-cp-accept') ? 'accept' : 'dismiss' })
+        var data = { proposal_id: card.dataset.proposal, do: btn.hasAttribute('data-cp-accept') ? 'accept' : 'dismiss' };
+        // Οι διορθώσεις του χρήστη στο email πριν την αποστολή
+        card.querySelectorAll('input[name], textarea[name]').forEach(function (f) { data[f.name] = f.value; });
+        card.querySelectorAll('button, input, textarea').forEach(function (b) { b.disabled = true; });
+        request(url + '/' + conversation + '/proposal', data)
             .then(function (res) {
                 card.classList.add('done');
                 card.querySelector('.cp-proposal-actions').innerHTML = '<span class="small">' + esc(res.message) + '</span>'
                     + (res.url ? ' <a class="small" href="' + esc(res.url) + '">Άνοιγμα</a>' : '');
                 if (window.toast) window.toast(res.message, 'success', 2500);
             })
-            .catch(function (err) { notify(err.message); card.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); });
+            .catch(function (err) { notify(err.message); card.querySelectorAll('button, input, textarea').forEach(function (b) { b.disabled = false; }); });
     });
 
     window.Copilot = { open: open, ask: function (q) { open(q); } };

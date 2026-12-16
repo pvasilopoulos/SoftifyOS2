@@ -39,7 +39,18 @@ final class CopilotFake
     private static function pick(string $q, array $ctx): array
     {
         $has = static fn (string ...$w) => (bool) array_filter($w, static fn ($x) => str_contains($q, $x));
+        $email = ($ctx['entity_type'] ?? '') === 'email' && !empty($ctx['entity_id']) ? (string) $ctx['entity_id'] : null;
         return match (true) {
+            $has('απάντησ', 'απαντησ', 'γράψε email', 'στείλε email') => ['propose_email', $email
+                ? ['reply_to_id' => $email, 'body' => "Καλησπέρα σας,\n\nΣας ευχαριστούμε για το μήνυμά σας. Θα επανέλθουμε σύντομα.\n\nΜε εκτίμηση"]
+                : ['to' => 'info@protypo-iatriko.gr', 'subject' => 'Ενημέρωση (ψεύτικη πρόταση)', 'body' => "Καλησπέρα σας,\n\nΣας στέλνουμε την ενημέρωση που ζητήσατε.\n\nΜε εκτίμηση"]],
+            $has('κλείσε συνάντηση', 'κλείσε ραντεβού', 'όρισε συνάντηση', 'προγραμμάτισε') => ['propose_event', [
+                'subject' => 'Συνάντηση (ψεύτικη πρόταση)', 'start' => date('Y-m-d', strtotime('+1 weekday')) . 'T12:00', 'attendees' => 'info@protypo-iatriko.gr', 'teams' => true,
+            ]],
+            $has('ελεύθερ', 'διαθέσιμ', 'κενό') => ['find_free_slots', ['days' => 5, 'duration_minutes' => 60]],
+            $email !== null && $has('email', 'μέιλ', 'mail', 'σύνοψ', 'αυτό') => ['read_email', ['id' => $email]],
+            $has('email', 'μέιλ', 'mail', 'αδιάβαστ', 'εισερχ') => ['search_emails', ['unread_only' => $has('αδιάβαστ'), 'limit' => 8]],
+            $has('ημερολόγ', 'συνάντησ', 'ραντεβού', 'εβδομάδα') => ['list_calendar', ['days' => 7]],
             $has('υπενθύμ', 'θύμισέ', 'θυμισε', 'φτιάξε εργασία', 'σημείωσ') => ['propose_activity', [
                 'type' => $has('σημείωσ') ? 'note' : 'task', 'subject' => 'Επικοινωνία για την προσφορά (ψεύτικη πρόταση)',
                 'due_at' => date('Y-m-d', strtotime('+1 day')) . 'T10:00', 'priority' => 'normal',
@@ -68,6 +79,38 @@ final class CopilotFake
         switch ($tool) {
             case 'propose_activity':
                 return "Ετοίμασα την εργασία. Πατήστε **Δημιουργία** στην κάρτα για να αποθηκευτεί.";
+            case 'propose_email':
+                return "Ετοίμασα το email. Ελέγξτε ή διορθώστε το κείμενο και πατήστε **Αποστολή** στην κάρτα.";
+            case 'propose_event':
+                return "Ετοίμασα τη συνάντηση. Πατήστε **Προσθήκη στο ημερολόγιο** στην κάρτα για να δημιουργηθεί στο Outlook.";
+            case 'search_emails':
+                $lines[] = "Βρήκα **{$d['count']}** email:";
+                foreach ($d['emails'] ?? [] as $m) {
+                    $who = isset($m['crm']) ? ' · CRM: [' . ($m['crm']['contact'] ?? $m['crm']['company']) . '](' . $m['crm']['url'] . ')' : '';
+                    $lines[] = '- ' . (!empty($m['unread']) ? '**●** ' : '') . "[{$m['subject']}]({$m['url']}) — " . preg_replace('/\s*<.*$/', '', $m['from']) . " · {$m['date']}{$who}";
+                }
+                break;
+            case 'read_email':
+                $lines[] = "**[{$d['subject']}]({$d['url']})**";
+                $lines[] = "Από: {$d['from']} · {$d['date']}";
+                $lines[] = '';
+                $lines[] = 'Σύνοψη: ' . mb_strimwidth((string) preg_replace('/\s+/u', ' ', (string) ($d['body'] ?? '')), 0, 240, '…');
+                if (!empty($d['attachments'])) {
+                    $lines[] = '- Συνημμένα: ' . implode(', ', $d['attachments']);
+                }
+                break;
+            case 'list_calendar':
+                $lines[] = "Από {$d['from']} έως {$d['to']}: **{$d['count']}** συναντήσεις.";
+                foreach (array_slice($d['events'] ?? [], 0, 10) as $e) {
+                    $lines[] = '- ' . date('D d/m H:i', strtotime($e['start'])) . " · [{$e['subject']}]({$e['url']})" . (!empty($e['location']) ? " · {$e['location']}" : '');
+                }
+                break;
+            case 'find_free_slots':
+                $lines[] = 'Ελεύθερα διαστήματα για ' . $d['duration_minutes'] . ' λεπτά:';
+                foreach (array_slice($d['free_slots'] ?? [], 0, 8) as $s) {
+                    $lines[] = "- {$s['day']} {$s['date']}: {$s['free_from']}–{$s['free_until']}";
+                }
+                break;
             case 'get_company':
                 $c = $d['company'] ?? [];
                 $lines[] = "**[{$c['name']}]({$c['url']})** · " . ($c['city'] ?? '—');
