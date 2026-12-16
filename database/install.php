@@ -6,7 +6,8 @@
  *   php database/install.php --demo              + δοκιμαστικούς χρήστες και δεδομένα CRM (2 οργανισμοί)
  *   php database/install.php --admin-email=you@example.com --admin-password=Secret123
  *
- * ΠΡΟΣΟΧΗ: διαγράφει και ξαναδημιουργεί όλους τους πίνακες.
+ * ΠΡΟΣΟΧΗ: διαγράφει και ξαναδημιουργεί όλους τους πίνακες. Σε βάση που έχει ήδη χρήστες
+ * σταματά, εκτός αν δοθεί --force. Για ενημέρωση υπάρχουσας βάσης: php database/migrate.php
  */
 declare(strict_types=1);
 
@@ -24,7 +25,7 @@ $config = require $configFile;
 $db = $config['db'];
 date_default_timezone_set($config['app']['timezone'] ?? 'UTC');
 
-$opts = getopt('', ['demo', 'admin-email:', 'admin-password:', 'yes']);
+$opts = getopt('', ['demo', 'admin-email:', 'admin-password:', 'yes', 'force']);
 
 if (!isset($opts['yes'])) {
     echo "Θα (επανα)δημιουργηθούν όλοι οι πίνακες στη βάση '{$db['name']}'. Συνέχεια; [y/N] ";
@@ -46,20 +47,29 @@ try {
 }
 
 $name = str_replace('`', '', $db['name']);
-$pdo->exec("CREATE DATABASE IF NOT EXISTS `{$name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+try {
+    $pdo->exec("CREATE DATABASE IF NOT EXISTS `{$name}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+} catch (PDOException $e) {
+    // Σε hosting (π.χ. Plesk) η βάση δημιουργείται από τον πίνακα ελέγχου και ο χρήστης δεν έχει δικαίωμα CREATE DATABASE
+    echo "• Η βάση δεν δημιουργήθηκε από εδώ ({$e->getMessage()}): χρησιμοποιείται η υπάρχουσα.\n";
+}
 $pdo->exec("USE `{$name}`");
+
+// Προστασία: δεν σβήνεται βάση που χρησιμοποιείται ήδη (για αλλαγές σε υπάρχουσα βάση: php database/migrate.php)
+$hasUsers = (int) $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users'")->fetchColumn() > 0
+    && (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0;
+if ($hasUsers && !isset($opts['force'])) {
+    fwrite(STDERR, "✗ Η βάση '{$name}' έχει ήδη δεδομένα. Για ενημέρωση τρέξτε: php database/migrate.php\n"
+        . "  Για να τη σβήσετε και να ξαναγίνει εγκατάσταση από την αρχή, προσθέστε --force.\n");
+    exit(1);
+}
 $pdo->exec("SET time_zone = '" . date('P') . "'");
 echo "✓ Βάση '{$name}' έτοιμη\n";
 
+require __DIR__ . '/SqlRunner.php';
+$runner = new SqlRunner($pdo);
 foreach (['schema.sql', 'crm.sql', 'seed.sql', 'billing.sql', 'microsoft.sql', 'search.sql', 'operations.sql', 'registry.sql'] as $file) {
-    $sql = file_get_contents(__DIR__ . '/' . $file);
-    // Αφαίρεση σχολίων γραμμής και διαχωρισμός σε statements
-    $sql = preg_replace('/^\s*--.*$/m', '', $sql);
-    foreach (preg_split('/;\s*$/m', $sql) as $statement) {
-        if (trim($statement) !== '') {
-            $pdo->exec($statement);
-        }
-    }
+    $runner->runFile(__DIR__ . '/' . $file);
     echo "✓ {$file}\n";
 }
 

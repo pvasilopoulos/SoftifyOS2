@@ -192,26 +192,60 @@ powershell -ExecutionPolicy Bypass -File scripts\db-stop.ps1    # τερματι
 powershell -ExecutionPolicy Bypass -File scripts\db-export.ps1  # εξαγωγή σε database\export-*.sql
 ```
 
-## Μεταφορά σε Plesk
+## Μεταφορά σε Plesk (Git)
 
-1. **PHP:** Websites & Domains → PHP Settings → PHP **8.1 ή νεότερη** με `pdo_mysql`.
-2. **Βάση:** Databases → Add Database (π.χ. `softifyos`) με νέο χρήστη/κωδικό.
-3. **Αρχεία:** ανεβάστε τα πάντα στο `httpdocs` (File Manager ή FTP) **εκτός από**
-   `.localdb/`, `scripts/`, `config/config.php` και `database/export-*.sql`.
-4. **Document root:** Hosting Settings → Document root = `httpdocs/public`
-   (αν δεν αλλάξει, το `.htaccess` της ρίζας στέλνει τα αιτήματα στο `public/`).
-5. **Ρυθμίσεις:** στο server αντιγράψτε το `config/config.example.php` σε `config/config.php`
-   και βάλτε τα στοιχεία της βάσης του Plesk (host συνήθως `localhost`, port `3306`),
-   `'env' => 'production'`, `'debug' => false`.
-6. **Δεδομένα** — ένα από τα δύο:
-   - **Καθαρή εγκατάσταση:** με SSH, `php database/install.php --admin-email=… --admin-password=…`,
-     ή στο phpMyAdmin του Plesk εισαγωγή με τη σειρά `database/schema.sql`, `database/crm.sql`, `database/seed.sql`, `database/billing.sql`, `database/microsoft.sql`, `database/search.sql`, `database/operations.sql`, `database/registry.sql`
-     (και μετά δημιουργία οργανισμού από **Πλατφόρμα → Οργανισμοί**).
-   - **Μεταφορά των τοπικών δεδομένων:** τρέξτε τοπικά `scripts\db-export.ps1` και εισάγετε
-     το `database\export-*.sql` στο phpMyAdmin του Plesk.
-7. **SSL:** SSL/TLS Certificates → Let's Encrypt, και ενεργοποιήστε την ανακατεύθυνση σε HTTPS.
-8. Βεβαιωθείτε ότι ο φάκελος `storage/logs` είναι εγγράψιμος από την PHP.
-9. **Webhooks:** χρειάζονται εξερχόμενες συνδέσεις HTTPS από τον server (επέκταση `curl` ή `allow_url_fopen`).
+Ο κώδικας έρχεται από το GitHub με το Git του Plesk. Κάθε νέα έκδοση ανεβαίνει με ένα «Pull» (ή αυτόματα), και η βάση ενημερώνεται με το `database/migrate.php`.
+
+### 1. Hosting
+1. **PHP:** Websites & Domains → PHP Settings → **PHP 8.1 ή νεότερη** (προτείνεται 8.3), FPM. Επεκτάσεις: `pdo_mysql`, `mbstring`, `curl`, `sodium`, `dom`/`xml`.
+2. **Βάση:** Databases → Add Database (π.χ. `softifyos`, MariaDB) με νέο χρήστη και κωδικό. Κρατήστε τα στοιχεία για το βήμα 4.
+3. **SSH** (για εγκατάσταση και αυτόματη ενημέρωση βάσης): Hosting & DNS → Hosting → «SSH access» = `/bin/bash` (ή `chrooted`).
+
+### 2. Σύνδεση με το GitHub
+1. Websites & Domains → **Git** → Add Repository → **Remote Git hosting**.
+2. Repository URL: `git@github.com:pvasilopoulos/SoftifyOS2.git` (SSH, γιατί το repo είναι ιδιωτικό).
+3. Το Plesk εμφανίζει ένα **SSH public key**. Στο GitHub: repo → Settings → **Deploy keys** → Add deploy key → επικόλληση, **χωρίς** «Allow write access».
+4. Deployment mode: **Automatic** (τότε προσθέστε στο GitHub → Settings → Webhooks το Webhook URL που δείχνει το Plesk) ή **Manual** (κουμπί «Pull updates»).
+5. Server path: **`/httpdocs`**. Πατήστε OK για το πρώτο deploy.
+
+### 3. Document root
+Hosting & DNS → Hosting → Document root = **`httpdocs/public`**.
+(Αν δεν αλλάξει, το `.htaccess` της ρίζας στέλνει τα αιτήματα στο `public/`, αλλά το `public/` ως document root είναι το ασφαλέστερο.)
+
+### 4. Ρυθμίσεις (μία φορά)
+Files → `httpdocs/config/` → αντιγραφή του `config.example.php` σε **`config.php`** και επεξεργασία:
+- `'env' => 'production'`, `'debug' => false`
+- `db`: `host` συνήθως `localhost`, `port` `3306`, όνομα βάσης, χρήστης και κωδικός από το βήμα 1.2
+
+Το `config.php` δεν είναι στο Git, άρα δεν πειράζεται από τα επόμενα deploy.
+
+### 5. Εγκατάσταση βάσης (μία φορά)
+Με SSH (ή «SSH Terminal» του Plesk), στον φάκελο του site:
+```bash
+cd httpdocs
+/opt/plesk/php/8.3/bin/php database/install.php --yes --admin-email=ΤΟ_EMAIL_ΣΑΣ --admin-password='ΙΣΧΥΡΟΣ_ΚΩΔΙΚΟΣ'
+```
+(Η διαδρομή της PHP αλλάζει ανά έκδοση: `/opt/plesk/php/<έκδοση>/bin/php`.)
+Δημιουργεί πίνακες, ρόλους/δικαιώματα, τον διαχειριστή και έναν οργανισμό «Ο οργανισμός μου». Σε βάση που έχει ήδη χρήστες σταματά, ώστε να μη σβηστεί κατά λάθος.
+
+**Χωρίς SSH:** phpMyAdmin του Plesk → Import, με αυτή τη σειρά: `schema.sql`, `crm.sql`, `seed.sql`, `billing.sql`, `microsoft.sql`, `search.sql`, `operations.sql`, `registry.sql` (από τον φάκελο `database/`). Σύνδεση με `admin@softify.local` / `Admin@12345` και **αλλαγή κωδικού και email αμέσως**, και μετά δημιουργία οργανισμού από **Πλατφόρμα → Οργανισμοί**. (Αυτός ο δρόμος θέλει MariaDB· με MySQL 8 χρησιμοποιήστε το `install.php`.)
+
+### 6. Αυτόματη ενημέρωση βάσης σε κάθε deploy
+Git → ρυθμίσεις του repository → **Enable additional deployment actions**:
+```bash
+/opt/plesk/php/8.3/bin/php database/migrate.php
+```
+Το `migrate.php` τρέχει όσες φορές χρειαστεί: εφαρμόζει μόνο ό,τι λείπει (MariaDB και MySQL 8). Ενεργοποιήστε το **μετά** το βήμα 4, γιατί χρειάζεται το `config.php`.
+
+### 7. Ασφάλεια και τελικά
+1. **SSL:** SSL/TLS Certificates → Let's Encrypt, με ανακατεύθυνση σε HTTPS.
+2. **Κλειδί κρυπτογράφησης:** στην πρώτη αποθήκευση κωδικού (Microsoft, ΑΑΔΕ, ΓΕΜΗ) δημιουργείται το `storage/app.key`. **Κρατήστε αντίγραφο ασφαλείας**: χωρίς αυτό οι αποθηκευμένοι κωδικοί δεν διαβάζονται. Δεν είναι στο Git.
+3. Ο φάκελος `storage/` πρέπει να είναι εγγράψιμος από την PHP (στο Plesk είναι, αφού η PHP τρέχει ως ο χρήστης του site).
+4. **Microsoft 365:** προσθέστε στην εφαρμογή Entra το Redirect URI του server (φαίνεται στις Ρυθμίσεις → Microsoft 365), με `https://`.
+5. **ΑΑΔΕ / ΓΕΜΗ / Webhooks:** χρειάζονται εξερχόμενες συνδέσεις HTTPS από τον server (`curl`).
+
+### Νέα έκδοση
+`git push` στο `main` → Plesk «Pull updates» (ή αυτόματα με webhook) → τρέχει το `migrate.php`.
 
 ## Production checklist
 
