@@ -51,7 +51,7 @@ $pdo->exec("USE `{$name}`");
 $pdo->exec("SET time_zone = '" . date('P') . "'");
 echo "✓ Βάση '{$name}' έτοιμη\n";
 
-foreach (['schema.sql', 'crm.sql', 'seed.sql', 'billing.sql', 'microsoft.sql', 'search.sql', 'operations.sql'] as $file) {
+foreach (['schema.sql', 'crm.sql', 'seed.sql', 'billing.sql', 'microsoft.sql', 'search.sql', 'operations.sql', 'registry.sql'] as $file) {
     $sql = file_get_contents(__DIR__ . '/' . $file);
     // Αφαίρεση σχολίων γραμμής και διαχωρισμός σε statements
     $sql = preg_replace('/^\s*--.*$/m', '', $sql);

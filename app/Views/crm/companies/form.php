@@ -7,6 +7,7 @@ if ($revenue !== '' && $revenue !== null && is_numeric($revenue)) {
     $revenue = number_el($revenue, 2);
 }
 $cfHtml = App\Crm\CustomFields::formHtml('company', $cfValues);
+$regSources = (can('crm.companies.create') || can('crm.companies.edit')) ? App\Integrations\Registry::available() : [];
 ?>
 <div class="page-header">
     <div>
@@ -20,6 +21,17 @@ $cfHtml = App\Crm\CustomFields::formHtml('company', $cfValues);
     <div class="stack">
         <div class="card">
             <div class="card-header"><h3>Στοιχεία πελάτη</h3></div>
+            <?php if ($regSources): ?>
+                <div class="card-body reg-fetch" data-registry-fetch data-url="<?= url('/crm/registry/lookup') ?>">
+                    <div class="reg-fetch-bar">
+                        <span class="small muted"><?= icon('database', 14) ?> Συμπληρώστε τον ΑΦΜ και αντλήστε τα στοιχεία από:</span>
+                        <?php if (isset($regSources['aade'])): ?><button type="button" class="btn btn-ghost btn-sm" data-registry-src="aade">ΑΑΔΕ</button><?php endif; ?>
+                        <?php if (isset($regSources['gemi'])): ?><button type="button" class="btn btn-ghost btn-sm" data-registry-src="gemi">ΓΕΜΗ</button><?php endif; ?>
+                        <?php if (count($regSources) > 1): ?><button type="button" class="btn btn-ghost btn-sm" data-registry-src="both">ΑΑΔΕ + ΓΕΜΗ</button><?php endif; ?>
+                    </div>
+                    <div data-registry-out hidden></div>
+                </div>
+            <?php endif; ?>
             <div class="card-body form-grid">
                 <div class="field span-2">
                     <label for="name">Επωνυμία <span class="req">*</span></label>
@@ -102,6 +114,35 @@ $cfHtml = App\Crm\CustomFields::formHtml('company', $cfValues);
                 </div>
             </div>
         </div>
+
+        <details class="card reg-card" <?= ($v('gemi_number') || $v('legal_form') || $v('kad_code')) ? 'open' : '' ?>>
+            <summary class="card-header"><h3><?= icon('database', 16) ?> Στοιχεία μητρώου</h3><span class="small muted">ΓΕΜΗ, νομική μορφή, ΚΑΔ</span></summary>
+            <div class="card-body form-grid">
+                <div class="field">
+                    <label for="gemi_number">Αρ. ΓΕΜΗ</label>
+                    <input class="input mono<?= invalid('gemi_number') ?>" id="gemi_number" name="gemi_number" value="<?= e($v('gemi_number')) ?>" maxlength="20" inputmode="numeric">
+                    <?= field_error('gemi_number') ?>
+                </div>
+                <div class="field">
+                    <label for="legal_form">Νομική μορφή</label>
+                    <input class="input<?= invalid('legal_form') ?>" id="legal_form" name="legal_form" value="<?= e($v('legal_form')) ?>" maxlength="150" placeholder="π.χ. ΑΕ, ΙΚΕ, Ατομική">
+                    <?= field_error('legal_form') ?>
+                </div>
+                <div class="field">
+                    <label for="kad_code">Κύριος ΚΑΔ</label>
+                    <input class="input mono<?= invalid('kad_code') ?>" id="kad_code" name="kad_code" value="<?= e($v('kad_code')) ?>" maxlength="20" placeholder="π.χ. 62.01.00.00">
+                    <?= field_error('kad_code') ?>
+                </div>
+                <div class="field">
+                    <label for="kad_descr">Περιγραφή ΚΑΔ</label>
+                    <input class="input<?= invalid('kad_descr') ?>" id="kad_descr" name="kad_descr" value="<?= e($v('kad_descr')) ?>" maxlength="255">
+                    <?= field_error('kad_descr') ?>
+                </div>
+                <?php if ($isEdit && !empty($co['registry_synced_at'])): ?>
+                    <p class="span-2 small muted" style="margin:0">Κατάσταση μητρώου: <strong><?= e($co['registry_status'] ?: '—') ?></strong> · τελευταίος έλεγχος <?= e(format_date($co['registry_synced_at'])) ?></p>
+                <?php endif; ?>
+            </div>
+        </details>
 
         <?php if ($cfHtml): ?>
             <div class="card">

@@ -20,6 +20,7 @@ final class CompanyController extends CrmController
     private const FIELDS = [
         'name', 'trade_name', 'vat_number', 'tax_office', 'industry_id', 'source_id', 'email', 'phone', 'mobile', 'website', 'address', 'city', 'region_id',
         'postal_code', 'country', 'employees', 'annual_revenue', 'description', 'owner_id',
+        'gemi_number', 'legal_form', 'kad_code', 'kad_descr',
     ];
 
     private const SORTS = [
@@ -523,8 +524,13 @@ final class CompanyController extends CrmController
             'annual_revenue' => 'nullable|numeric|max:20',
             'description'    => 'nullable|max:10000',
             'owner_id'       => 'nullable|integer',
+            'gemi_number'    => 'nullable|max:20',
+            'legal_form'     => 'nullable|max:150',
+            'kad_code'       => 'nullable|max:20',
+            'kad_descr'      => 'nullable|max:255',
         ], 'company');
         unset($data['_cf']);
+        $data['gemi_number'] = preg_replace('/\D/', '', (string) $data['gemi_number']) ?: null;
 
         $data['vat_number'] = $data['vat_number'] ? preg_replace('/\s+/', '', mb_strtoupper($data['vat_number'])) : null;
         $data['email'] = $data['email'] ? mb_strtolower($data['email']) : null;

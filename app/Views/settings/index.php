@@ -75,6 +75,8 @@ $directory = [
         ['/settings/microsoft', 'key', 'Microsoft 365', 'Σύνδεση με Microsoft, εφαρμογή Entra και connector Email / Ημερολογίου Outlook.', 'settings.view', 'microsoft outlook office 365 entra azure sso login email calendar'],
         ['/m365', 'link', 'Ο λογαριασμός μου Microsoft', 'Συνδέστε το δικό σας Microsoft 365 για Email και Ημερολόγιο.', ['m365.connect', 'm365.mail', 'm365.calendar'], 'microsoft outlook email ημερολόγιο σύνδεση'],
     ], $hasTenant ? [
+        ['/crm/registry/settings', 'database', 'ΑΑΔΕ & ΓΕΜΗ', 'Άντληση στοιχείων πελατών από το μητρώο της ΑΑΔΕ και το ΓΕΜΗ με βάση τον ΑΦΜ.', 'crm.customize', 'aade gemi αφμ μητρώο taxisnet wsdl γεμη ααδε κωδικοί ειδικής χρήσης api_key'],
+        ['/crm/registry/bulk', 'refresh', 'Μαζική ενημέρωση πελατών', 'Ενημέρωση πολλών πελατών μαζί από ΑΑΔΕ και ΓΕΜΗ, με πρόοδο και αποτελέσματα.', 'crm.companies.edit', 'aade gemi μαζική ενημέρωση αφμ μητρώο συγχρονισμός'],
         ['/crm/webhooks', 'webhook', 'Webhooks & API', 'Ειδοποιήσεις προς εξωτερικά συστήματα.', 'crm.webhooks.manage', 'integration ενσωμάτωση webhooks api'],
     ] : []),
     'Ο λογαριασμός μου' => [

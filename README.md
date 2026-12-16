@@ -205,7 +205,7 @@ powershell -ExecutionPolicy Bypass -File scripts\db-export.ps1  # εξαγωγή
    `'env' => 'production'`, `'debug' => false`.
 6. **Δεδομένα** — ένα από τα δύο:
    - **Καθαρή εγκατάσταση:** με SSH, `php database/install.php --admin-email=… --admin-password=…`,
-     ή στο phpMyAdmin του Plesk εισαγωγή με τη σειρά `database/schema.sql`, `database/crm.sql`, `database/seed.sql`, `database/billing.sql`, `database/microsoft.sql`, `database/search.sql`, `database/operations.sql`
+     ή στο phpMyAdmin του Plesk εισαγωγή με τη σειρά `database/schema.sql`, `database/crm.sql`, `database/seed.sql`, `database/billing.sql`, `database/microsoft.sql`, `database/search.sql`, `database/operations.sql`, `database/registry.sql`
      (και μετά δημιουργία οργανισμού από **Πλατφόρμα → Οργανισμοί**).
    - **Μεταφορά των τοπικών δεδομένων:** τρέξτε τοπικά `scripts\db-export.ps1` και εισάγετε
      το `database\export-*.sql` στο phpMyAdmin του Plesk.

@@ -24,6 +24,9 @@ $perPage = (int) ($page['perPage'] ?? 25);
         <?php if (can('crm.customize')): ?>
             <a class="btn btn-ghost btn-icon-only" href="<?= url('/crm/list-views', ['entity' => 'companies']) ?>" title="Ρυθμίσεις ευρετηρίου" aria-label="Ρυθμίσεις ευρετηρίου"><?= icon('settings', 16) ?></a>
         <?php endif; ?>
+        <?php if (can('crm.companies.edit') && App\Integrations\Registry::available()): ?>
+            <a class="btn btn-ghost" href="<?= url('/crm/registry/bulk') ?>" title="Μαζική ενημέρωση πελατών από ΑΑΔΕ & ΓΕΜΗ"><?= icon('refresh', 16) ?> ΑΑΔΕ / ΓΕΜΗ</a>
+        <?php endif; ?>
         <?php if (can('crm.companies.export')): ?>
             <a class="btn btn-ghost" href="<?= e(url('/crm/companies/export', $_GET)) ?>"><?= icon('download', 16) ?> Εξαγωγή</a>
         <?php endif; ?>

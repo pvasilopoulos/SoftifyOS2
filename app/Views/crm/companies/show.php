@@ -36,6 +36,9 @@ $address = trim(implode(', ', array_filter([$co['address'], trim(($co['postal_co
         <?php endif; ?>
         <?php if (can('crm.companies.edit')): ?>
             <a class="btn btn-ghost" href="<?= url("/crm/companies/{$cid}/edit") ?>"><?= icon('edit', 16) ?> Επεξεργασία</a>
+            <?php if (App\Integrations\Registry::available()): ?>
+                <a class="btn btn-ghost" href="<?= url("/crm/companies/{$cid}/registry") ?>" title="Σύγκριση και ενημέρωση από ΑΑΔΕ / ΓΕΜΗ"><?= icon('refresh', 16) ?> ΑΑΔΕ / ΓΕΜΗ</a>
+            <?php endif; ?>
         <?php endif; ?>
         <div class="dropdown" data-dropdown>
             <button class="btn btn-ghost btn-icon-only" data-dropdown-toggle aria-label="Περισσότερα"><?= icon('more', 16) ?></button>
@@ -82,6 +85,28 @@ $address = trim(implode(', ', array_filter([$co['address'], trim(($co['postal_co
                 <?php if ($co['description']): ?><div class="note-box mt"><?= nl2br(e($co['description'])) ?></div><?php endif; ?>
             </div>
         </div>
+
+        <?php if ($co['gemi_number'] || $co['legal_form'] || $co['kad_code'] || $co['registry_synced_at']): ?>
+            <div class="card">
+                <div class="card-header">
+                    <h3><?= icon('database', 16) ?> Μητρώο</h3>
+                    <?php if ($co['registry_synced_at']): ?>
+                        <span class="badge <?= $co['registry_active'] === null ? 'badge-muted' : ((int) $co['registry_active'] ? 'badge-success' : 'badge-danger') ?>"><?= $co['registry_active'] === null ? 'Άγνωστη κατάσταση' : ((int) $co['registry_active'] ? 'Ενεργή' : 'Ανενεργή') ?></span>
+                    <?php endif; ?>
+                </div>
+                <div class="card-body">
+                    <dl class="kv">
+                        <dt>Αρ. ΓΕΜΗ</dt><dd class="mono"><?= e($co['gemi_number'] ?: '—') ?></dd>
+                        <dt>Νομική μορφή</dt><dd><?= e($co['legal_form'] ?: '—') ?></dd>
+                        <dt>Κύριος ΚΑΔ</dt><dd><?= $co['kad_code'] ? '<span class="mono">' . e($co['kad_code']) . '</span>' . ($co['kad_descr'] ? '<br><small class="muted">' . e($co['kad_descr']) . '</small>' : '') : '<span class="muted">—</span>' ?></dd>
+                        <?php if ($co['registry_status']): ?><dt>Κατάσταση</dt><dd><?= e($co['registry_status']) ?></dd><?php endif; ?>
+                        <?php if ($co['start_date']): ?><dt>Έναρξη / σύσταση</dt><dd><?= e(format_date($co['start_date'], 'd/m/Y')) ?></dd><?php endif; ?>
+                        <?php if ($co['stop_date']): ?><dt>Διακοπή</dt><dd class="text-danger"><?= e(format_date($co['stop_date'], 'd/m/Y')) ?></dd><?php endif; ?>
+                        <dt>Τελ. έλεγχος</dt><dd><?= $co['registry_synced_at'] ? e(format_date($co['registry_synced_at'])) : '<span class="muted">ποτέ</span>' ?></dd>
+                    </dl>
+                </div>
+            </div>
+        <?php endif; ?>
 
         <?php if ($cfFields): ?>
             <div class="card">

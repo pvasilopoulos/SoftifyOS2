@@ -1,0 +1,37 @@
+/* ΑΑΔΕ & ΓΕΜΗ */
+.reg-fetch { border-bottom: 1px solid var(--border); padding-top: 10px; padding-bottom: 10px; display: grid; gap: 10px; }
+.reg-fetch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.reg-fetch-bar .small { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; }
+.reg-fetch .alert { margin: 0 0 6px; }
+.reg-diff td:first-child, .reg-diff th:first-child { width: 36px; }
+.reg-diff tr.is-new td:nth-child(3) { font-style: italic; }
+.reg-diff td:last-child { font-weight: 500; }
+.input.reg-filled { border-color: var(--success); box-shadow: 0 0 0 3px var(--success-soft); }
+
+details.reg-card > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+details.reg-card > summary::-webkit-details-marker { display: none; }
+details.reg-card > summary::after { content: '▾'; color: var(--text-3); margin-left: auto; transition: transform .15s; }
+details.reg-card:not([open]) > summary { border-bottom: 0; }
+details.reg-card:not([open]) > summary::after { transform: rotate(-90deg); }
+details.reg-card > summary .small { margin-left: auto; }
+
+.reg-list { list-style: none; margin: 0; padding: 4px 0; }
+.reg-list li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 8px 16px; border-top: 1px solid var(--border); }
+.reg-list li:first-child { border-top: 0; }
+.reg-list li .mono { color: var(--text-2); font-size: 12px; }
+.reg-list li .badge { margin-left: auto; }
+
+.radio-row { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.radio-row input { margin-top: 3px; }
+.lv-sub-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.reg-job-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.reg-progress { height: 10px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.reg-progress span { display: block; height: 100%; border-radius: 999px; background: var(--primary); transition: width .3s ease; }
+.reg-job[data-active="1"] .reg-progress span { background-image: linear-gradient(45deg, rgba(255,255,255,.18) 25%, transparent 25%, transparent 50%, rgba(255,255,255,.18) 50%, rgba(255,255,255,.18) 75%, transparent 75%); background-size: 16px 16px; animation: reg-stripes 1s linear infinite; }
+@keyframes reg-stripes { to { background-position: 16px 0; } }
+.reg-job-stats { display: flex; flex-wrap: wrap; gap: 8px; }
+.reg-stat { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); font-size: 12.5px; color: var(--text-2); }
+.reg-stat.ok { color: var(--success); }
+.reg-stat.bad { color: var(--danger); }
+@media (prefers-reduced-motion: reduce) { .reg-job .reg-progress span { animation: none; } }
