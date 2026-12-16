@@ -478,7 +478,9 @@ final class M365Controller extends Controller
             'month' => [$m = strtotime('monday this week', strtotime(date('Y-m-01', $date))), strtotime('+42 days', $m)],
         };
         $this->guard(function (int $uid) use ($view, $date, $from, $to) {
-            $events = array_map([$this, 'normalizeEvent'], $this->events($uid, $from, $to, 500));
+            // Στην ημέρα φέρνουμε όλη την εβδομάδα: η λωρίδα ημερών του κινητού δείχνει ποιες ημέρες έχουν συναντήσεις
+            [$qFrom, $qTo] = $view === 'day' ? [$w = strtotime('monday this week', $date), strtotime('+7 days', $w)] : [$from, $to];
+            $events = array_map([$this, 'normalizeEvent'], $this->events($uid, $qFrom, $qTo, 500));
             $now = time();
             $agenda = $now >= $from && $now < $to
                 ? array_values(array_filter($events, static fn ($e) => !$e['cancelled'] && strtotime($e['end']) > $now && strtotime($e['start']) < strtotime('+3 days', strtotime('today'))))

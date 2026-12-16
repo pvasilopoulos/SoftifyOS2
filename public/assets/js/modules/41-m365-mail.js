@@ -80,7 +80,11 @@
                 if (window.AppAI && window.AppAI.mount) window.AppAI.mount(pane);
             })
             .catch(function (err) { if (!err || err.name !== 'AbortError') location.href = a.href; });
-        if (push !== false) history.replaceState({ mx: id }, '', a.dataset.deep);
+        // Στο κινητό νέα εγγραφή ιστορικού, ώστε το «πίσω» της συσκευής να γυρίζει στη λίστα
+        if (push !== false) {
+            if (narrow() && !(history.state && history.state.mx)) history.pushState({ mx: id, pushed: true }, '', a.dataset.deep);
+            else history.replaceState({ mx: id, pushed: !!(history.state && history.state.pushed) }, '', a.dataset.deep);
+        }
         if (narrow()) window.scrollTo(0, 0);
     }
 
@@ -96,6 +100,7 @@
     root.addEventListener('click', function (e) {
         if (!listMode) return;
         var a = e.target.closest('[data-mx-item]');
+        if (a && a.dataset.swiped) { e.preventDefault(); delete a.dataset.swiped; return; }
         if (a && e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
             e.preventDefault();
             select(a);
@@ -104,10 +109,20 @@
         var back = e.target.closest('[data-mx-close]');
         if (back && narrow()) {
             e.preventDefault();
-            root.classList.remove('has-pane');
-            items().forEach(function (x) { x.classList.remove('active'); });
+            if (history.state && history.state.mx && history.state.pushed) { history.back(); return; }
+            closePane();
             history.replaceState(null, '', back.href);
         }
+    });
+    function closePane() {
+        root.classList.remove('has-pane');
+        items().forEach(function (x) { x.classList.remove('active'); });
+    }
+    window.addEventListener('popstate', function (e) {
+        if (!listMode) return;
+        var id = e.state && e.state.mx;
+        if (id) { var a = root.querySelector('[data-mx-item="' + CSS.escape(id) + '"]'); if (a) select(a, false); }
+        else if (root.classList.contains('has-pane')) closePane();
     });
 
     // Ενέργειες (αρχειοθέτηση, διαγραφή, σημαία, μη αναγνωσμένο) χωρίς ανανέωση σελίδας
@@ -175,6 +190,62 @@
         else if ((k === 'e' || k === '#') && cur) { var f = pane.querySelector('[data-mx-act="' + (k === 'e' ? 'archive' : 'delete') + '"]'); if (f) { e.preventDefault(); f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })); } }
         else if (k === 'Escape' && narrow() && root.classList.contains('has-pane')) { root.classList.remove('has-pane'); }
     });
+
+    // Κινητό: σύρσιμο μηνύματος αριστερά = αρχειοθέτηση, δεξιά = διαγραφή
+    var SW = { archive: 'Αρχειοθέτηση', delete: 'Διαγραφή' };
+    var sw = null;
+    function csrf() { var m = document.querySelector('meta[name="csrf-token"]'); return m ? m.content : ''; }
+    function swipeAct(a, what) {
+        var li = a.closest('li');
+        var fd = new FormData();
+        fd.append('_token', csrf()); fd.append('id', a.dataset.mxItem); fd.append('folder', folder); fd.append('do', what);
+        if (a.classList.contains('unread')) bump(-1);
+        li.style.height = li.offsetHeight + 'px';
+        requestAnimationFrame(function () { li.classList.add('mx-gone'); li.style.height = '0px'; });
+        setTimeout(function () { var ul = li.parentNode; li.remove(); if (ul && !ul.children.length && ul.previousElementSibling) { ul.previousElementSibling.remove(); ul.remove(); } }, 260);
+        fetch(root.dataset.actionUrl, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json', 'X-CSRF-Token': csrf() }, credentials: 'same-origin' })
+            .then(function (r) { return r.json(); })
+            .then(function (j) { window.toast && window.toast(j.ok ? j.message : (j.error || 'Σφάλμα.'), j.ok ? 'success' : 'error'); if (!j.ok) location.reload(); })
+            .catch(function () { location.reload(); });
+    }
+    root.addEventListener('touchstart', function (e) {
+        if (!listMode || !narrow() || root.classList.contains('has-pane') || e.touches.length !== 1) return;
+        var a = e.target.closest('[data-mx-item]');
+        if (a) sw = { a: a, li: a.closest('li'), x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, dir: '', lock: '' };
+    }, { passive: true });
+    root.addEventListener('touchmove', function (e) {
+        if (!sw) return;
+        var x = e.touches[0].clientX - sw.x, y = e.touches[0].clientY - sw.y;
+        if (!sw.lock) {
+            if (Math.abs(x) < 10 && Math.abs(y) < 10) return;
+            sw.lock = Math.abs(x) > Math.abs(y) * 1.2 ? 'x' : 'y';
+        }
+        if (sw.lock !== 'x') { sw = null; return; }
+        sw.dir = (x < 0 ? root.dataset.swipeLeft : root.dataset.swipeRight) || '';
+        sw.dx = sw.dir ? x : x * 0.15;
+        sw.li.classList.add('mx-swiping');
+        sw.li.dataset.side = x < 0 ? 'left' : 'right';
+        sw.li.dataset.what = sw.dir;
+        sw.li.dataset.label = SW[sw.dir] || '';
+        sw.a.style.transform = 'translateX(' + sw.dx + 'px)';
+        sw.li.classList.toggle('is-armed', !!sw.dir && Math.abs(sw.dx) > sw.li.offsetWidth * 0.33);
+    }, { passive: true });
+    function swipeEnd() {
+        if (!sw) return;
+        var s = sw; sw = null;
+        if (Math.abs(s.dx) > 10) s.a.dataset.swiped = '1';
+        setTimeout(function () { delete s.a.dataset.swiped; }, 400);
+        s.a.style.transition = 'transform .2s ease';
+        if (s.li.classList.contains('is-armed')) {
+            s.a.style.transform = 'translateX(' + (s.dx < 0 ? '-' : '') + '100%)';
+            swipeAct(s.a, s.dir);
+        } else {
+            s.a.style.transform = '';
+            setTimeout(function () { s.a.style.transition = ''; s.li.classList.remove('mx-swiping', 'is-armed'); }, 200);
+        }
+    }
+    root.addEventListener('touchend', swipeEnd);
+    root.addEventListener('touchcancel', swipeEnd);
 
     var active = current();
     if (active) active.scrollIntoView({ block: 'nearest' });

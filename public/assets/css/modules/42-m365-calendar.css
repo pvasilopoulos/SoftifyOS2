@@ -175,3 +175,94 @@
 .cx-when .check, .cx-teams .check { display: inline-flex; align-items: center; gap: 6px; flex-direction: row; }
 .cx-agenda-time { width: 60px; }
 @media (max-width: 760px) { .cx-bar > a[target="_blank"] { display: none; } }
+
+/* ---------- κινητό: εμφάνιση εφαρμογής ---------- */
+.cx-strip, .cx-fab { display: none; }
+.cx-list-day { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; padding: 12px 12px 12px 10px; border-bottom: 1px solid var(--border); scroll-margin-top: 8px; }
+.cx-list-day.past { opacity: .62; }
+.cx-list-date { display: flex; flex-direction: column; align-items: center; gap: 1px; color: var(--text); text-decoration: none; padding-top: 2px; }
+.cx-list-date:hover { text-decoration: none; }
+.cx-list-date b { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font-size: 18px; }
+.cx-list-date span { display: flex; flex-direction: column; align-items: center; font-size: 11.5px; font-weight: 600; color: var(--text-2); text-align: center; line-height: 1.2; }
+.cx-list-date small { font-weight: 400; color: var(--muted); font-size: 10.5px; }
+.cx-list-day.today .cx-list-date b { background: var(--primary); color: #fff; }
+.cx-list-day.today .cx-list-date span { color: var(--primary); }
+.cx-list-items { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cx-list-empty { border: 0; background: none; padding: 10px 0; text-align: left; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+.cx-list-empty u { color: var(--primary); text-decoration: none; font-weight: 600; }
+.cx-list-ev.cx-ev {
+    position: static; display: flex; gap: 12px; width: 100%; min-height: 52px; height: auto; padding: 9px 12px; overflow: visible;
+    border: 0; border-left: 4px solid var(--c, var(--primary)); border-radius: 4px 10px 10px 4px;
+    background: color-mix(in srgb, var(--c, var(--primary)) 10%, var(--surface)); color: var(--text); text-align: left; font: inherit; cursor: pointer;
+}
+.cx-list-ev:active { transform: scale(.99); }
+.cx-list-time { flex: none; width: 52px; display: flex; flex-direction: column; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cx-list-time small { font-weight: 500; color: var(--muted); font-size: 12px; }
+.cx-list-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cx-list-main b { font-size: 14.5px; font-weight: 600; white-space: normal; }
+.cx-list-main small { font-size: 12.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cx-list-ev.is-pending { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--primary) 8%, var(--surface)) 0 8px, var(--surface) 8px 16px); }
+.cx-list-ev.is-cancelled { opacity: .6; }
+.cx-list-ev.show-free { background: var(--surface-2); }
+
+@media (max-width: 760px) {
+    .cx { display: block; }
+    .cx-side { display: none; }
+    .cx-main.card { border-radius: 14px; }
+    .cx-bar { position: sticky; top: 0; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; background: var(--surface); }
+    .cx-nav { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .cx-nav .btn { min-height: 38px; min-width: 38px; }
+    .cx-title { flex: 1; min-width: 0; order: -1; margin: 0 4px 0 2px !important; font-size: 16px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cx-views a { padding: 7px 0; font-size: 13.5px; }
+
+    /* λωρίδα ημερών της εβδομάδας (προβολή ημέρας) */
+    .cx-strip { display: grid; grid-template-columns: 22px repeat(7, minmax(0, 1fr)) 22px; align-items: center; gap: 2px; padding: 6px 4px 8px; border-bottom: 1px solid var(--border); }
+    .cx-strip a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; border-radius: 12px; color: var(--text); text-decoration: none; }
+    .cx-strip a span { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .cx-strip a b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-size: 15px; font-weight: 600; }
+    .cx-strip a i { width: 5px; height: 5px; border-radius: 50%; background: transparent; }
+    .cx-strip a i.on { background: var(--primary); }
+    .cx-strip a.today b { color: var(--primary); font-weight: 800; }
+    .cx-strip a.sel b { background: var(--primary); color: #fff; }
+    .cx-strip .cx-strip-nav { color: var(--muted); font-size: 20px; padding: 10px 0; }
+    .cx-day .cx-head { display: none; }
+
+    .cx-scroll { height: calc(100dvh - var(--cx-top, 150px) - var(--bottom-nav-h, 64px) - 170px); min-height: 360px; }
+    .cx-body.cx-out-l, .cx-body.cx-out-r { transition: transform .18s ease, opacity .18s ease; opacity: .3; }
+    .cx-body.cx-out-l { transform: translateX(-30px); }
+    .cx-body.cx-out-r { transform: translateX(30px); }
+
+    /* μήνας: μόνο κουκκίδες, άγγιγμα = ημέρα */
+    .cx-month { grid-auto-rows: 58px; }
+    .cx-cell { padding: 4px 2px; flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 3px 0; cursor: pointer; }
+    .cx-cell-num { flex-basis: 100%; text-align: center; }
+    .cx-cell-num { font-size: 13px; }
+    .cx-cell .cx-chip { width: 7px; height: 7px; min-height: 0; padding: 0; border-radius: 50%; font-size: 0; overflow: hidden; background: var(--c, var(--primary)); border: 0; display: inline-block; margin: 0 1px; pointer-events: none; }
+    .cx-cell .cx-chip > * { display: none; }
+    .cx-cell .cx-more { font-size: 10px; line-height: 1; }
+
+    /* λεπτομέρειες ως φύλλο από κάτω */
+    .cx-pop { left: 0 !important; right: 0; top: auto !important; bottom: 0; width: auto; max-width: none; max-height: 78dvh; border-radius: 18px 18px 0 0; padding-bottom: calc(6px + env(safe-area-inset-bottom)); animation: cx-sheet .2s ease; z-index: 70; box-shadow: 0 -12px 40px -8px rgba(15, 23, 42, .35); }
+    .cx-pop::before { content: ""; display: block; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 4px; background: var(--border-strong); }
+    .cx-pop-head { border-radius: 0; border-top: 0; }
+    .cx-pop-foot .btn, .cx-rsvp button { min-height: 40px; }
+
+    /* φόρμα σε πλήρη οθόνη */
+    .cx-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; }
+    .cx-dialog > .card { min-height: 100%; border-radius: 0; display: flex; flex-direction: column; }
+    .cx-dialog .cx-form { flex: 1; overflow-y: auto; }
+    .cx-dialog .cx-dialog-foot { position: sticky; bottom: 0; background: var(--surface); padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+    .cx-dialog input, .cx-dialog textarea, .cx-subject { font-size: 16px !important; }
+    .cx-dialog .cx-dialog-foot .btn { flex: 1; justify-content: center; min-height: 44px; }
+
+    .cx-fab {
+        position: fixed; z-index: 40; right: 16px; bottom: calc(var(--bottom-nav-h, 64px) + 16px + env(safe-area-inset-bottom));
+        display: grid; place-items: center; width: 56px; height: 56px; border: 0; border-radius: 18px;
+        background: var(--primary); color: #fff; cursor: pointer;
+        box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--primary) 70%, transparent), var(--shadow-lg);
+    }
+    .cx-fab:active { transform: scale(.95); }
+}
+@keyframes cx-sheet { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.cx-t-short { display: none; }
+@media (max-width: 760px) { .cx-t-long { display: none; } .cx-t-short { display: inline; } }

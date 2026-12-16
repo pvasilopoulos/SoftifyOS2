@@ -96,7 +96,7 @@ $fmtTime = static fn (string $dt) => substr($dt, 11, 5);
                 <a class="btn btn-ghost btn-sm" href="<?= e($link(['view' => $view, 'date' => $today])) ?>">Σήμερα</a>
                 <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($link(['view' => $view, 'date' => $prev])) ?>" aria-label="Προηγούμενο" data-cx-prev>‹</a>
                 <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e($link(['view' => $view, 'date' => $next])) ?>" aria-label="Επόμενο" data-cx-next>›</a>
-                <h1 class="cx-title"><?= e($title) ?></h1>
+                <h1 class="cx-title"><span class="cx-t-long"><?= e($title) ?></span><span class="cx-t-short"><?= e($MON[$m($date)] . " " . date("Y", $date)) ?></span></h1>
             </div>
             <div class="seg-btns cx-views" role="group" aria-label="Προβολή">
                 <?php foreach (['day' => 'Ημέρα', 'week' => 'Εβδομάδα', 'month' => 'Μήνας'] as $k => $l): ?>
@@ -105,6 +105,20 @@ $fmtTime = static fn (string $dt) => substr($dt, 11, 5);
             </div>
             <a class="btn btn-ghost btn-sm btn-icon-only" href="https://outlook.office.com/calendar/" target="_blank" rel="noopener noreferrer" title="Άνοιγμα στο Outlook" aria-label="Άνοιγμα στο Outlook"><?= icon('external', 15) ?></a>
         </header>
+        <?php if ($view === 'day'):
+            $wk = strtotime('monday this week', $date); ?>
+            <nav class="cx-strip" aria-label="Ημέρες εβδομάδας">
+                <a class="cx-strip-nav" href="<?= e($link(['view' => 'day', 'date' => date('Y-m-d', strtotime('-7 days', $date))])) ?>" aria-label="Προηγούμενη εβδομάδα">‹</a>
+                <?php for ($i = 0; $i < 7; $i++):
+                    $t = strtotime("+{$i} days", $wk);
+                    $k = date('Y-m-d', $t); ?>
+                    <a href="<?= e($link(['view' => 'day', 'date' => $k])) ?>" class="<?= $k === date('Y-m-d', $date) ? 'sel' : '' ?><?= $k === $today ? ' today' : '' ?>"<?= $k === date('Y-m-d', $date) ? ' aria-current="date"' : '' ?>>
+                        <span><?= ['Κ', 'Δ', 'Τ', 'Τ', 'Π', 'Π', 'Σ'][(int) date('w', $t)] ?></span><b><?= date('j', $t) ?></b><i<?= isset($busy[$k]) ? ' class="on"' : '' ?>></i>
+                    </a>
+                <?php endfor; ?>
+                <a class="cx-strip-nav" href="<?= e($link(['view' => 'day', 'date' => date('Y-m-d', strtotime('+7 days', $date))])) ?>" aria-label="Επόμενη εβδομάδα">›</a>
+            </nav>
+        <?php endif; ?>
         <div class="cx-body" data-cx-body>
             <noscript><p class="muted" style="padding:20px">Το ημερολόγιο χρειάζεται JavaScript.</p></noscript>
         </div>
@@ -112,6 +126,8 @@ $fmtTime = static fn (string $dt) => substr($dt, 11, 5);
 </div>
 
 <script type="application/json" id="cx-events"><?= json_encode(['events' => $events, 'agenda' => $agenda], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
+
+<button type="button" class="cx-fab" data-cx-new aria-label="Νέα συνάντηση"><?= icon('plus', 22) ?></button>
 
 <div class="cx-pop card" data-cx-pop hidden role="dialog" aria-modal="false" aria-label="Λεπτομέρειες συνάντησης"></div>
 

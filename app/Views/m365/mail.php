@@ -20,7 +20,8 @@ foreach ($messages as $m) {
     $groups[$q !== '' ? 'Αποτελέσματα αναζήτησης' : ms_group($sent ? ($m['sentDateTime'] ?? null) : ($m['receivedDateTime'] ?? null))][] = $m;
 }
 ?>
-<div class="mx<?= $pane ? ' has-pane' : '' ?>" data-mx data-folder="<?= e($folder) ?>" data-pane-url="<?= e(url('/m365/mail/read')) ?>" data-action-url="<?= e(url('/m365/mail/action')) ?>">
+<div class="mx<?= $pane ? ' has-pane' : '' ?>" data-mx data-folder="<?= e($folder) ?>" data-pane-url="<?= e(url('/m365/mail/read')) ?>" data-action-url="<?= e(url('/m365/mail/action')) ?>"
+     data-swipe-left="<?= $folder === 'archive' ? '' : 'archive' ?>" data-swipe-right="<?= $folder === 'deleteditems' ? '' : 'delete' ?>">
     <?php require __DIR__ . '/_folders.php'; ?>
 
     <section class="mx-list card" aria-label="<?= e($folderLabel) ?>">
@@ -101,6 +102,8 @@ foreach ($messages as $m) {
             <?php endif; ?>
         <?php endif; ?>
     </section>
+
+    <a class="mx-fab" href="<?= url('/m365/mail/compose') ?>" aria-label="Νέο email"><?= icon('edit', 20) ?><span>Νέο</span></a>
 
     <section class="mx-pane card" data-mx-pane aria-live="polite">
         <?php if ($pane): ?>

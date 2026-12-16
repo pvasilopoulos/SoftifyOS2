@@ -162,3 +162,91 @@
     .mx-read-actions .mx-sep, .mx-read-actions a[target="_blank"] { display: none; }
     .mx-read-actions .btn { padding-left: 7px; padding-right: 7px; }
 }
+
+/* ---------- κινητό: εμφάνιση εφαρμογής ---------- */
+.mx-fab, .mx-mob { display: none; }
+.mx-desk { display: contents; }
+@media (max-width: 760px) {
+    .mx { gap: 10px; }
+    /* φάκελοι: συμπαγή chips, η σύνταξη πάει στο FAB */
+    .mx-folders { gap: 6px; padding: 2px 0; margin: 0 -2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .mx-folders::-webkit-scrollbar { display: none; }
+    .mx-folders .mx-compose, .mx-folders .mx-outlink { display: none; }
+    .mx-folder { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); font-size: 13px; gap: 6px; }
+    .mx-folder.active { border-color: transparent; }
+    .mx-folder .icon { width: 15px; height: 15px; }
+    .mx-count { min-width: 18px; padding: 0 5px; font-size: 10.5px; }
+
+    /* λίστα από άκρη σε άκρη */
+    .mx-list.card { border-radius: 14px; }
+    .mx-list-head { padding: 12px 12px 10px; gap: 8px; }
+    .mx-list-title h1 { font-size: 18px; }
+    .mx-search input { height: 40px; font-size: 16px; } /* 16px: χωρίς αυτόματο zoom στο iOS */
+    .mx-filters a { padding: 6px 12px; font-size: 13px; }
+    .mx-item { padding: 12px 12px 12px 14px; gap: 12px; background: var(--surface); }
+    .mx-item:hover { background: var(--surface); }
+    .mx-item:active { background: var(--surface-2); }
+    .mx-avatar { width: 40px; height: 40px; }
+    .mx-from { font-size: 15px; }
+    .mx-subj { font-size: 14px; }
+    .mx-prev { font-size: 13px; }
+    .mx-pager .btn { min-height: 40px; }
+
+    /* σύρσιμο για αρχειοθέτηση / διαγραφή */
+    .mx-items li { position: relative; overflow: hidden; }
+    .mx-items li.mx-swiping::before {
+        content: attr(data-label); position: absolute; inset: 0; display: flex; align-items: center; padding: 0 22px;
+        font-weight: 700; font-size: 14px; color: #fff; background: var(--muted);
+    }
+    .mx-items li[data-side="left"]::before { justify-content: flex-end; }
+    .mx-items li[data-what="archive"]::before { background: #0e9f6e; }
+    .mx-items li[data-what="delete"]::before { background: var(--danger); }
+    .mx-items li.mx-swiping:not(.is-armed)::before { opacity: .55; }
+    .mx-items li.mx-gone { transition: height .25s ease, opacity .25s ease; opacity: 0; }
+    .mx-item { touch-action: pan-y; }
+
+    /* κουμπί νέου email */
+    .mx-fab {
+        position: fixed; z-index: 40; right: 16px; bottom: calc(var(--bottom-nav-h, 64px) + 16px + env(safe-area-inset-bottom));
+        display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px 0 18px; border-radius: 16px;
+        background: var(--primary); color: #fff; font-weight: 600; text-decoration: none;
+        box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--primary) 70%, transparent), var(--shadow-lg);
+    }
+    .mx-fab:hover { color: #fff; text-decoration: none; }
+    .mx-fab:active { transform: scale(.96); }
+    .mx.has-pane .mx-fab { display: none; }
+
+    /* ανάγνωση */
+    .mx-pane.card { border-radius: 14px; }
+    .mx-read-bar { position: sticky; top: 0; z-index: 3; padding: 6px; background: var(--surface); border-radius: 14px 14px 0 0; }
+    .mx-back { padding: 0 8px; min-width: 40px; height: 40px; justify-content: center; }
+    .mx-read-actions { overflow: visible; gap: 0; }
+    .mx-read-actions .btn { min-width: 40px; height: 40px; }
+    .mx-desk { display: none; }
+    .mx-mob { display: block; }
+    .mx-mob .dropdown-menu { right: 0; left: auto; min-width: 250px; white-space: nowrap; z-index: 20; }
+    .mx-mob .dropdown-menu form { display: block; }
+    .mx-mob .dropdown-menu button { width: 100%; }
+    .mx-read-subj { font-size: 19px; margin-bottom: 12px; }
+    .mx-sender { flex-wrap: wrap; row-gap: 0; }
+    .mx-sender-info { flex-basis: calc(100% - 56px); }
+    .mx-sender-name a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mx-sender time { padding: 2px 0 0 56px; flex-basis: 100%; }
+    .mx-att { max-width: 100%; flex: 1 1 100%; }
+    .mx-body { min-height: 55vh; }
+    .mx-read-scroll { padding-bottom: 76px; }
+
+    /* γρήγορη απάντηση: σταθερή επάνω από την κάτω πλοήγηση */
+    .mx-quick {
+        position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(var(--bottom-nav-h, 64px) + env(safe-area-inset-bottom));
+        padding: 8px 10px; gap: 6px; border-top: 1px solid var(--border); background: var(--surface);
+        box-shadow: 0 -6px 16px -10px rgba(15, 23, 42, .25);
+    }
+    .mx-quick .mx-avatar { display: none; }
+    .mx-quick textarea { font-size: 16px; min-height: 42px; border-radius: 21px; padding: 10px 14px; }
+    .mx-quick .btn { height: 42px; min-width: 42px; border-radius: 21px; }
+
+    /* σύνταξη */
+    .mx-field input, .mx-editor textarea { font-size: 16px; }
+    .mx-composer-head { position: sticky; top: 0; z-index: 3; background: var(--surface); }
+}

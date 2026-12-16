@@ -23,12 +23,12 @@ $act = static fn (string $do, string $ic, string $label, string $extra = '') => 
 <?php $ai = !$draft && App\Integrations\Claude::available(); ?>
 <article class="mx-read" data-mx-read="<?= e($id) ?>"<?= $ai ? ' data-ai-mail="' . e(url('/ai/mail')) . '"' : '' ?>>
     <header class="mx-read-bar">
-        <a class="btn btn-ghost btn-sm mx-back" href="<?= e(url('/m365/mail', ['folder' => $folder])) ?>" data-mx-close><?= icon('back', 15) ?> <span>Πίσω</span></a>
+        <a class="btn btn-ghost btn-sm mx-back" href="<?= e(url('/m365/mail', ['folder' => $folder])) ?>" data-mx-close aria-label="Πίσω στη λίστα"><?= icon('back', 18) ?></a>
         <div class="mx-read-actions">
             <?php if (!$draft): ?>
-                <a class="btn btn-ghost btn-sm" href="<?= e(url('/m365/mail/compose', ['reply' => $id])) ?>" title="Απάντηση"><?= icon('reply', 16) ?><span class="mx-lbl"> Απάντηση</span></a>
-                <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e(url('/m365/mail/compose', ['reply' => $id, 'all' => 1])) ?>" title="Απάντηση σε όλους" aria-label="Απάντηση σε όλους"><?= icon('reply-all', 16) ?></a>
-                <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e(url('/m365/mail/compose', ['forward' => $id])) ?>" title="Προώθηση" aria-label="Προώθηση"><?= icon('forward', 16) ?></a>
+                <a class="btn btn-ghost btn-sm mx-desk" href="<?= e(url('/m365/mail/compose', ['reply' => $id])) ?>" title="Απάντηση"><?= icon('reply', 16) ?><span class="mx-lbl"> Απάντηση</span></a>
+                <a class="btn btn-ghost btn-sm btn-icon-only mx-desk" href="<?= e(url('/m365/mail/compose', ['reply' => $id, 'all' => 1])) ?>" title="Απάντηση σε όλους" aria-label="Απάντηση σε όλους"><?= icon('reply-all', 16) ?></a>
+                <a class="btn btn-ghost btn-sm btn-icon-only mx-desk" href="<?= e(url('/m365/mail/compose', ['forward' => $id])) ?>" title="Προώθηση" aria-label="Προώθηση"><?= icon('forward', 16) ?></a>
                 <?php if ($ai): ?>
                     <button type="button" class="btn btn-ghost btn-sm ai-btn" data-ai-mail-summary title="Σύνοψη με AI"><?= icon('sparkles', 16) ?><span class="mx-lbl"> Σύνοψη</span></button>
                 <?php endif; ?>
@@ -36,11 +36,23 @@ $act = static fn (string $do, string $ic, string $label, string $extra = '') => 
             <?php endif; ?>
             <?php if ($folder !== 'archive'): ?><?= $act('archive', 'archive', 'Αρχειοθέτηση') ?><?php endif; ?>
             <?php if ($folder !== 'deleteditems'): ?><?= $act('delete', 'trash', 'Διαγραφή') ?><?php endif; ?>
-            <?= $act('unread', 'mail', 'Σήμανση ως μη αναγνωσμένο') ?>
+            <span class="mx-desk"><?= $act('unread', 'mail', 'Σήμανση ως μη αναγνωσμένο') ?></span>
             <?= $act($flagged ? 'unflag' : 'flag', 'flag', $flagged ? 'Αφαίρεση σημαίας' : 'Σημαία', $flagged ? 'is-flagged' : '') ?>
             <?php if (!empty($msg['webLink'])): ?>
-                <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e((string) $msg['webLink']) ?>" target="_blank" rel="noopener noreferrer" title="Άνοιγμα στο Outlook" aria-label="Άνοιγμα στο Outlook"><?= icon('external', 16) ?></a>
+                <a class="btn btn-ghost btn-sm btn-icon-only mx-desk" href="<?= e((string) $msg['webLink']) ?>" target="_blank" rel="noopener noreferrer" title="Άνοιγμα στο Outlook" aria-label="Άνοιγμα στο Outlook"><?= icon('external', 16) ?></a>
             <?php endif; ?>
+            <div class="dropdown mx-mob" data-dropdown>
+                <button type="button" class="btn btn-ghost btn-sm btn-icon-only" data-dropdown-toggle aria-label="Περισσότερα"><?= icon('more', 18) ?></button>
+                <div class="dropdown-menu">
+                    <?php if (!$draft): ?>
+                        <a href="<?= e(url('/m365/mail/compose', ['reply' => $id])) ?>"><?= icon('reply', 16) ?> Απάντηση</a>
+                        <a href="<?= e(url('/m365/mail/compose', ['reply' => $id, 'all' => 1])) ?>"><?= icon('reply-all', 16) ?> Απάντηση σε όλους</a>
+                        <a href="<?= e(url('/m365/mail/compose', ['forward' => $id])) ?>"><?= icon('forward', 16) ?> Προώθηση</a>
+                    <?php endif; ?>
+                    <form method="post" action="<?= e(url('/m365/mail/action')) ?>" data-mx-act="unread"><?= csrf_field() ?><input type="hidden" name="id" value="<?= e($id) ?>"><input type="hidden" name="folder" value="<?= e($folder) ?>"><input type="hidden" name="do" value="unread"><button type="submit"><?= icon('mail', 16) ?> Σήμανση ως μη αναγνωσμένο</button></form>
+                    <?php if (!empty($msg['webLink'])): ?><a href="<?= e((string) $msg['webLink']) ?>" target="_blank" rel="noopener noreferrer"><?= icon('external', 16) ?> Άνοιγμα στο Outlook</a><?php endif; ?>
+                </div>
+            </div>
         </div>
     </header>
 

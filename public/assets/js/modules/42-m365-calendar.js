@@ -167,7 +167,35 @@
         body.innerHTML = h + '</div>';
     }
 
-    function render() { (view === 'month' ? renderMonth : renderGrid)(); }
+    // ------------------------------------------------------------ λίστα (εβδομάδα στο κινητό)
+    var narrow = function () { return window.matchMedia('(max-width: 760px)').matches; };
+    function renderList() {
+        var items = all();
+        var tomorrow = ymd(addDays(parse(today), 1));
+        var h = '<div class="cx-list">';
+        days.forEach(function (day) {
+            var k = ymd(day), next = addDays(day, 1);
+            var list = items.filter(function (e) { return e.s < next && (e.e > day || ymd(e.s) === k); })
+                .sort(function (a, b) { return (isAllDayish(b) - isAllDayish(a)) || a.s - b.s; });
+            var label = k === today ? 'Σήμερα' : (k === tomorrow ? 'Αύριο' : DAYS_FULL[day.getDay()]);
+            h += '<section class="cx-list-day' + (k === today ? ' today' : '') + (k < today ? ' past' : '') + '" data-day="' + k + '">'
+                + '<a class="cx-list-date" href="' + root.dataset.base + '?view=day&date=' + k + '"><b>' + day.getDate() + '</b><span>' + esc(label) + '<small>' + GEN[day.getMonth()] + '</small></span></a><div class="cx-list-items">';
+            if (!list.length) h += '<button type="button" class="cx-list-empty" data-cx-add="' + k + '">Καμία συνάντηση · <u>προσθήκη</u></button>';
+            list.forEach(function (e) {
+                var t = isAllDayish(e) ? 'Όλη μέρα' : hm(e.s) + (e.crm ? '' : '<small>' + hm(e.e) + '</small>');
+                h += '<button type="button" class="cx-list-ev ' + cls(e) + '"' + (e.crm ? ' style="--c:' + esc(e.color || '#10b981') + '"' : '') + ' data-ev="' + esc(e.id) + '">'
+                    + '<span class="cx-list-time">' + t + '</span><span class="cx-list-main"><b>' + (e.cancelled ? '<s>' + esc(e.subject) + '</s>' : esc(e.subject)) + '</b>'
+                    + (e.crm ? '<small>' + esc(e.type_label || 'Δραστηριότητα CRM') + (e.related ? ' · ' + esc(e.related) : '') + '</small>'
+                        : (e.join || e.location ? '<small>' + (e.join ? 'Teams' : esc(e.location)) + '</small>' : '')) + '</span></button>';
+            });
+            h += '</div></section>';
+        });
+        body.innerHTML = h + '</div>';
+    }
+
+    function render() { (view === 'month' ? renderMonth : (view === 'week' && narrow() ? renderList : renderGrid))(); }
+    var wasNarrow = narrow();
+    window.addEventListener('resize', function () { if (narrow() !== wasNarrow) { wasNarrow = narrow(); render(); } });
 
     // ------------------------------------------------------------ λεπτομέρειες
     function when(e) {
@@ -285,8 +313,28 @@
             return;
         }
         var cell = ev.target.closest('.cx-cell');
+        // στο κινητό το άγγιγμα σε ημέρα του μήνα ανοίγει την ημέρα
+        if (cell && narrow()) { location.href = root.dataset.base + '?view=day&date=' + cell.dataset.day; return; }
         if (cell) openDialog(null, cell.dataset.day);
     });
+    body.addEventListener('click', function (ev) {
+        var add = ev.target.closest('button[data-cx-add]');
+        if (add) openDialog(null, add.dataset.cxAdd);
+    });
+
+    // Κινητό: σύρσιμο αριστερά / δεξιά = επόμενη / προηγούμενη περίοδος
+    var tx = null;
+    body.addEventListener('touchstart', function (ev) {
+        if (ev.touches.length === 1 && narrow()) tx = { x: ev.touches[0].clientX, y: ev.touches[0].clientY, t: Date.now() };
+    }, { passive: true });
+    body.addEventListener('touchend', function (ev) {
+        if (!tx) return;
+        var c = ev.changedTouches[0], dx = c.clientX - tx.x, dy = c.clientY - tx.y, dt = Date.now() - tx.t;
+        tx = null;
+        if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || dt > 700) return;
+        var a = root.querySelector(dx < 0 ? '[data-cx-next]' : '[data-cx-prev]');
+        if (a) { body.classList.add(dx < 0 ? 'cx-out-l' : 'cx-out-r'); location.href = a.href; }
+    }, { passive: true });
 
     // ------------------------------------------------------------ φόρμα συνάντησης
     var form = dlg && dlg.querySelector('form');
@@ -343,7 +391,7 @@
         });
         dlg.querySelectorAll('[data-ms-close]').forEach(function (b) { b.addEventListener('click', function () { dlg.close(); }); });
         form.addEventListener('submit', function () { var s = form.querySelector('[data-cx-submit]'); s.disabled = true; s.classList.add('is-loading'); });
-        root.querySelectorAll('[data-cx-new]').forEach(function (b) { b.addEventListener('click', function () { openDialog(null); }); });
+        document.querySelectorAll('[data-cx-new]').forEach(function (b) { b.addEventListener('click', function () { openDialog(null); }); });
         if (document.querySelector('[data-cx-reopen]')) {
             syncAllDay();
             form.querySelector('[data-cx-edit-note]').hidden = !field('id').value;
