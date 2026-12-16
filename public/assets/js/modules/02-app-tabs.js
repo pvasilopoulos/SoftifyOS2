@@ -201,7 +201,7 @@
             var on = t.id === activeId;
             html += '<div class="at-tab' + (on ? ' is-active' : '') + (t.pinned ? ' is-pinned' : '') + '" role="tab" aria-selected="' + on + '" tabindex="' + (on ? 0 : -1) + '"'
                 + ' draggable="true" data-tab="' + esc(t.id) + '" title="' + esc(t.title) + (i < 9 ? ' (Alt+' + (i + 1) + ')' : '') + '">'
-                + '<span class="at-icon">' + (t.icon || '') + '</span>'
+                + '<span class="at-num" aria-hidden="true">' + (i + 1) + '</span><span class="at-icon">' + (t.icon || '') + '</span>'
                 + (t.pinned ? '' : '<span class="at-title">' + esc(t.title) + '</span>')
                 + (t.pinned ? '' : '<button type="button" class="at-close" data-tab-close="' + esc(t.id) + '" aria-label="Κλείσιμο «' + esc(t.title) + '»" tabindex="-1">×</button>')
                 + '</div>';
