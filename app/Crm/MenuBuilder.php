@@ -24,7 +24,7 @@ final class MenuBuilder
     public const SCOPES = ['tenant' => 'Οργανισμός', 'role' => 'Ρόλος', 'user' => 'Χρήστης'];
 
     public const ICONS = [
-        'home', 'grid', 'trending', 'bar-chart', 'activity', 'users', 'user', 'user-check', 'user-plus', 'building', 'briefcase', 'layers',
+        'home', 'grid', 'trending', 'bar-chart', 'activity', 'users', 'user', 'user-check', 'user-plus', 'building', 'briefcase', 'layers', 'map-pin', 'sparkles',
         'target', 'check-square', 'calendar', 'clock', 'file', 'receipt', 'dollar', 'package', 'tag', 'columns', 'list', 'filter',
         'mail', 'phone', 'call', 'send', 'note', 'flag', 'star', 'pin', 'link', 'external', 'globe', 'webhook', 'zap', 'code',
         'database', 'server', 'monitor', 'shield', 'key', 'lock', 'settings', 'info', 'printer', 'upload', 'download', 'search', 'tabs',
@@ -59,6 +59,7 @@ final class MenuBuilder
                 ['/crm/deals', 'target', 'Ευκαιρίες', 'crm.deals.view'],
                 ['/crm/activities', 'check-square', 'Δραστηριότητες', 'crm.activities.view'],
                 ['/crm/calendar', 'calendar', 'Ημερολόγιο', 'crm.activities.view'],
+                ['/crm/visits', 'map-pin', 'Επισκέψεις', ['crm.visits', 'crm.activities.view']],
                 ['/crm/quotes', 'file', 'Προσφορές', 'crm.quotes.view'],
                 ['/crm/invoices', 'receipt', 'Τιμολόγια', 'crm.invoices.view'],
                 ['/crm/products', 'package', 'Προϊόντα', 'crm.products.view'],

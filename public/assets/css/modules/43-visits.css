@@ -1,0 +1,12 @@
+/* Επισκέψεις (λίστα διαχείρισης) */
+.vx-filters .card-body { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.vx-filters .field { margin: 0; min-width: 160px; }
+.vx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 16px 0; }
+.vx-kpis .card { margin: 0; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.vx-kpis span { font-size: 12.5px; color: var(--muted); }
+.vx-kpis b { font-size: 24px; letter-spacing: -.02em; }
+.vx-warn { color: var(--warning) !important; font-weight: 600; }
+.vx-thumbs { display: flex; gap: 4px; align-items: center; }
+.vx-thumbs img { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; display: block; }
+.vx-notes { max-width: 320px; font-size: 13px; color: var(--text-2); }
+.vx-table td { vertical-align: top; }
