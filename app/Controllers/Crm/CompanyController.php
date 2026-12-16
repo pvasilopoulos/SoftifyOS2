@@ -446,6 +446,7 @@ final class CompanyController extends CrmController
             'cfFields'  => CustomFields::fields('company'),
             'cfValues'  => CustomFields::values('company', $cid),
             'timeline'  => can('crm.activities.view') ? Timeline::activities('company', $cid) : ['open' => [], 'done' => []],
+            'acts'      => can('crm.activities.view') ? \App\Crm\ActivityInsights::forCompany($cid) : null,
             'history'   => Timeline::history('company', $cid),
         ]);
     }

@@ -261,6 +261,82 @@ final class ActivityController extends CrmController
         redirect(self::safeReturn((string) input('return', '')) ?: '/crm/activities');
     }
 
+    /**
+     * Μαζικές ενέργειες (tab δραστηριοτήτων πελάτη). JSON.
+     * do: complete | reopen | postpone (days | monday) | assign (assigned_to) | delete
+     */
+    public function bulk(): void
+    {
+        $ids = array_slice(array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['ids'] ?? []))))), 0, 500);
+        $do = (string) ($_POST['do'] ?? '');
+        if (!$ids || !in_array($do, ['complete', 'reopen', 'postpone', 'assign', 'delete'], true)) {
+            json(['ok' => false, 'error' => 'Δεν επιλέχθηκαν δραστηριότητες.'], 422);
+        }
+        if (!can($do === 'delete' ? 'crm.activities.delete' : 'crm.activities.edit')) {
+            json(['ok' => false, 'error' => 'Δεν έχετε δικαίωμα για αυτή την ενέργεια.'], 403);
+        }
+        $tid = $this->tid();
+        [$scopeSql, $scopeParams] = Scope::sql('assigned_to', 'created_by');
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $rows = db()->all("SELECT * FROM crm_activities WHERE tenant_id = ? AND id IN ({$in}) AND {$scopeSql}", [$tid, ...$ids, ...$scopeParams]);
+        $assignee = null;
+        if ($do === 'assign' && !($assignee = $this->memberOrNull($_POST['assigned_to'] ?? null))) {
+            json(['ok' => false, 'error' => 'Επιλέξτε χρήστη.'], 422);
+        }
+        $n = 0;
+        db()->transaction(function () use ($rows, $do, $tid, $assignee, &$n) {
+            foreach ($rows as $a) {
+                $id = (int) $a['id'];
+                $where = ['id = ? AND tenant_id = ?', [$id, $tid]];
+                switch ($do) {
+                    case 'complete':
+                    case 'reopen':
+                        if ($a['type'] === 'note' || ($do === 'complete') === (bool) $a['done_at']) {
+                            continue 2;
+                        }
+                        $done = $do === 'complete' ? now() : null;
+                        db()->update('crm_activities', ['done_at' => $done], ...$where);
+                        if ($done) {
+                            $this->touch($a['contact_id'] ? (int) $a['contact_id'] : null);
+                            Audit::log('crm.activity_completed', 'Ολοκληρώθηκε (μαζικά): ' . $a['subject'], 'activity', $id);
+                            Events::emit('activity.completed', 'activity', $id, array_merge($a, ['done_at' => $done]));
+                        }
+                        break;
+                    case 'postpone':
+                        if ($a['done_at'] || $a['type'] === 'note') {
+                            continue 2;
+                        }
+                        $days = (string) ($_POST['days'] ?? '1');
+                        $base = $a['due_at'] ? max(strtotime((string) $a['due_at']), strtotime('today ' . date('H:i', strtotime((string) $a['due_at'])))) : strtotime('today 09:00');
+                        $ts = $days === 'monday'
+                            ? strtotime('next monday ' . date('H:i', $base), $base)
+                            : strtotime('+' . max(1, min(365, (int) $days)) . ' days', $base);
+                        $due = date('Y-m-d H:i:s', $ts);
+                        db()->update('crm_activities', ['due_at' => $due], ...$where);
+                        Audit::log('crm.activity_updated', 'Αναβολή: ' . $a['subject'], 'activity', $id, ['changes' => ['due_at' => ['from' => $a['due_at'], 'to' => $due]]]);
+                        break;
+                    case 'assign':
+                        if ((int) $a['assigned_to'] === $assignee) {
+                            continue 2;
+                        }
+                        db()->update('crm_activities', ['assigned_to' => $assignee], ...$where);
+                        Audit::log('crm.activity_updated', 'Ανάθεση: ' . $a['subject'], 'activity', $id, ['changes' => ['assigned_to' => ['from' => $a['assigned_to'], 'to' => $assignee]]]);
+                        break;
+                    case 'delete':
+                        db()->delete('crm_activities', ...$where);
+                        Audit::log('crm.activity_deleted', 'Διαγραφή (μαζικά): ' . $a['subject'], 'activity', $id);
+                        break;
+                }
+                $n++;
+            }
+        });
+        $msg = [
+            'complete' => 'Ολοκληρώθηκαν', 'reopen' => 'Άνοιξαν ξανά', 'postpone' => 'Αναβλήθηκαν',
+            'assign' => 'Ανατέθηκαν', 'delete' => 'Διαγράφηκαν',
+        ][$do] . ": {$n}";
+        json(['ok' => true, 'count' => $n, 'message' => $msg]);
+    }
+
     /** Μεταφορά σε άλλη ημέρα (drag & drop ημερολογίου). JSON {due_at: 'Y-m-d' | 'Y-m-d H:i'} */
     public function reschedule(string $id): void
     {

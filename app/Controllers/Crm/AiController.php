@@ -102,6 +102,105 @@ final class AiController extends CrmController
         json(['ok' => true, 'actions' => $actions, 'company_id' => (int) $co['id'], 'can_create' => can('crm.activities.create')]);
     }
 
+    /** POST /ai/company/{id}/activities — mode: summary | analysis */
+    public function companyActivities(string $id): void
+    {
+        $co = $this->findScoped('crm_companies', (int) $id);
+        if (!can('crm.activities.view')) {
+            json(['ok' => false, 'error' => 'Δεν έχετε δικαίωμα προβολής δραστηριοτήτων.'], 403);
+        }
+        $mode = input('mode') === 'analysis' ? 'analysis' : 'summary';
+        $acts = \App\Crm\ActivityInsights::forCompany((int) $co['id'], 400);
+        if (!$acts['rows']) {
+            json(['ok' => false, 'error' => 'Ο πελάτης δεν έχει δραστηριότητες για ανάλυση.'], 422);
+        }
+        $types = activity_types();
+        $st = $acts['stats'];
+        $l = ['ΠΕΛΑΤΗΣ: ' . $co['name'], 'Σήμερα: ' . date('d/m/Y') . ' (' . ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'][(int) date('w')] . ')', ''];
+        $l[] = "ΣΤΑΤΙΣΤΙΚΑ: σύνολο {$st['total']}, ανοιχτές {$st['open']}, καθυστερημένες {$st['overdue']}, ολοκληρωμένες 30 ημ. {$st['done30']}, σημειώσεις {$st['notes']}, "
+            . 'τελευταία επαφή ' . ($st['last_touch'] ? date('d/m/Y', strtotime($st['last_touch'])) : 'ποτέ') . ', επόμενο βήμα ' . ($st['next_due'] ? date('d/m/Y H:i', strtotime($st['next_due'])) : 'κανένα')
+            . ', έγκαιρη ολοκλήρωση ' . ($st['on_time'] === null ? '—' : $st['on_time'] . '%') . ", ρυθμός {$st['per_month']}/μήνα.";
+        $l[] = 'ΑΝΑ ΜΗΝΑ (ολοκληρωμένες): ' . implode(', ', array_map(static fn ($k, $m) => "{$k}: {$m['done']}", array_keys($acts['months']), $acts['months']));
+        $l[] = "\nΔΡΑΣΤΗΡΙΟΤΗΤΕΣ (νεότερες πρώτα):";
+        $rows = $acts['rows'];
+        usort($rows, static fn ($a, $b) => strcmp((string) ($b['done_at'] ?: $b['due_at'] ?: $b['created_at']), (string) ($a['done_at'] ?: $a['due_at'] ?: $a['created_at'])));
+        $budget = 60000;
+        foreach ($rows as $a) {
+            $line = '- [' . ($types[$a['type']][0] ?? $a['type']) . '] ' . $a['subject']
+                . ' | ' . ['overdue' => 'ΚΑΘΥΣΤΕΡΗΜΕΝΗ', 'today' => 'σήμερα', 'upcoming' => 'προγραμματισμένη', 'done' => 'ολοκληρώθηκε', 'note' => 'σημείωση'][$a['status']]
+                . ($a['due_at'] ? ' | προθεσμία ' . date('d/m/Y H:i', strtotime((string) $a['due_at'])) : '')
+                . ($a['done_at'] && $a['type'] !== 'note' ? ' | έγινε ' . date('d/m/Y', strtotime((string) $a['done_at'])) : '')
+                . ($a['type'] === 'note' ? ' | ' . date('d/m/Y', strtotime((string) $a['created_at'])) : '')
+                . ($a['assigned_name'] ? ' | υπεύθυνος ' . $a['assigned_name'] : '')
+                . ($a['contact_name'] ? ' | επαφή ' . $a['contact_name'] : '')
+                . ($a['deal_title'] ? ' | ευκαιρία ' . $a['deal_title'] : '')
+                . ($a['priority'] === 'high' ? ' | ΥΨΗΛΗ προτεραιότητα' : '')
+                . ($a['outcome'] ? ' | αποτέλεσμα: ' . $a['outcome'] : '')
+                . ($a['body'] ? ' | ' . mb_substr(preg_replace('/\s+/u', ' ', (string) $a['body']), 0, 300) : '');
+            if (($budget -= strlen($line)) < 0) {
+                $l[] = '… (παλαιότερες παραλείπονται)';
+                break;
+            }
+            $l[] = $line;
+        }
+        $data = "<data>\n" . implode("\n", $l) . "\n</data>";
+        $str = ['type' => 'string'];
+        $list = ['type' => 'array', 'items' => $str];
+        if ($mode === 'summary') {
+            $out = $this->run(fn () => Claude::json(
+                'activity_summary',
+                'Είσαι βοηθός πωλήσεων σε CRM. Συνοψίζεις το ιστορικό επαφών με έναν πελάτη ώστε κάποιος να καταλάβει σε ένα λεπτό τι έχει γίνει. ' . self::DATA_RULE,
+                "Γράψε: σύνοψη έως 120 λέξεις για όλη τη σχέση όπως φαίνεται από τις δραστηριότητες· χρονολόγιο με τα έως 8 πιο σημαντικά γεγονότα (ημερομηνία ηη/μμ/εεεε και μία πρόταση)· τις ανοιχτές εκκρεμότητες που μετράνε· και τι συζητήθηκε/συμφωνήθηκε (βασικά θέματα).\n\n" . $data,
+                ['type' => 'object', 'additionalProperties' => false, 'required' => ['summary', 'timeline', 'open_items', 'topics'], 'properties' => [
+                    'summary'    => $str,
+                    'timeline'   => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false, 'required' => ['date', 'text'], 'properties' => ['date' => $str, 'text' => $str]]],
+                    'open_items' => $list,
+                    'topics'     => $list,
+                ]],
+                'medium',
+                ['company', $co['id']]
+            ));
+        } else {
+            $out = $this->run(fn () => Claude::json(
+                'activity_analysis',
+                'Είσαι έμπειρος διευθυντής πωλήσεων. Αναλύεις πώς δουλεύει η ομάδα με έναν πελάτη: συχνότητα, συνέπεια, κενά, κινδύνους και ευκαιρίες. ' . self::DATA_RULE,
+                "Δώσε: τίτλο έως 12 λέξεις· βαθμό υγείας της σχέσης 0–100 και ετικέτα· σύνοψη έως 80 λέξεις· έως 4 μοτίβα που φαίνονται (π.χ. ρυθμός, ποιος δουλεύει τον πελάτη, τι είδους επαφές)· έως 4 κενά ή κινδύνους (π.χ. καθυστερήσεις, μεγάλα διαστήματα χωρίς επαφή, εκκρεμότητες χωρίς υπεύθυνο)· και 1–3 επόμενα βήματα με τύπο, θέμα έως 80 χαρακτήρες, αιτία, σε πόσες ημέρες και προτεραιότητα. Μην προτείνεις κάτι που ήδη υπάρχει ανοιχτό.\n\n" . $data,
+                ['type' => 'object', 'additionalProperties' => false, 'required' => ['headline', 'health_score', 'health_label', 'summary', 'patterns', 'risks', 'next_steps'], 'properties' => [
+                    'headline'     => $str,
+                    'health_score' => ['type' => 'integer'],
+                    'health_label' => ['type' => 'string', 'enum' => ['strong', 'good', 'weak', 'at_risk']],
+                    'summary'      => $str,
+                    'patterns'     => $list,
+                    'risks'        => $list,
+                    'next_steps'   => ['type' => 'array', 'items' => ['type' => 'object', 'additionalProperties' => false,
+                        'required' => ['type', 'subject', 'reason', 'due_in_days', 'priority'], 'properties' => [
+                            'type' => ['type' => 'string', 'enum' => ['call', 'meeting', 'email', 'task']], 'subject' => $str, 'reason' => $str,
+                            'due_in_days' => ['type' => 'integer'], 'priority' => ['type' => 'string', 'enum' => ['low', 'normal', 'high']],
+                        ]]],
+                ]],
+                'medium',
+                ['company', $co['id']]
+            ));
+            $out['health_score'] = max(0, min(100, (int) ($out['health_score'] ?? 0)));
+            $steps = [];
+            foreach (array_slice((array) ($out['next_steps'] ?? []), 0, 3) as $s) {
+                $type = isset($types[$s['type'] ?? '']) ? (string) $s['type'] : 'task';
+                $due = strtotime('+' . max(0, min(365, (int) ($s['due_in_days'] ?? 1))) . ' days 10:00');
+                if ((int) date('N', $due) > 5) {
+                    $due = strtotime('next monday 10:00', $due);
+                }
+                $steps[] = [
+                    'type' => $type, 'type_label' => $types[$type][0], 'subject' => mb_substr(trim((string) ($s['subject'] ?? '')), 0, 190),
+                    'reason' => (string) ($s['reason'] ?? ''), 'priority' => in_array($s['priority'] ?? '', ['low', 'normal', 'high'], true) ? $s['priority'] : 'normal',
+                    'due_at' => date('Y-m-d\TH:i', $due), 'due_label' => date('d/m/Y', $due),
+                ];
+            }
+            $out['next_steps'] = $steps;
+        }
+        Audit::log('ai.activity_' . $mode, ($mode === 'summary' ? 'AI σύνοψη δραστηριοτήτων: ' : 'AI ανάλυση δραστηριοτήτων: ') . $co['name'], 'company', (int) $co['id']);
+        json(['ok' => true, 'mode' => $mode, 'can_create' => can('crm.activities.create')] + $out);
+    }
+
     /** Όλα όσα ξέρει το CRM για τον πελάτη, σε μορφή κειμένου για το μοντέλο */
     private function companyContext(array $co): string
     {

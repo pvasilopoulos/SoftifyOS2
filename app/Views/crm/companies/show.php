@@ -141,7 +141,7 @@ $address = trim(implode(', ', array_filter([$co['address'], trim(($co['postal_co
             <button data-tab="branches"><?= icon('building', 15) ?> Υποκαταστήματα <span class="count"><?= count($branches) ?></span></button>
             <?php if (can('crm.contacts.view')): ?><button data-tab="contacts"><?= icon('users', 15) ?> Επαφές <span class="count"><?= (int) $contactCount ?></span></button><?php endif; ?>
             <?php if (can('crm.deals.view')): ?><button data-tab="deals"><?= icon('target', 15) ?> Ευκαιρίες <span class="count"><?= count($deals) ?></span></button><?php endif; ?>
-            <button data-tab="activity"><?= icon('check-square', 15) ?> Δραστηριότητες</button>
+            <button data-tab="activity"><?= icon('check-square', 15) ?> Δραστηριότητες<?php if ($acts): ?> <span class="count<?= $acts['stats']['overdue'] ? ' count-danger' : '' ?>"><?= (int) $acts['stats']['open'] ?></span><?php endif; ?></button>
             <?php if (can_any(['crm.quotes.view', 'crm.invoices.view'])): ?><button data-tab="documents"><?= icon('file', 15) ?> Έγγραφα <span class="count"><?= count($documents) ?></span></button><?php endif; ?>
             <button data-tab="history"><?= icon('clock', 15) ?> Ιστορικό</button>
         </div>
@@ -321,7 +321,7 @@ $address = trim(implode(', ', array_filter([$co['address'], trim(($co['postal_co
 
         <div data-panel="activity" class="stack" hidden>
             <?php if (can('crm.activities.view')): ?>
-                <?= partial('crm/partials/activity_panel', ['links' => ['company_id' => $cid], 'timeline' => $timeline]) ?>
+                <?= partial('crm/companies/_activities', ['acts' => $acts, 'cid' => $cid, 'contacts' => $contacts, 'deals' => $deals, 'branches' => $branches]) ?>
             <?php else: ?>
                 <div class="card"><div class="empty small"><p class="muted">Δεν έχετε δικαίωμα προβολής δραστηριοτήτων.</p></div></div>
             <?php endif; ?>

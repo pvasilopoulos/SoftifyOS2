@@ -26,6 +26,7 @@ $router->post('/crm/contacts/{id}/delete', [ContactController::class, 'destroy']
 $router->post('/crm/activities', [ActivityController::class, 'store'], [...$t, 'can:crm.activities.create']);
 $router->post('/crm/activities/{id}/toggle', [ActivityController::class, 'toggle'], [...$t, 'can:crm.activities.edit']);
 $router->post('/crm/activities/{id}/delete', [ActivityController::class, 'destroy'], [...$t, 'can:crm.activities.delete']);
+$router->post('/crm/activities/bulk', [ActivityController::class, 'bulk'], [...$t, 'can:crm.activities.edit,crm.activities.delete']);
 
 // Αναζήτηση για comboboxes
 $router->get('/crm/lookup/{type}', [LookupController::class, 'search'], [...$t]);
