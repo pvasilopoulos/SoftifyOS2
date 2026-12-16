@@ -22,6 +22,7 @@ final class AuditController extends Controller
         'view'       => ['Προβολές', 'eye'],
         'm365'       => ['Microsoft 365', 'mail'],
         'ai'         => ['SoftiAI', 'sparkles'],
+        'file'       => ['Αρχεία', 'file'],
         'audit'      => ['Καταγραφή', 'activity'],
     ];
 

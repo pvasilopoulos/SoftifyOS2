@@ -172,6 +172,7 @@ $links = ['deal_id' => $did, 'contact_id' => $d['contact_id'], 'company_id' => $
         <div class="tabs" data-tabs>
             <button data-tab="activity"><?= icon('check-square', 15) ?> Δραστηριότητες <span class="count"><?= count($timeline['open']) ?></span></button>
             <?php if (can_any(['crm.quotes.view', 'crm.invoices.view'])): ?><button data-tab="documents"><?= icon('file', 15) ?> Προσφορές & τιμολόγια <span class="count"><?= count($documents) ?></span></button><?php endif; ?>
+            <?php if (can('files.view')): $fileCount = App\Files\Files::count('deal', $did); ?><button data-tab="files"><?= icon('paperclip', 15) ?> Αρχεία <span class="count" data-fb-count="deal:<?= $did ?>"<?= $fileCount ? '' : ' hidden' ?>><?= $fileCount ?></span></button><?php endif; ?>
             <button data-tab="history"><?= icon('clock', 15) ?> Ιστορικό</button>
         </div>
 
@@ -195,6 +196,11 @@ $links = ['deal_id' => $did, 'contact_id' => $d['contact_id'], 'company_id' => $
             </div>
         <?php endif; ?>
 
+        <?php if (can('files.view')): ?>
+            <div data-panel="files" class="card" hidden>
+                <?= partial('files/_browser', ['type' => 'deal', 'id' => $did]) ?>
+            </div>
+        <?php endif; ?>
         <div data-panel="history" hidden>
             <?= partial('crm/partials/history', ['history' => $history]) ?>
         </div>

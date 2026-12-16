@@ -107,6 +107,7 @@ $wonTotal = array_sum(array_map(static fn ($d) => $d['status'] === 'won' ? (floa
             <button data-tab="activity"><?= icon('check-square', 15) ?> Δραστηριότητες</button>
             <?php if (can('crm.deals.view')): ?><button data-tab="deals"><?= icon('target', 15) ?> Ευκαιρίες <span class="count"><?= count($deals) ?></span></button><?php endif; ?>
             <?php if (can_any(['crm.quotes.view', 'crm.invoices.view'])): ?><button data-tab="documents"><?= icon('file', 15) ?> Έγγραφα <span class="count"><?= count($documents) ?></span></button><?php endif; ?>
+            <?php if (can('files.view')): $fileCount = App\Files\Files::count('contact', (int) $c['id']); ?><button data-tab="files"><?= icon('paperclip', 15) ?> Αρχεία <span class="count" data-fb-count="contact:<?= (int) $c['id'] ?>"<?= $fileCount ? '' : ' hidden' ?>><?= $fileCount ?></span></button><?php endif; ?>
             <button data-tab="history"><?= icon('clock', 15) ?> Ιστορικό</button>
         </div>
 
@@ -130,6 +131,11 @@ $wonTotal = array_sum(array_map(static fn ($d) => $d['status'] === 'won' ? (floa
             </div>
         <?php endif; ?>
 
+        <?php if (can('files.view')): ?>
+            <div data-panel="files" class="card" hidden>
+                <?= partial('files/_browser', ['type' => 'contact', 'id' => (int) $c['id']]) ?>
+            </div>
+        <?php endif; ?>
         <div data-panel="history" hidden>
             <?= partial('crm/partials/history', ['history' => $history]) ?>
         </div>

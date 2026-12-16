@@ -87,7 +87,7 @@ final class PermissionController extends Controller
     }
 
     /** Σειρά ενοτήτων στη σελίδα */
-    private const MODULE_ORDER = ['system', 'dashboard', 'crm', 'billing', 'm365', 'ai', 'org', 'users', 'roles', 'permissions', 'audit', 'settings', 'security', 'api', 'tenants'];
+    private const MODULE_ORDER = ['system', 'dashboard', 'crm', 'billing', 'files', 'm365', 'ai', 'org', 'users', 'roles', 'permissions', 'audit', 'settings', 'security', 'api', 'tenants'];
 
     /** Τύποι ενέργειας (για φίλτρο και σειρά) */
     public const ACTIONS = [

@@ -76,6 +76,7 @@ $fmtArea = static fn ($a) => $a !== null ? e(number_el($a, (float) $a == floor((
 </div>
 
 <div class="grid grid-3-1 mt">
+    <div class="stack">
     <div class="card" id="spaces">
         <div class="card-header">
             <h3><?= icon('layers', 16) ?> Χώροι <span class="count"><?= count($spaces) ?></span></h3>
@@ -177,6 +178,14 @@ $fmtArea = static fn ($a) => $a !== null ? e(number_el($a, (float) $a == floor((
                 <?php if ($canEdit): ?><button class="btn btn-primary" data-modal-open="#space-new"><?= icon('plus', 16) ?> Νέος χώρος</button><?php endif; ?>
             </div>
         <?php endif; ?>
+    </div>
+
+    <?php if (can('files.view')): ?>
+        <div class="card fb-card" id="files">
+            <div class="card-header"><h3><?= icon('paperclip', 16) ?> Αρχεία</h3></div>
+            <?= partial('files/_browser', ['type' => 'branch', 'id' => $bid]) ?>
+        </div>
+    <?php endif; ?>
     </div>
 
     <div class="stack">

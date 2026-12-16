@@ -143,6 +143,7 @@ $address = trim(implode(', ', array_filter([$co['address'], trim(($co['postal_co
             <?php if (can('crm.deals.view')): ?><button data-tab="deals"><?= icon('target', 15) ?> Ευκαιρίες <span class="count"><?= count($deals) ?></span></button><?php endif; ?>
             <button data-tab="activity"><?= icon('check-square', 15) ?> Δραστηριότητες<?php if ($acts): ?> <span class="count<?= $acts['stats']['overdue'] ? ' count-danger' : '' ?>"><?= (int) $acts['stats']['open'] ?></span><?php endif; ?></button>
             <?php if (can_any(['crm.quotes.view', 'crm.invoices.view'])): ?><button data-tab="documents"><?= icon('file', 15) ?> Έγγραφα <span class="count"><?= count($documents) ?></span></button><?php endif; ?>
+            <?php if (can('files.view')): $fileCount = App\Files\Files::count('company', $cid); ?><button data-tab="files"><?= icon('paperclip', 15) ?> Αρχεία <span class="count" data-fb-count="company:<?= $cid ?>"<?= $fileCount ? '' : ' hidden' ?>><?= $fileCount ?></span></button><?php endif; ?>
             <button data-tab="history"><?= icon('clock', 15) ?> Ιστορικό</button>
         </div>
 
@@ -333,6 +334,11 @@ $address = trim(implode(', ', array_filter([$co['address'], trim(($co['postal_co
             </div>
         <?php endif; ?>
 
+        <?php if (can('files.view')): ?>
+            <div data-panel="files" class="card" hidden>
+                <?= partial('files/_browser', ['type' => 'company', 'id' => $cid]) ?>
+            </div>
+        <?php endif; ?>
         <div data-panel="history" hidden>
             <?= partial('crm/partials/history', ['history' => $history]) ?>
         </div>

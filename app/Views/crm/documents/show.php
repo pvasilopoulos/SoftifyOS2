@@ -355,6 +355,13 @@ $overdueDays = (!$isQuote && $st === 'overdue' && $d['due_date']) ? (int) floor(
             </div>
         <?php endif; ?>
 
+        <?php if (can('files.view')): ?>
+            <div class="card fb-card fb-compact no-print" id="files">
+                <div class="card-header"><h3><?= icon('paperclip', 16) ?> Αρχεία</h3></div>
+                <?= partial('files/_browser', ['type' => $type, 'id' => (int) $d['id']]) ?>
+            </div>
+        <?php endif; ?>
+
         <?= partial('crm/partials/history', ['history' => $history]) ?>
     </aside>
 </div>

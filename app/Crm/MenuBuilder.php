@@ -28,6 +28,7 @@ final class MenuBuilder
         'target', 'check-square', 'calendar', 'clock', 'file', 'receipt', 'dollar', 'package', 'tag', 'columns', 'list', 'filter',
         'mail', 'phone', 'call', 'send', 'note', 'flag', 'star', 'pin', 'link', 'external', 'globe', 'webhook', 'zap', 'code',
         'database', 'server', 'monitor', 'shield', 'key', 'lock', 'settings', 'info', 'printer', 'upload', 'download', 'search', 'tabs',
+        'folder', 'paperclip', 'image',
     ];
 
     private const MAX_GROUPS = 20;
@@ -64,6 +65,7 @@ final class MenuBuilder
                 ['/crm/invoices', 'receipt', 'Τιμολόγια', 'crm.invoices.view'],
                 ['/crm/products', 'package', 'Προϊόντα', 'crm.products.view'],
                 ['/crm/reports', 'bar-chart', 'Αναφορές', 'crm.reports.view'],
+                ['/files', 'folder', 'Αρχεία', 'files.view'],
             ] : [],
             // Μαζικές εργασίες στο παρασκήνιο
             'Εργασίες' => $crm && \App\Integrations\Registry::available() ? [
