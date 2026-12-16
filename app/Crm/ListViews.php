@@ -697,7 +697,9 @@ final class ListViews
     /** Σύντομος βοηθός για τα views: ['cols' => [layout => keys], 'filters' => keys, 'defaults' => …, 'lock' => …] */
     public static function forCurrentUser(string $entity): array
     {
-        return self::resolve($entity)['config'];
+        // Αποθηκευμένες προβολές: είσοδος χωρίς φίλτρα → τελευταία/προεπιλεγμένη προβολή, και ρυθμίσεις της ενεργής
+        SavedViews::entry($entity, self::DEFINITIONS[$entity]['url']);
+        return SavedViews::apply($entity, self::resolve($entity)['config']);
     }
 
     /** Ορατή στήλη; */

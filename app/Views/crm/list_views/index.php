@@ -30,6 +30,7 @@ $sortedKeys = static function (array $all, array $selected): array {
         <p class="subtitle">Ποιες στήλες, ποια φίλτρα και ποιες προεπιλογές βλέπει κάθε οργανισμός, ρόλος και χρήστης στις λίστες</p>
     </div>
     <div class="actions">
+        <a class="btn btn-ghost" href="<?= url('/crm/saved-views', ['entity' => $entity]) ?>"><?= icon('layers', 16) ?> Προβολές λίστας</a>
         <a class="btn btn-ghost" href="<?= url('/crm/settings') ?>"><?= icon('settings', 16) ?> Παραμετροποίηση CRM</a>
         <a class="btn btn-ghost" href="<?= url($def['url']) ?>"><?= icon($def['icon'], 16) ?> Άνοιγμα λίστας</a>
     </div>

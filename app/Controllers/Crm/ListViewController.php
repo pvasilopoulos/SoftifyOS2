@@ -6,6 +6,7 @@ namespace App\Controllers\Crm;
 use App\Core\Audit;
 use App\Core\Session;
 use App\Crm\ListViews;
+use App\Crm\SavedViews;
 
 /**
  * Ρυθμίσεις ευρετηρίων (στήλες, φίλτρα, προεπιλογές) ανά οργανισμό / ρόλο / χρήστη,
@@ -151,6 +152,13 @@ final class ListViewController extends CrmController
         $resolved = ListViews::resolve($entity);
         $uid = (int) $this->userId();
 
+        // Ενεργή αποθηκευμένη προβολή: οι αλλαγές πάνε στην προβολή (αν επιτρέπεται) ή κρατιούνται ως προσωρινές
+        $svId = (int) ($body['sv'] ?? $this->refererSv());
+        $view = $svId ? SavedViews::find($entity, $svId) : null;
+        if ($view) {
+            $this->mineInView($entity, $view, $body, $resolved);
+        }
+
         // Προσωπικά φίλτρα πεδίων (κουμπί «Φίλτρα πεδίων» της λίστας)
         if (array_key_exists('filters', $body) || !empty($body['reset_filters'])) {
             if (!empty($resolved['config']['lock']['filters'])) {
@@ -191,6 +199,86 @@ final class ListViewController extends CrmController
         ListViews::save($entity, 'user', $uid, $layer);
         $now = ListViews::resolve($entity);
         json(['ok' => true, 'columns' => $now['config']['columns'][$layout], 'source' => $now['source']['columns.' . $layout]]);
+    }
+
+    /** Στήλες / φίλτρα πεδίων όταν είναι ενεργή μια αποθηκευμένη προβολή */
+    private function mineInView(string $entity, array $view, array $body, array $resolved): never
+    {
+        $_GET['sv'] = $view['id'];
+        $editable = SavedViews::canEdit($view);
+        $effective = SavedViews::apply($entity, $resolved['config']);
+        $isFilters = array_key_exists('filters', $body) || !empty($body['reset_filters']);
+        $section = $isFilters ? 'filters' : 'columns';
+        if (!$editable && $view['locked']) {
+            json(['error' => 'Η προβολή «' . $view['name'] . '» είναι κλειδωμένη. Αντιγράψτε την ως προσωπική (Προβολές → ⋯) για να την αλλάξετε.'], 403);
+        }
+        if (!$editable && !empty($resolved['config']['lock'][$section])) {
+            json(['error' => $isFilters ? 'Τα φίλτρα αυτής της λίστας ορίζονται από τον διαχειριστή.' : 'Οι στήλες αυτής της λίστας ορίζονται από τον διαχειριστή.'], 403);
+        }
+        $draft = SavedViews::draft($entity, $view['id']) ?? [];
+        $config = $view['config'];
+        if ($isFilters) {
+            if (!empty($body['reset_filters'])) {
+                unset($draft['filters']);
+                $value = null;
+            } else {
+                $base = array_values(array_filter($effective['filters'], static fn ($k) => !str_starts_with($k, 'ff:')));
+                $mine = array_values(array_filter((array) $body['filters'], static fn ($k) => is_string($k) && str_starts_with($k, 'ff:')));
+                $value = [...$base, ...$mine];
+            }
+            if ($editable) {
+                if ($value === null) {
+                    unset($config['filters']);
+                } else {
+                    $config['filters'] = $value;
+                }
+            } elseif ($value !== null) {
+                $draft['filters'] = $value;
+            }
+        } else {
+            $layout = (string) ($body['layout'] ?? '');
+            if (!isset(ListViews::definition($entity)['layouts'][$layout])) {
+                json(['error' => 'Άγνωστη διάταξη.'], 422);
+            }
+            $cols = array_values(array_filter((array) ($body['columns'] ?? []), 'is_string'));
+            if (empty($body['reset']) && !$cols) {
+                json(['error' => 'Επιλέξτε τουλάχιστον μία στήλη.'], 422);
+            }
+            if (!empty($body['reset'])) {
+                unset($draft['columns'][$layout]);
+                if (empty($draft['columns'])) {
+                    unset($draft['columns']);
+                }
+            } elseif ($editable) {
+                $config['columns'][$layout] = $cols;
+            } else {
+                $draft['columns'][$layout] = $cols;
+            }
+        }
+        if ($editable) {
+            SavedViews::update($view['id'], ['config' => ListViews::sanitize($entity, $config)]);
+            if (!empty($body['reset']) || !empty($body['reset_filters'])) {
+                SavedViews::setDraft($entity, $view['id'], $draft ?: null);
+            }
+        } else {
+            SavedViews::setDraft($entity, $view['id'], $draft ?: null);
+        }
+        SavedViews::flush();
+        $now = SavedViews::apply($entity, ListViews::resolve($entity)['config']);
+        $out = ['ok' => true, 'view' => $view['id'], 'saved_to' => $editable ? 'view' : 'draft', 'source' => $editable ? 'view' : 'mine'];
+        if ($isFilters) {
+            $out['filters'] = $now['filters'];
+        } else {
+            $out['columns'] = $now['columns'][(string) $body['layout']] ?? [];
+        }
+        json($out);
+    }
+
+    private function refererSv(): int
+    {
+        $ref = (string) ($_SERVER['HTTP_REFERER'] ?? '');
+        parse_str((string) parse_url($ref, PHP_URL_QUERY), $q);
+        return isset($q['sv']) && is_scalar($q['sv']) ? (int) $q['sv'] : 0;
     }
 
     // ------------------------------------------------------------------ βοηθητικά

@@ -37,6 +37,7 @@ $perPage = (int) ($page['perPage'] ?? 25);
 </div>
 
 <div class="card">
+    <?= partial('crm/saved_views/_bar', ['entity' => 'companies']) ?>
     <form class="toolbar" method="get" action="<?= url('/crm/companies') ?>">
         <?= partial('crm/companies/_filters', ['lv' => $lv, 'cities' => $cities, 'allTags' => $allTags, 'perPage' => $perPage]) ?>
         <?php if (!empty($_GET['view'])): ?><input type="hidden" name="view" value="<?= e($view) ?>"><?php endif; ?>

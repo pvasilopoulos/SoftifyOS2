@@ -66,6 +66,7 @@ $filtersActive = array_filter(array_intersect_key($_GET, array_flip(['q', 'city'
 </div>
 
 <div class="card">
+    <?= partial('crm/saved_views/_bar', ['entity' => 'branches']) ?>
     <form class="toolbar" method="get" action="<?= url('/crm/branches') ?>">
         <?php if ($f('q')): ?>
             <div class="search-box"><?= icon('search', 16) ?><input class="input" type="search" name="q" value="<?= e($_GET['q'] ?? '') ?>" placeholder="Υποκατάστημα, κωδικός, διεύθυνση, πελάτης…" data-autosubmit-delay></div>

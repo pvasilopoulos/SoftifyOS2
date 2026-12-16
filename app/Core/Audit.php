@@ -44,7 +44,7 @@ final class Audit
     /** Πίνακες χωρίς αυτόματη καταγραφή (θόρυβος, εσωτερική λειτουργία) */
     private const SKIP_TABLES = [
         'audit_logs', 'ai_requests', 'sessions', 'user_sessions', 'settings', 'oauth_accounts', 'api_tokens', 'password_resets', 'login_attempts',
-        'crm_registry_jobs', 'crm_registry_job_items', 'crm_webhook_deliveries', 'crm_nav_prefs', 'crm_recent', 'crm_search_index',
+        'crm_registry_jobs', 'crm_registry_job_items', 'crm_webhook_deliveries', 'crm_nav_prefs', 'crm_recent', 'crm_search_index', 'crm_view_prefs',
     ];
 
     /** Πεδία που δεν θεωρούνται αλλαγή */

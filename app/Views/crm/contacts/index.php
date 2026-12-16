@@ -39,6 +39,7 @@ $filtersActive = array_filter(array_intersect_key($_GET, array_flip(['q', 'owner
 <?php endif; ?>
 
 <div class="card">
+    <?= partial('crm/saved_views/_bar', ['entity' => 'contacts']) ?>
     <form class="toolbar" method="get" action="<?= url('/crm/contacts') ?>">
         <?php if ($f('lifecycle')): ?><input type="hidden" name="lifecycle" value="<?= e($lc) ?>"><?php endif; ?>
         <?php if ($f('q')): ?>

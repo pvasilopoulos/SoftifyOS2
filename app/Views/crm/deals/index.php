@@ -44,6 +44,7 @@ $pipelineNames = array_column($pipelines, 'name', 'id');
 <?php endif; ?>
 
 <div class="card">
+    <?= partial('crm/saved_views/_bar', ['entity' => 'deals']) ?>
     <form class="toolbar" method="get" action="<?= url('/crm/deals/list') ?>">
         <?php if ($f('status')): ?><input type="hidden" name="status" value="<?= e($status) ?>"><?php endif; ?>
         <?php if ($f('q')): ?>

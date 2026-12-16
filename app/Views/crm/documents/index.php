@@ -77,6 +77,7 @@ $today = date('Y-m-d');
 <?php endif; ?>
 
 <div class="card">
+    <?= partial('crm/saved_views/_bar', ['entity' => $type . 's']) ?>
     <form class="toolbar" method="get" action="<?= url($base) ?>">
         <?php if ($f('status')): ?><input type="hidden" name="status" value="<?= e($status) ?>"><?php endif; ?>
         <?php if (!empty($_GET['sort'])): ?><input type="hidden" name="sort" value="<?= e($_GET['sort']) ?>"><input type="hidden" name="dir" value="<?= e($_GET['dir'] ?? '') ?>"><?php endif; ?>
