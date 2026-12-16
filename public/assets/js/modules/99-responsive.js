@@ -200,9 +200,35 @@
         role: 'Ρόλος', twofa: 'Έλεγχος 2 βημάτων', active: 'Κατάσταση', region: 'Νομός', lifecycle: 'Στάδιο πελάτη', stale: 'Επαφή',
         company: 'Πελάτης', from: 'Περίοδος', close_from: 'Αναμενόμενο κλείσιμο', plan: 'Πακέτο', user: 'Χρήστης', action: 'Ενέργεια'
     };
+    // «Εγγραφές ανά σελίδα»: κάτω δεξιά, δίπλα στη σελιδοποίηση (μένει μέλος της φόρμας μέσω form="")
+    function movePerPage(tb) {
+        var sel = tb.querySelector('select[name="per_page"]');
+        if (!sel || tb.tagName !== 'FORM') return;
+        var scope = tb.closest('.card') || tb.parentNode;
+        var pag = scope && scope.querySelector('.pagination');
+        if (!pag) return;
+        if (!tb.id) tb.id = 'lf-' + Math.random().toString(36).slice(2, 8);
+        sel.setAttribute('form', tb.id);
+        var node = sel.closest('.fsel') || sel;
+        var end = document.createElement('div');
+        end.className = 'pagination-end';
+        var pages = pag.querySelector('.pages');
+        if (pages) end.appendChild(pages);
+        var pp = document.createElement('label');
+        pp.className = 'per-page';
+        pp.innerHTML = '<span>Ανά σελίδα</span>';
+        pp.appendChild(node);
+        end.appendChild(pp);
+        pag.appendChild(end);
+        // Η ετικέτα δείχνει μόνο τον αριθμό
+        Array.prototype.forEach.call(sel.options, function (o) { o.text = o.text.replace(/\s*\/\s*σελ(ίδα|\.)?/, ''); });
+        var lab = node.querySelector && node.querySelector('.fsel-label');
+        if (lab && sel.selectedIndex >= 0) lab.textContent = sel.options[sel.selectedIndex].text;
+    }
     function setupFilters() {
         document.querySelectorAll('form.toolbar, .toolbar').forEach(function (tb) {
             if (tb.dataset.filtersReady) return;
+            movePerPage(tb);
             var controls = Array.prototype.filter.call(tb.children, function (c) {
                 return c.matches('select, input:not([type=hidden]):not([type=search]), label, .check, .field, .ff-bar, .fsel') && !c.classList.contains('search-box');
             });
