@@ -124,10 +124,37 @@ html.has-app-tabs { --chrome-h: calc(var(--topbar-h) + var(--tabs-h)); }
     .at-pop { left: 8px !important; right: 8px; max-width: none; top: auto !important; bottom: calc(var(--bottom-nav-h, 64px) + 8px + env(safe-area-inset-bottom)); }
 }
 
-/* Αριθμός καρτέλας (ίδιος με τη συντόμευση Alt+N) για να ξεχωρίζουν καρτέλες με ίδιο τίτλο */
-.at-num {
-    flex: none; min-width: 16px; height: 16px; padding: 0 4px; margin-right: 6px; border-radius: 5px;
-    display: inline-grid; place-items: center; font-size: 10.5px; font-weight: 700; line-height: 1;
-    font-variant-numeric: tabular-nums; background: var(--surface-3); color: var(--muted);
+/* ---------- Εμφάνιση καρτελών: «pills» με αριθμό θέσης (ίδιο με τη συντόμευση Alt+N) */
+.app-tabs { align-items: center; gap: 6px; }
+.at-strip { align-items: center; gap: 4px; padding: 0 2px; }
+.at-tab {
+    height: 30px; padding: 0 4px 0 5px; gap: 6px; border: 1px solid transparent; border-radius: 9px;
+    color: var(--text-2); transition: background .12s, color .12s, border-color .12s, box-shadow .12s;
 }
-.at-tab.is-active .at-num { background: var(--primary); color: #fff; }
+.at-tab + .at-tab::before, .at-tab.is-active::after { display: none; }
+.at-tab:hover { background: color-mix(in srgb, var(--surface-3) 80%, transparent); }
+.at-tab.is-active {
+    height: 30px; margin-bottom: 0; background: var(--surface); color: var(--text); font-weight: 600;
+    border-color: var(--border); box-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 2px 8px rgba(15, 23, 42, .05);
+}
+.at-tab.drop-before { box-shadow: -3px 0 0 -1px var(--primary); }
+.at-num {
+    flex: none; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px;
+    display: inline-grid; place-items: center; font-size: 11px; font-weight: 700; line-height: 1;
+    font-variant-numeric: tabular-nums; background: var(--surface-3); color: var(--text-2);
+    transition: background .12s, color .12s;
+}
+.at-tab:hover .at-num { background: var(--surface); color: var(--text); }
+.at-tab.is-active .at-num { background: var(--primary); color: #fff; box-shadow: 0 1px 3px color-mix(in srgb, var(--primary) 45%, transparent); }
+.at-icon svg { width: 14px; height: 14px; }
+.at-close { width: 22px; height: 22px; border-radius: 6px; font-size: 16px; }
+.at-close:hover { background: var(--danger-soft, var(--surface-3)); color: var(--danger, var(--text)); }
+.at-tab.is-pinned { padding: 0 8px 0 5px; }
+.at-btn { margin-bottom: 0; border-radius: 8px; }
+@media (max-width: 640px) {
+    .at-tab, .at-tab.is-active { height: 28px; min-width: 0; flex: 0 0 auto; max-width: 150px; padding: 0 2px 0 4px; }
+    .at-tab:not(.is-active) .at-icon { display: none; }
+    .at-tab:not(.is-active) .at-title { max-width: 64px; }
+    .at-tab:not(.is-active) .at-close { display: none; }
+    .at-num { min-width: 18px; height: 18px; font-size: 10.5px; }
+}

@@ -148,16 +148,27 @@
 }
 @keyframes sheetUp { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
 
-/* ---------- Φίλτρα: αναζήτηση πάντα ορατή, τα υπόλοιπα πίσω από το κουμπί «Φίλτρα» */
+/* ---------- Φίλτρα: αναζήτηση πάντα ορατή, τα υπόλοιπα σε πάνελ πίσω από το κουμπί «Φίλτρα» */
 .filters-toggle { display: none; }
-.toolbar.has-filters .filters-toggle { display: inline-flex; flex: none; height: 38px; }
+.toolbar.has-filters .filters-toggle { display: inline-flex; flex: none; height: 38px; gap: 7px; }
 .toolbar.has-filters .search-box { flex: 0 1 420px; }
-.toolbar.has-filters.filters-collapsed > :not(.search-box):not(.filters-toggle):not(.filter-chips):not(a):not([type="hidden"]) { display: none !important; }
+.toolbar.has-filters.filters-collapsed > .filters-panel { display: none; }
 .toolbar.has-filters:not(.filters-collapsed) > .filter-chips .filter-chip { display: none; }
-.toolbar.has-filters:not(.filters-collapsed) > .ff-bar { padding-top: 10px; border-top: 1px dashed var(--border); }
-.filters-toggle[aria-expanded="true"] { background: var(--surface-3); }
+.filters-toggle[aria-expanded="true"] { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); color: var(--primary); }
 .filters-toggle.has-active { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); color: var(--primary); }
 .filters-toggle .filters-count { min-width: 18px; height: 18px; border-radius: 9px; background: var(--primary); color: #fff; font-size: 11px; display: inline-grid; place-items: center; padding: 0 5px; }
+.filters-panel {
+    flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; align-items: end;
+    padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2, var(--surface));
+    animation: filtersIn .14s ease-out;
+}
+@keyframes filtersIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.filters-panel > * { min-width: 0; }
+.filters-panel > .input, .filters-panel > select { width: 100%; min-width: 0; }
+.filters-panel > .check, .filters-panel > label.check { align-self: center; height: 38px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.filters-panel > .date-range, .filters-panel > .field-inline { grid-column: span 2; display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.filters-panel > .date-range .input, .filters-panel > .field-inline .input { border: 0; background: transparent; height: 34px; min-width: 0; flex: 1; padding: 0 4px; box-shadow: none; }
+.filters-panel > .ff-bar { grid-column: 1 / -1; padding-top: 10px; border-top: 1px dashed var(--border); }
 .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1 1 auto; min-width: 0; }
 .filter-chip {
     display: inline-flex; align-items: center; gap: 6px; max-width: 260px; padding: 4px 8px 4px 11px; border-radius: 99px; font: inherit; font-size: 12.5px;
@@ -173,7 +184,8 @@
     .toolbar.has-filters .search-box { flex: 1 1 0; min-width: 0; }
     .toolbar.has-filters .filter-chips { flex-basis: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
     .toolbar.has-filters .filter-chip { flex: none; }
-    .toolbar.has-filters:not(.filters-collapsed) > :not(.search-box):not(.filters-toggle) { flex: 1 1 100%; width: 100%; }
+    .filters-panel { grid-template-columns: 1fr 1fr; padding: 10px; gap: 8px; }
+    .filters-panel > .date-range, .filters-panel > .field-inline, .filters-panel > .check { grid-column: 1 / -1; }
 }
 
 /* ---------- Πίνακες → κάρτες (όταν δεν χωράνε σε οθόνη < 1024px) */

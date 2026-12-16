@@ -179,8 +179,8 @@
                 });
                 return;
             }
-            if (c.classList.contains('per-page') || (c.name === 'per_page')) return; // όχι chip για «ανά σελίδα»
-            var els = c.matches('select, input') ? [c] : Array.prototype.slice.call(c.querySelectorAll('select, input:not([type=hidden])'));
+            if (c.name === 'per_page' || c.querySelector('[name="per_page"]')) return; // όχι chip για «ανά σελίδα»
+            var els = c.matches('select, input') ? [c] : Array.prototype.slice.call(c.querySelectorAll('select, input:not([type=hidden]):not(.fsel-q)'));
             els = els.filter(isOn);
             if (!els.length) return;
             var text;
@@ -198,11 +198,19 @@
         document.querySelectorAll('form.toolbar, .toolbar').forEach(function (tb) {
             if (tb.dataset.filtersReady) return;
             var controls = Array.prototype.filter.call(tb.children, function (c) {
-                return c.matches('select, input:not([type=hidden]):not([type=search]), label, .check, .field, .ff-bar') && !c.classList.contains('search-box');
+                return c.matches('select, input:not([type=hidden]):not([type=search]), label, .check, .field, .ff-bar, .fsel') && !c.classList.contains('search-box');
             });
             var ffBar = tb.querySelector(':scope > .ff-bar');
             if (controls.length < 2 && !(controls.length && ffBar)) return;
             tb.dataset.filtersReady = '1';
+            // Καθαρό URL: τα κενά φίλτρα δεν στέλνονται (ισχύει και για form.submit())
+            if (tb.tagName === 'FORM' && (tb.method || 'get').toLowerCase() === 'get') {
+                tb.addEventListener('formdata', function (e) {
+                    var empty = [];
+                    e.formData.forEach(function (v, k) { if (v === '') empty.push(k); });
+                    empty.forEach(function (k) { if (e.formData.getAll(k).every(function (v) { return v === ''; })) e.formData.delete(k); });
+                });
+            }
             var active = activeFilters(controls);
             var key = 'softify.filters.open:' + location.pathname;
             var btn = document.createElement('button');
@@ -243,6 +251,11 @@
                     if (tb.tagName === 'FORM') tb.submit();
                 });
             }
+            // Πάνελ φίλτρων: όλα τα φίλτρα (εκτός της αναζήτησης) σε πλέγμα
+            var panel = document.createElement('div');
+            panel.className = 'filters-panel';
+            (chips || btn).after(panel);
+            controls.forEach(function (c) { panel.appendChild(c); });
             var open = false;
             try { open = localStorage.getItem(key) === '1'; } catch (e) {}
             var set = function (on, remember) {
