@@ -275,3 +275,70 @@
     .rl-link-row { grid-template-columns: 1fr; }
     .rl-undo { border-right: 0; padding-right: 0; }
 }
+
+/* ---- αναλογία στηλών δικών μας καρτελών */
+.rl-panel[data-rl-ratio] { grid-template-columns: var(--rl-grid); }
+.rl-ratios { display: flex; gap: 6px; flex-wrap: wrap; }
+.rl-ratio { position: relative; cursor: pointer; }
+.rl-ratio input { position: absolute; opacity: 0; pointer-events: none; }
+.rl-ratio span { display: flex; gap: 3px; width: 64px; height: 34px; padding: 5px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.rl-ratio span i { display: block; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--border); }
+.rl-ratio input:checked + span { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+.rl-ratio input:checked + span i { background: var(--primary-soft); border-color: var(--primary); }
+.rl-ratio input:focus-visible + span { outline: 2px solid var(--primary); }
+
+/* ---- καρτέλες με συνθήκη */
+.rl-editing [data-tabs] > .rl-cond-off { display: inline-flex !important; }
+.rl-editing [data-tabs] > .rl-cond { box-shadow: inset 0 -2px 0 #f59e0b; }
+.rl-o-cond { display: inline-flex; align-items: center; gap: 2px; }
+.rl-o-cond svg { width: 10px !important; height: 10px !important; }
+
+/* ---- διαχείριση καρτελών */
+.rl-tm { display: flex; flex-direction: column; gap: 4px; max-height: 55vh; overflow: auto; margin: 10px 0 4px; }
+.rl-tm-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.rl-tm-row.is-off { opacity: .55; }
+.rl-tm-move { display: flex; flex-direction: column; }
+.rl-tm-move button, .rl-tm-acts button { border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; }
+.rl-tm-move button { width: 22px; height: 16px; }
+.rl-tm-move button svg { width: 12px; height: 12px; }
+.rl-tm-move button:disabled { opacity: .3; cursor: default; }
+.rl-tm-acts { display: flex; gap: 2px; }
+.rl-tm-acts button { width: 30px; height: 30px; }
+.rl-tm-acts button svg { width: 15px; height: 15px; }
+.rl-tm-move button:not(:disabled):hover, .rl-tm-acts button:hover { background: var(--surface-2); color: var(--text); }
+.rl-tm-acts button.is-on { color: #f59e0b; }
+.rl-tm-ic { width: 28px; height: 28px; border-radius: 8px; background: var(--surface-2); display: inline-flex; align-items: center; justify-content: center; color: var(--text-2); flex-shrink: 0; }
+.rl-tm-ic svg { width: 15px; height: 15px; }
+.rl-tm-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rl-tm-main strong { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-tm-main small { color: var(--muted); font-size: 12px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.rl-tm-main small i { font-style: normal; padding: 0 6px; border-radius: 99px; background: var(--surface-2); display: inline-flex; align-items: center; gap: 3px; }
+.rl-tm-main small i.is-first { background: var(--primary-soft); color: var(--primary); }
+.rl-tm-main small i.is-cond { background: #fef3c7; color: #92400e; }
+.rl-tm-main small i svg { width: 10px; height: 10px; }
+
+/* ---- ενότητα «Σχετικές εγγραφές» */
+.rl-rel { list-style: none; margin: -4px 0 0; padding: 0; display: flex; flex-direction: column; }
+.rl-rel li > a, .rl-rel li > div { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 8px; color: inherit; text-decoration: none; }
+.rl-rel li + li { border-top: 1px solid var(--border); }
+.rl-rel li > a:hover { background: var(--surface-2); }
+.rl-rel-ic { width: 28px; height: 28px; border-radius: 8px; background: var(--surface-2); color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.rl-rel-ic svg { width: 14px; height: 14px; }
+.rl-rel-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rl-rel-main strong { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-rel-main small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-rel-right { font-size: 13px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rl-rel li.is-success .rl-rel-ic { background: #dcfce7; color: #15803d; }
+.rl-rel li.is-danger .rl-rel-ic { background: #fee2e2; color: #b91c1c; }
+.rl-rel li.is-danger small { color: #b91c1c; }
+.rl-rel li.is-muted { opacity: .65; }
+.rl-rel-more, .rl-rel-empty { margin: 6px 0 0; }
+[data-theme="dark"] .rl-tm-main small i.is-cond { background: rgba(245, 158, 11, .18); color: #fbbf24; }
+[data-theme="dark"] .rl-rel li.is-success .rl-rel-ic { background: rgba(34, 197, 94, .18); color: #4ade80; }
+[data-theme="dark"] .rl-rel li.is-danger .rl-rel-ic { background: rgba(239, 68, 68, .18); color: #f87171; }
+[data-theme="dark"] .rl-rel li.is-danger small { color: #f87171; }
+
+@media (max-width: 760px) {
+    .rl-panel[data-rl-ratio] { grid-template-columns: 1fr; }
+    .rl-tm-acts button { width: 28px; height: 28px; }
+}

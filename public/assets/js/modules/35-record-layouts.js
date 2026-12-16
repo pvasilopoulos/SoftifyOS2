@@ -116,7 +116,7 @@
     let current = null;
     function activate(name, push) {
         const bs = buttons();
-        const usable = bs.filter((b) => !b.classList.contains('rl-is-hidden') || root.classList.contains('rl-editing'));
+        const usable = bs.filter((b) => !(b.classList.contains('rl-is-hidden') || b.classList.contains('rl-cond-off')) || root.classList.contains('rl-editing'));
         const btn = usable.find((b) => b.dataset.tab === name) || usable[0] || bs[0];
         if (!btn) return;
         current = btn.dataset.tab;
@@ -150,6 +150,7 @@
         p.hidden = true;
         (panelParent() || tabsEl.parentNode).appendChild(p);
         setColumns(p, t.columns || 1);
+        setRatio(p, t.ratio);
         return b;
     }
     function setColumns(p, n) {
@@ -166,6 +167,18 @@
             }
         }
     }
+    function setRatio(p, r) {
+        const n = Number(p.dataset.rlColumns || 1);
+        if (r && ((B.ratios || {})[n] || []).includes(r)) {
+            p.dataset.rlRatio = r;
+            p.style.setProperty('--rl-grid', r.split('-').map((x) => `minmax(0, ${x}fr)`).join(' '));
+        } else { delete p.dataset.rlRatio; p.style.removeProperty('--rl-grid'); }
+    }
+    function setTabMeta(b, m) {
+        b._meta = { when: m && m.when && m.when.conditions && m.when.conditions.length ? m.when : null };
+        b.classList.toggle('rl-cond', !!b._meta.when);
+        b.classList.toggle('rl-cond-off', !!b._meta.when && !matches(b._meta.when));
+    }
     function makeCard(key, c) {
         const el = document.createElement('div');
         el.className = 'card rl-custom-card';
@@ -174,7 +187,27 @@
         fillCard(el, c);
         return el;
     }
-    const TYPE_META = { fields: ['Πεδία', 'list'], text: ['Σημείωση', 'file'], links: ['Σύνδεσμοι', 'paperclip'] };
+    const TYPE_META = { fields: ['Πεδία', 'list'], text: ['Σημείωση', 'file'], links: ['Σύνδεσμοι', 'paperclip'], related: ['Σχετικές εγγραφές', 'layers'] };
+    const relOf = (k) => (B.rels || []).find((r) => r.key === k);
+    const relCache = {};
+    function loadRelated(el, c) {
+        const body = el.querySelector('.card-body');
+        const k = `${c.rel}|${c.filter}|${c.limit}`;
+        const draw = (d) => {
+            const cnt = el.querySelector('.rl-rel-count');
+            if (cnt) cnt.textContent = d.total ? String(d.total) : '';
+            if (!d.rows.length) { body.innerHTML = '<p class="muted small rl-rel-empty">Δεν υπάρχουν εγγραφές.</p>'; return; }
+            body.innerHTML = `<ul class="rl-rel">${d.rows.map((r) => { const inner = `<span class="rl-rel-ic">${icon(r.icon)}</span><span class="rl-rel-main"><strong>${esc(r.title)}</strong>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span>${r.right ? `<span class="rl-rel-right">${esc(r.right)}</span>` : ''}`; return `<li class="${r.tone ? 'is-' + r.tone : ''}">${r.url ? `<a href="${esc(r.url)}">${inner}</a>` : `<div>${inner}</div>`}</li>`; }).join('')}</ul>${d.total > d.rows.length ? `<p class="muted small rl-rel-more">και ${d.total - d.rows.length} ακόμη</p>` : ''}`;
+        };
+        if (relCache[k]) { draw(relCache[k]); return; }
+        body.innerHTML = '<p class="muted small rl-rel-empty">Φόρτωση…</p>';
+        if (!B.id) return;
+        const u = `${B.base}/related?id=${B.id}&rel=${encodeURIComponent(c.rel)}&filter=${encodeURIComponent(c.filter || 'all')}&limit=${Number(c.limit) || 10}`;
+        fetch(u, { credentials: 'same-origin', headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } })
+            .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+            .then((d) => { relCache[k] = d; draw(d); })
+            .catch(() => { body.innerHTML = '<p class="muted small rl-rel-empty">Δεν φορτώθηκαν οι εγγραφές.</p>'; });
+    }
     const isEmptyVal = (v) => !v || (/class="muted">—</.test(v) && v.length < 40);
     const safeUrl = (u) => (/^(https?:\/\/[^\s<>"]+|\/(?!\/)[^\s<>"]*)$/i.test(u) ? u : '');
     // λίγο markdown: **έντονα**, [κείμενο](url), γραμμές «- » ως λίστα
@@ -207,13 +240,17 @@
                 return `<div><dt>${esc(fd.label)}</dt><dd>${v || '<span class="muted">—</span>'}</dd></div>`;
             }).join('');
             body = items ? `<dl class="rl-fields rl-fields-${c.columns || 2} rl-fs-${style}">${items}</dl>` : `<p class="muted small">${(c.fields || []).length ? 'Όλα τα πεδία είναι κενά.' : 'Δεν επιλέχθηκαν πεδία.'}</p>`;
+        } else if (c.type === 'related') {
+            body = '';
         } else if (c.type === 'links') {
             const ls = (c.links || []).filter((l) => safeUrl(l.url));
             body = ls.length ? `<ul class="rl-links">${ls.map((l) => `<li><a href="${esc(l.url)}"${/^https?:/i.test(l.url) ? ' target="_blank" rel="noopener"' : ''}>${icon(/^https?:/i.test(l.url) ? 'paperclip' : 'layers')}<span>${esc(l.label || l.url)}</span></a></li>`).join('')}</ul>` : '<p class="muted small">Δεν υπάρχουν σύνδεσμοι.</p>';
         } else {
             body = `<div class="rl-text rl-tone-${c.tone || 'plain'}">${mdLite(c.text)}</div>`;
         }
-        el.innerHTML = `<div class="card-header"><h3>${icon(c.icon || (TYPE_META[c.type] || TYPE_META.text)[1])} ${esc(title)}</h3></div><div class="card-body">${body}</div>`;
+        const ric = c.type === 'related' && relOf(c.rel) ? relOf(c.rel).icon : null;
+        el.innerHTML = `<div class="card-header"><h3>${icon(c.icon || ric || (TYPE_META[c.type] || TYPE_META.text)[1])} ${esc(title)}${c.type === 'related' ? ' <span class="count rl-rel-count"></span>' : ''}</h3></div><div class="card-body">${body}</div>`;
+        if (c.type === 'related') loadRelated(el, c);
     }
     // χρώμα και συνθήκη εμφάνισης (για όλες τις ενότητες)
     function setMeta(el, m) {
@@ -271,7 +308,8 @@
                 if (t.label) setLabel(b, t.label);
                 if (t.icon) setTabIcon(b, t.icon);
                 b.classList.toggle('rl-is-hidden', !!t.hidden);
-                if (t.custom) { b.dataset.rlLabel = t.label || b.dataset.rlLabel; const p = panelOf(t.key); if (p) setColumns(p, t.columns || 1); }
+                if (t.custom) { b.dataset.rlLabel = t.label || b.dataset.rlLabel; const p = panelOf(t.key); if (p) { setColumns(p, t.columns || 1); setRatio(p, t.ratio); } }
+                setTabMeta(b, t);
             });
         }
         // δικές μας ενότητες (δημιουργούνται στη ζώνη τους παρακάτω)
@@ -437,7 +475,7 @@
   <div class="rl-bar-tools">
     <span class="rl-undo"><button type="button" class="btn btn-ghost btn-sm btn-icon" data-undo title="Αναίρεση (Ctrl+Z)" disabled>${I.undo}</button><button type="button" class="btn btn-ghost btn-sm btn-icon" data-redo title="Επανάληψη (Ctrl+Y)" disabled>${I.redo}</button></span>
     <button type="button" class="btn btn-ghost btn-sm" data-outline title="Δομή σελίδας: όλες οι καρτέλες και ενότητες">${I.tree} <span>Δομή</span></button>
-    <button type="button" class="btn btn-ghost btn-sm" data-add-tab>${I.plus} <span>Καρτέλα</span></button>
+    <button type="button" class="btn btn-ghost btn-sm" data-tabs-mgr title="Καρτέλες: νέα, σειρά, μετονομασία, απόκρυψη, συνθήκες, αντιγραφή">${I.layout} <span>Καρτέλες</span></button>
     <button type="button" class="btn btn-ghost btn-sm" data-dev="mobile" title="Προεπισκόπηση σε κινητό">${I.phone} <span>Κινητό</span></button>
     <label class="rl-density" title="Πυκνότητα"><input type="checkbox" data-density${root.classList.contains('rl-compact') ? ' checked' : ''}> <span>Συμπαγής</span></label>
     <button type="button" class="btn btn-ghost btn-sm btn-icon" data-more title="Περισσότερα: φόρτωση, εισαγωγή, εξαγωγή">${I.more}</button>
@@ -519,6 +557,7 @@
                 if (b._iconHtml) { const t = document.createElement('span'); t.innerHTML = b._iconHtml; old ? old.replaceWith(t.firstChild) : b.prepend(t.firstChild); }
                 delete b.dataset.rlIcon;
                 b.classList.remove('rl-is-hidden', 'rl-is-default');
+                setTabMeta(b, null);
             });
         }
         if (kpiBox) orig.kpis.forEach((k) => { kpiBox.appendChild(k); k.classList.remove('rl-is-hidden'); const t = k.querySelector('[data-rl-kpitoggle]'); if (t) t.remove(); });
@@ -560,7 +599,7 @@
             const k = b.dataset.tab;
             const off = b.classList.contains('rl-is-hidden');
             const sv = b.querySelector(':scope > svg');
-            h += `<div class="rl-o-sec${off ? ' is-off' : ''}"><div class="rl-o-tab${k === current ? ' is-cur' : ''}"><button type="button" class="rl-o-go" data-go-tab="${esc(k)}">${sv ? sv.outerHTML : ''}<span class="rl-o-t">${esc(labelText(b))}</span>${k === defaultTab ? '<i>πρώτη</i>' : ''}${b.dataset.rlCustom ? '<i>δική σας</i>' : ''}</button><button type="button" class="rl-o-eye" data-eye-tab="${esc(k)}" title="${off ? 'Εμφάνιση' : 'Απόκρυψη'} καρτέλας">${off ? I.eyeOff : I.eye}</button></div>`;
+            h += `<div class="rl-o-sec${off ? ' is-off' : ''}"><div class="rl-o-tab${k === current ? ' is-cur' : ''}"><button type="button" class="rl-o-go" data-go-tab="${esc(k)}">${sv ? sv.outerHTML : ''}<span class="rl-o-t">${esc(labelText(b))}</span>${k === defaultTab ? '<i>πρώτη</i>' : ''}${b._meta && b._meta.when ? `<i class="rl-o-cond">${I.zap} συνθήκη</i>` : ''}${b.dataset.rlCustom ? '<i>δική σας</i>' : ''}</button><button type="button" class="rl-o-eye" data-eye-tab="${esc(k)}" title="${off ? 'Εμφάνιση' : 'Απόκρυψη'} καρτέλας">${off ? I.eyeOff : I.eye}</button></div>`;
             const zs = zonesOfTab(k);
             zs.forEach((z, i) => { if (zs.length > 1) h += `<div class="rl-o-zone">${esc(z.dataset.rlZoneLabel || (zs.length === 2 ? (i ? 'πλαϊνή στήλη' : 'κύρια στήλη') : 'στήλη ' + (i + 1)))}</div>`; h += zcards(z); });
             if (!zs.length) h += '<div class="rl-o-empty">Περιεχόμενο της σελίδας (χωρίς ενότητες)</div>';
@@ -657,6 +696,7 @@ ${others.length ? `<button type="button" class="rl-pop-row" data-m="load"><span 
         const dev = e.target.closest('[data-dev]');
         if (dev) { if (dev.dataset.dev === 'mobile') phonePreview(); return; }
         if (e.target.closest('[data-add-tab]')) { tabDialog(null); return; }
+        if (e.target.closest('[data-tabs-mgr]')) { if (tabsEl) tabManager(); else toast('Αυτή η σελίδα δεν έχει καρτέλες· προσθέστε ενότητες στις στήλες της.', 'info'); return; }
         if (e.target.closest('[data-undo]')) { step(-1); return; }
         if (e.target.closest('[data-redo]')) { step(1); return; }
         if (e.target.closest('[data-outline]')) { toggleOutline(!outline); return; }
@@ -885,7 +925,8 @@ ${others.length ? `<button type="button" class="rl-pop-row" data-m="load"><span 
         buttons().forEach((b) => {
             const t = { key: b.dataset.tab };
             const lbl = labelText(b);
-            if (b.dataset.rlCustom) { t.custom = true; t.label = lbl; t.columns = Number((panelOf(b.dataset.tab) || {}).dataset?.rlColumns || 1); }
+            if (b.dataset.rlCustom) { const p = panelOf(b.dataset.tab); t.custom = true; t.label = lbl; t.columns = Number((p || {}).dataset?.rlColumns || 1); if (p && p.dataset.rlRatio) t.ratio = p.dataset.rlRatio; }
+            if (b._meta && b._meta.when) t.when = b._meta.when;
             else if (lbl && lbl !== b.dataset.rlLabel) t.label = lbl;
             if (b.dataset.rlIcon) t.icon = b.dataset.rlIcon;
             if (b.classList.contains('rl-is-hidden')) t.hidden = true;
@@ -925,9 +966,9 @@ ${others.length ? `<button type="button" class="rl-pop-row" data-m="load"><span 
         m.innerHTML = `<form class="modal-box modal-form" novalidate>${html}</form>`;
         document.body.appendChild(m);
         const close = () => { m.remove(); document.removeEventListener('keydown', onKey); };
-        const onKey = (e) => { if (e.key === 'Escape') close(); };
+        const onKey = (e) => { const all = document.querySelectorAll('.rl-modal'); if (e.key === 'Escape' && all[all.length - 1] === m) close(); };
         document.addEventListener('keydown', onKey);
-        m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-close]')) close(); });
+        m.addEventListener('click', (e) => { if (e.target === m || (e.target.closest('[data-close]') && e.target.closest('.rl-modal') === m)) close(); });
         const f = m.querySelector('form');
         onReady(f, close);
         setTimeout(() => { const i = f.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea, select'); if (i) i.focus(); }, 0);
@@ -936,58 +977,162 @@ ${others.length ? `<button type="button" class="rl-pop-row" data-m="load"><span 
     const iconPicker = (name, cur) => `<div class="rl-icons">${B.icons.map((k) => `<label class="rl-icon-opt" title="${esc(k)}"><input type="radio" name="${name}" value="${esc(k)}"${cur === k ? ' checked' : ''}><span>${icon(k)}</span></label>`).join('')}</div>`;
     const err = (f, msg) => { const e = f.querySelector('[data-err]'); e.textContent = msg; e.hidden = !msg; };
 
-    // ---- καρτέλα (νέα ή ρυθμίσεις)
-    function tabDialog(btn) {
+    // ---- καρτέλα (νέα ή ρυθμίσεις): όνομα, εικονίδιο, στήλες και αναλογία, πρώτη, κρυφή, συνθήκη
+    function tabDialog(btn, done) {
         const isNew = !btn;
         const custom = isNew || !!btn.dataset.rlCustom;
         const key = btn ? btn.dataset.tab : uid('t');
         const p = btn ? panelOf(key) : null;
-        const cols = p ? Number(p.dataset.rlColumns || 1) : 1;
+        const cols = p ? Number(p.dataset.rlColumns || 1) : 2;
+        const ratio = p ? p.dataset.rlRatio || '' : '2-1';
+        const w = btn && btn._meta ? btn._meta.when : null;
+        const ratioName = { '1-1': 'Ίσες', '2-1': 'Φαρδιά + στενή', '1-2': 'Στενή + φαρδιά', '3-1': 'Πολύ φαρδιά + στενή', '1-3': 'Στενή + πολύ φαρδιά', '1-1-1': 'Ίσες', '2-1-1': 'Φαρδιά αριστερά', '1-2-1': 'Φαρδιά στη μέση', '1-1-2': 'Φαρδιά δεξιά' };
+        const ratioOpts = (n, cur) => ((B.ratios || {})[n] || []).map((r) => `<label class="rl-ratio" title="${esc(ratioName[r] || r)}"><input type="radio" name="ratio" value="${r}"${cur === r ? ' checked' : ''}><span>${r.split('-').map((x) => `<i style="flex:${x}"></i>`).join('')}</span></label>`).join('');
         modal(`
 <h3>${isNew ? 'Νέα καρτέλα' : 'Ρυθμίσεις καρτέλας'}</h3>
 <div class="field"><label>Όνομα</label><input class="input" name="label" maxlength="60" value="${esc(btn ? labelText(btn) : '')}" placeholder="${esc(btn ? btn.dataset.rlLabel : 'π.χ. Τεχνικά στοιχεία')}"></div>
 <div class="field"><span class="label">Εικονίδιο</span>${iconPicker('icon', btn ? btn.dataset.rlIcon || '' : 'layers')}</div>
-${custom ? `<div class="field"><span class="label">Στήλες ενοτήτων</span><div class="rl-seg rl-seg-lg">${[1, 2, 3].map((n) => `<label><input type="radio" name="columns" value="${n}"${cols === n ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div></div>` : ''}
+${custom ? `<div class="rl-row"><div class="field"><span class="label">Στήλες ενοτήτων</span><div class="rl-seg rl-seg-lg">${[1, 2, 3].map((n) => `<label><input type="radio" name="columns" value="${n}"${cols === n ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div></div>
+<div class="field" data-ratio-box><span class="label">Πλάτος στηλών</span><div class="rl-ratios" data-ratios></div></div></div>` : ''}
 <div class="rl-checks">
   <label class="check"><input type="checkbox" name="is_default"${defaultTab === key ? ' checked' : ''}> <span><strong>Ανοίγει πρώτη</strong> όταν μπαίνετε στη σελίδα</span></label>
   ${isNew ? '' : `<label class="check"><input type="checkbox" name="is_hidden"${btn.classList.contains('rl-is-hidden') ? ' checked' : ''}> <span><strong>Κρυφή</strong> καρτέλα</span></label>`}
 </div>
+${B.fields.length ? `<details class="rl-rules"${w ? ' open' : ''}><summary><strong>${I.zap} Εμφάνιση υπό συνθήκη</strong> <small class="muted">η καρτέλα φαίνεται μόνο σε εγγραφές που ταιριάζουν</small></summary>
+<div class="rl-rules-head">Φαίνεται όταν ισχύει <select class="input input-sm" name="wmatch"><option value="all"${!w || w.match === 'all' ? ' selected' : ''}>όλες</option><option value="any"${w && w.match === 'any' ? ' selected' : ''}>οποιαδήποτε</option></select> από τις συνθήκες:</div>
+<div data-wrules>${((w && w.conditions) || []).map(condRow).join('')}</div>
+<button type="button" class="btn btn-ghost btn-sm" data-wadd>${I.plus} Συνθήκη</button></details>` : ''}
 <p class="sv-error" data-err hidden></p>
 <div class="modal-actions">${!isNew && custom ? `<button type="button" class="btn btn-ghost rl-danger" data-del>${I.trash} Διαγραφή</button><span class="rl-spacer"></span>` : ''}${!isNew && !custom ? '<button type="button" class="btn btn-ghost" data-restore>Αρχικό όνομα</button><span class="rl-spacer"></span>' : ''}<button type="button" class="btn btn-ghost" data-close>Άκυρο</button><button class="btn btn-primary">${isNew ? 'Προσθήκη' : 'Εφαρμογή'}</button></div>`, (f, close) => {
+            bindCommon(f);
+            const box = f.querySelector('[data-ratios]');
+            const curCols = () => Number((f.querySelector('input[name=columns]:checked') || {}).value || 1);
+            const drawRatios = (keep) => {
+                if (!box) return;
+                const n = curCols();
+                const list = (B.ratios || {})[n] || [];
+                f.querySelector('[data-ratio-box]').hidden = !list.length;
+                box.innerHTML = ratioOpts(n, list.includes(keep) ? keep : list[0]);
+            };
+            drawRatios(ratio);
+            f.addEventListener('change', (e) => { if (e.target.name === 'columns') drawRatios(null); });
             const del = f.querySelector('[data-del]');
             if (del) del.addEventListener('click', () => {
-                const n = p ? p.querySelectorAll('[data-rl-key]').length : 0;
-                if (!window.confirm(`Διαγραφή της καρτέλας «${labelText(btn)}»;${n ? ` Οι ${n} ενότητές της μεταφέρονται στην πρώτη καρτέλα.` : ''}`)) return;
-                const first = zonesOfTab(buttons().find((b) => b !== btn).dataset.tab)[0];
-                if (p) Array.from(p.querySelectorAll('[data-rl-key]')).forEach((c) => first && first.insertBefore(c, first.querySelector(':scope > .rl-add')));
-                if (p) p.remove();
-                btn.remove();
-                if (defaultTab === key) defaultTab = null;
-                activate(buttons()[0].dataset.tab, true);
-                touch(); close();
+                if (!window.confirm(tabDeleteText(btn))) return;
+                deleteTab(btn);
+                touch(); close(); if (done) done();
             });
             const rs = f.querySelector('[data-restore]');
-            if (rs) rs.addEventListener('click', () => { f.label.value = btn.dataset.rlLabel; });
+            if (rs) rs.addEventListener('click', () => { f.elements.namedItem('label').value = btn.dataset.rlLabel; });
             f.addEventListener('submit', (e) => {
                 e.preventDefault();
-                const label = f.label.value.trim();
+                const label = f.elements.namedItem('label').value.trim();
                 const ic = (f.querySelector('input[name=icon]:checked') || {}).value;
                 if (isNew && !label) { err(f, 'Δώστε όνομα στην καρτέλα.'); return; }
+                const rt = (f.querySelector('input[name=ratio]:checked') || {}).value || '';
                 let b = btn;
                 if (isNew) {
-                    b = makeTab({ key, label, icon: ic || 'layers', columns: Number((f.querySelector('input[name=columns]:checked') || {}).value || 1) });
+                    b = makeTab({ key, label, icon: ic || 'layers', columns: curCols(), ratio: rt });
                     decorateTab(b);
                     zonesOfTab(key).forEach(decorateZone);
                     activate(key, true);
                 } else {
                     setLabel(b, label || b.dataset.rlLabel);
                     if (ic) setTabIcon(b, ic);
-                    if (custom) { setColumns(p, Number((f.querySelector('input[name=columns]:checked') || {}).value || 1)); zonesOfTab(key).forEach(decorateZone); }
+                    if (custom) { setColumns(p, curCols()); setRatio(p, rt); zonesOfTab(key).forEach(decorateZone); }
                     b.classList.toggle('rl-is-hidden', f.elements.namedItem('is_hidden').checked);
                 }
-                if (f.is_default.checked) defaultTab = key; else if (defaultTab === key) defaultTab = null;
+                setTabMeta(b, { when: readCommon(f).when });
+                if (f.elements.namedItem('is_default').checked) defaultTab = key; else if (defaultTab === key) defaultTab = null;
                 buttons().forEach((x) => x.classList.toggle('rl-is-default', x.dataset.tab === defaultTab));
-                touch(); close();
+                touch(); close(); if (done) done();
+            });
+        });
+    }
+    function tabDeleteText(btn) {
+        const cs = Array.from((panelOf(btn.dataset.tab) || document.createElement('i')).querySelectorAll('[data-rl-key]'));
+        const own = cs.filter((c) => c.dataset.rlType).length;
+        const page = cs.length - own;
+        return `Διαγραφή της καρτέλας «${labelText(btn)}»;${own ? ` Διαγράφονται και ${own === 1 ? 'η δική σας ενότητα' : `οι ${own} δικές σας ενότητες`} της.` : ''}${page ? ` ${page === 1 ? 'Η ενότητα της σελίδας μεταφέρεται' : `Οι ${page} ενότητες της σελίδας μεταφέρονται`} σε άλλη καρτέλα.` : ''} (Ctrl+Z για αναίρεση)`;
+    }
+    function deleteTab(btn) {
+        const key = btn.dataset.tab;
+        const p = panelOf(key);
+        const other = buttons().find((b) => b !== btn && !b.dataset.rlCustom) || buttons().find((b) => b !== btn);
+        const first = other ? zonesOfTab(other.dataset.tab)[0] : zones()[0];
+        if (p) Array.from(p.querySelectorAll('[data-rl-key]')).forEach((c) => { if (c.dataset.rlType) c.remove(); else if (first) first.insertBefore(c, first.querySelector(':scope > .rl-add')); });
+        if (p) p.remove();
+        btn.remove();
+        if (defaultTab === key) defaultTab = null;
+        if (current === key) activate(buttons()[0].dataset.tab, true);
+    }
+    // αντίγραφο δικής μας καρτέλας: ίδιες ρυθμίσεις και αντίγραφα των δικών μας ενοτήτων της
+    function duplicateTab(btn) {
+        const p = panelOf(btn.dataset.tab);
+        const key = uid('t');
+        const nb = makeTab({ key, label: labelText(btn) + ' (αντίγραφο)', icon: btn.dataset.rlIcon || 'layers', columns: Number(p.dataset.rlColumns || 1), ratio: p.dataset.rlRatio || '' });
+        tabsEl.insertBefore(nb, btn.nextSibling);
+        setTabMeta(nb, btn._meta || null);
+        decorateTab(nb);
+        let skipped = 0;
+        zonesOfTab(btn.dataset.tab).forEach((z, i) => {
+            const nz = zonesOfTab(key)[i];
+            decorateZone(nz);
+            Array.from(z.children).filter((c) => c.dataset.rlKey).forEach((c) => {
+                if (!c.dataset.rlType) { skipped++; return; }
+                const nc = makeCard(uid('x'), JSON.parse(JSON.stringify(c._def)));
+                setMeta(nc, c._meta || {});
+                if (c.classList.contains('rl-is-hidden')) nc.classList.add('rl-is-hidden');
+                setCollapsed(nc, c.classList.contains('rl-collapsed'));
+                nz.insertBefore(nc, nz.querySelector(':scope > .rl-add'));
+                decorateCard(nc);
+            });
+        });
+        touch();
+        toast(skipped ? `Δημιουργήθηκε αντίγραφο. ${skipped} ενότητες της σελίδας δεν αντιγράφονται (υπάρχουν μία φορά)· μεταφέρετέ τις αν θέλετε.` : 'Δημιουργήθηκε αντίγραφο της καρτέλας.', 'success');
+        return nb;
+    }
+    // ---- διαχείριση καρτελών: όλες μαζί, σειρά, απόκρυψη, πρώτη, ρυθμίσεις, αντιγραφή, διαγραφή, νέα
+    function tabManager() {
+        modal(`<h3>Καρτέλες σελίδας</h3><p class="muted small">Σειρά με τα βελάκια ή σύροντας τις καρτέλες στη σελίδα. Οι καρτέλες της σελίδας κρύβονται· οι δικές σας διαγράφονται.</p>
+<div class="rl-tm" data-tm></div>
+<div class="modal-actions"><button type="button" class="btn btn-ghost" data-tm-new>${I.plus} Νέα καρτέλα</button><span class="rl-spacer"></span><button type="button" class="btn btn-primary" data-close>Τέλος</button></div>`, (f) => {
+            const list = f.querySelector('[data-tm]');
+            const draw = () => {
+                const bs = buttons();
+                list.innerHTML = bs.map((b, i) => {
+                    const p = panelOf(b.dataset.tab);
+                    const n = p ? p.querySelectorAll('[data-rl-key]').length : 0;
+                    const off = b.classList.contains('rl-is-hidden');
+                    const sv = b.querySelector(':scope > svg');
+                    const tags = [b.dataset.tab === defaultTab ? '<i class="is-first">πρώτη</i>' : '', b._meta && b._meta.when ? `<i class="is-cond">${I.zap} συνθήκη</i>` : '', b.dataset.rlCustom ? `<i>δική σας · ${p ? p.dataset.rlColumns : 1} στήλ.</i>` : '', off ? '<i>κρυφή</i>' : ''].join('');
+                    return `<div class="rl-tm-row${off ? ' is-off' : ''}" data-k="${esc(b.dataset.tab)}">
+<span class="rl-tm-move"><button type="button" data-tm-up title="Πάνω"${i === 0 ? ' disabled' : ''}>${I.up}</button><button type="button" data-tm-down title="Κάτω"${i === bs.length - 1 ? ' disabled' : ''}>${I.down}</button></span>
+<span class="rl-tm-ic">${sv ? sv.outerHTML : ''}</span>
+<span class="rl-tm-main"><strong>${esc(labelText(b))}</strong><small>${n === 1 ? '1 ενότητα' : `${n} ενότητες`} ${tags}</small></span>
+<span class="rl-tm-acts"><button type="button" data-tm-first title="${b.dataset.tab === defaultTab ? 'Ανοίγει πρώτη' : 'Να ανοίγει πρώτη'}" class="${b.dataset.tab === defaultTab ? 'is-on' : ''}">${I.star}</button><button type="button" data-tm-eye title="${off ? 'Εμφάνιση' : 'Απόκρυψη'}">${off ? I.eyeOff : I.eye}</button><button type="button" data-tm-cfg title="Ρυθμίσεις">${I.gear}</button>${b.dataset.rlCustom ? `<button type="button" data-tm-dup title="Αντίγραφο">${I.plus}</button><button type="button" data-tm-del title="Διαγραφή" class="rl-danger">${I.trash}</button>` : ''}</span></div>`;
+                }).join('');
+            };
+            draw();
+            f.addEventListener('click', (e) => {
+                const b = e.target.closest('button');
+                if (!b) return;
+                if (b.matches('[data-tm-new]')) { tabDialog(null, draw); return; }
+                const row = b.closest('[data-k]');
+                if (!row) return;
+                const t = buttons().find((x) => x.dataset.tab === row.dataset.k);
+                if (!t) return;
+                if (b.matches('[data-tm-up]') && t.previousElementSibling) { tabsEl.insertBefore(t, t.previousElementSibling); touch(); }
+                else if (b.matches('[data-tm-down]') && t.nextElementSibling) { tabsEl.insertBefore(t.nextElementSibling, t); touch(); }
+                else if (b.matches('[data-tm-eye]')) { t.classList.toggle('rl-is-hidden'); touch(); }
+                else if (b.matches('[data-tm-first]')) { defaultTab = defaultTab === t.dataset.tab ? null : t.dataset.tab; buttons().forEach((x) => x.classList.toggle('rl-is-default', x.dataset.tab === defaultTab)); touch(); }
+                else if (b.matches('[data-tm-cfg]')) { tabDialog(t, draw); return; }
+                else if (b.matches('[data-tm-dup]')) duplicateTab(t);
+                else if (b.matches('[data-tm-del]')) {
+                    if (!window.confirm(tabDeleteText(t))) return;
+                    deleteTab(t); touch();
+                }
+                draw();
             });
         });
     }
@@ -1062,7 +1207,8 @@ ${commonHtml(c._meta || {})}
         const hasFields = B.fields.length > 0;
         const type = card ? card.dataset.rlType : (hasFields ? 'fields' : 'text');
         const hidden = cards().filter((c) => c.classList.contains('rl-is-hidden'));
-        const types = [...(hasFields ? [['fields', 'list', 'Πεδία']] : []), ['text', 'file', 'Κείμενο'], ['links', 'paperclip', 'Σύνδεσμοι']];
+        const rels = B.rels || [];
+        const types = [...(hasFields ? [['fields', 'list', 'Πεδία']] : []), ...(rels.length ? [['related', 'layers', 'Σχετικές']] : []), ['text', 'file', 'Κείμενο'], ['links', 'paperclip', 'Σύνδεσμοι']];
         const sel = (def.fields || []).filter((k) => B.fields.some((x) => x.key === k));
         const lab = (k) => (B.fields.find((x) => x.key === k) || {}).label || k;
         const seg = (name, opts, cur) => `<div class="rl-seg">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}"${String(cur) === String(v) ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
@@ -1086,6 +1232,14 @@ ${card ? '' : `<div class="rl-seg rl-seg-lg rl-types">${types.map(([k, ic, l]) =
   <div class="field"><label>Κείμενο</label><textarea class="input" name="text" rows="6" maxlength="4000" placeholder="Σημειώσεις, οδηγίες, διαδικασίες για όσους βλέπουν τη διάταξη">${esc(def.text || '')}</textarea><p class="help">**έντονα** · [σύνδεσμος](https://…) · γραμμές που αρχίζουν με «- » γίνονται λίστα</p></div>
   <div class="field"><span class="label">Τόνος</span>${seg('tone', [['plain', 'Απλό'], ['info', 'Πληροφορία'], ['success', 'Θετικό'], ['warning', 'Προσοχή'], ['danger', 'Κρίσιμο']], def.tone || 'plain')}</div>
 </div>
+<div data-pane="related" hidden>
+  <div class="rl-row">
+    <div class="field"><label>Τι να δείχνει</label><select class="input" name="rel">${rels.map((r) => `<option value="${r.key}"${def.rel === r.key ? ' selected' : ''}>${esc(r.label)}</option>`).join('')}</select></div>
+    <div class="field"><label>Φίλτρο</label><select class="input" name="rfilter"></select></div>
+  </div>
+  <div class="field"><span class="label">Πόσες γραμμές</span>${seg('limit', [[5, '5'], [10, '10'], [20, '20'], [50, '50']], def.limit || 10)}</div>
+  <p class="help">Η λίστα ακολουθεί τα δικαιώματα του κάθε χρήστη: βλέπει μόνο ό,τι θα έβλεπε και στις λίστες.</p>
+</div>
 <div data-pane="links" hidden>
   <div data-links>${(def.links && def.links.length ? def.links : [{}]).map(linkRow).join('')}</div>
   <button type="button" class="btn btn-ghost btn-sm" data-ladd>${I.plus} Σύνδεσμος</button>
@@ -1106,6 +1260,14 @@ ${card ? '' : `<div class="rl-seg rl-seg-lg rl-types">${types.map(([k, ic, l]) =
                 f.querySelector('[data-count]').textContent = sel.length ? `(${sel.length})` : '';
             };
             if (hasFields) { renderPick(); fq.addEventListener('input', renderPick); }
+            const relSel = f.elements.namedItem('rel');
+            const fillFilters = () => {
+                if (!relSel) return;
+                const r = relOf(relSel.value);
+                const fs0 = f.elements.namedItem('rfilter');
+                fs0.innerHTML = Object.entries(r.filters).map(([k, l]) => `<option value="${k}"${def.rel === r.key && def.filter === k ? ' selected' : ''}>${esc(l)}</option>`).join('');
+            };
+            if (relSel) { fillFilters(); relSel.addEventListener('change', fillFilters); }
             f.addEventListener('click', (e) => {
                 const b = e.target.closest('button');
                 if (!b) return;
@@ -1134,9 +1296,14 @@ ${card ? '' : `<div class="rl-seg rl-seg-lg rl-types">${types.map(([k, ic, l]) =
                     keys.forEach((k) => { const c = cardByKey(k); c.classList.remove('rl-is-hidden'); redecorate(c); zone.insertBefore(c, zone.querySelector(':scope > .rl-add')); flash(c); });
                     touch(); close(); return;
                 }
-                const title = f.elements.namedItem('ctitle').value.trim() || TYPE_META[t][0];
+                let title = f.elements.namedItem('ctitle').value.trim() || TYPE_META[t][0];
                 let d;
-                if (t === 'fields') {
+                if (t === 'related') {
+                    const r = relOf(f.elements.namedItem('rel').value);
+                    const flt = f.elements.namedItem('rfilter').value;
+                    if (!f.elements.namedItem('ctitle').value.trim()) title = r.label + (Object.keys(r.filters).length > 1 ? ' · ' + r.filters[flt] : '');
+                    d = { type: 'related', title, rel: r.key, filter: flt, limit: Number(radio('limit', 10)) };
+                } else if (t === 'fields') {
                     if (!sel.length) { err(f, 'Επιλέξτε τουλάχιστον ένα πεδίο.'); return; }
                     d = { type: 'fields', title, fields: sel.slice(), columns: Number(radio('columns', 2)), style: radio('style', 'grid'), hide_empty: f.elements.namedItem('hide_empty').checked };
                 } else if (t === 'links') {

@@ -31,8 +31,9 @@ final class RecordLayouts
     ];
     public const SCOPES = SavedViews::SCOPES;
     public const OPS = ['eq' => '=', 'ne' => '≠', 'contains' => 'περιέχει', 'empty' => 'είναι κενό', 'filled' => 'δεν είναι κενό', 'gt' => '>', 'lt' => '<'];
+    public const RATIOS = [2 => ['1-1', '2-1', '1-2', '3-1', '1-3'], 3 => ['1-1-1', '2-1-1', '1-2-1', '1-1-2']];
     public const ACCENTS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#64748b'];
-    public const TAB_ICONS = ['grid', 'list', 'star', 'building', 'users', 'user', 'target', 'check-square', 'file', 'receipt', 'paperclip', 'clock', 'map-pin', 'calendar', 'dollar', 'layers', 'sparkles', 'flag', 'zap', 'eye', 'briefcase', 'activity', 'settings', 'image'];
+    public const TAB_ICONS = ['grid', 'list', 'star', 'building', 'users', 'user', 'target', 'check-square', 'file', 'receipt', 'paperclip', 'clock', 'map-pin', 'calendar', 'dollar', 'layers', 'sparkles', 'flag', 'zap', 'eye', 'briefcase', 'activity', 'settings', 'image', 'mail', 'call', 'note', 'pin', 'link', 'alert'];
 
     private static array $cache = [];
 
@@ -273,6 +274,9 @@ final class RecordLayouts
         }
         return [
             'entity'    => $entity,
+            'id'        => (int) ($row['id'] ?? 0),
+            'rels'      => RecordRelated::available($entity),
+            'ratios'    => self::RATIOS,
             'label'     => self::ENTITIES[$entity][0],
             'base'      => url('/crm/record-layouts/' . $entity),
             'active'    => $active ? ['id' => $active['id'], 'name' => $active['name'], 'config' => $active['config'], 'can_edit' => self::canEdit($active), 'scope_label' => self::scopeLabel($active)] : null,
@@ -328,6 +332,12 @@ final class RecordLayouts
             if (!empty($t['custom'])) {
                 $tab['custom'] = true;
                 $tab['columns'] = in_array((int) ($t['columns'] ?? 1), [1, 2, 3], true) ? (int) $t['columns'] : 1;
+                if (in_array($t['ratio'] ?? '', self::RATIOS[$tab['columns']] ?? [], true)) {
+                    $tab['ratio'] = $t['ratio'];
+                }
+            }
+            if (!empty($t['when']) && ($w = self::sanitizeRules($t['when'], $level))) {
+                $tab['when'] = $w;
             }
             $tabs[] = $tab;
         }
@@ -366,7 +376,7 @@ final class RecordLayouts
             if (!empty($c['when']) && ($w = self::sanitizeRules($c['when'], $level))) {
                 $card['when'] = $w;
             }
-            if (isset($c['type']) && in_array($c['type'], ['fields', 'text', 'links'], true)) {
+            if (isset($c['type']) && in_array($c['type'], ['fields', 'text', 'links', 'related'], true)) {
                 $card['type'] = $c['type'];
                 if ($c['type'] === 'fields') {
                     $card['fields'] = array_values(array_unique(array_filter(array_map(static fn ($f) => is_string($f) && FieldCatalog::get($f) ? $f : null, array_slice((array) ($c['fields'] ?? []), 0, 60)))));
@@ -375,6 +385,14 @@ final class RecordLayouts
                     if (!empty($c['hide_empty'])) {
                         $card['hide_empty'] = true;
                     }
+                } elseif ($c['type'] === 'related') {
+                    $rel = RecordRelated::RELS[$c['rel'] ?? ''] ?? null;
+                    if (!$rel) {
+                        continue;
+                    }
+                    $card['rel'] = $c['rel'];
+                    $card['filter'] = isset($rel[2][$c['filter'] ?? '']) ? $c['filter'] : array_key_first($rel[2]);
+                    $card['limit'] = max(3, min(50, (int) ($c['limit'] ?? 10)));
                 } elseif ($c['type'] === 'links') {
                     $links = [];
                     foreach (array_slice((array) ($c['links'] ?? []), 0, 20) as $ln) {

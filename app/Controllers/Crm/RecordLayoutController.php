@@ -122,6 +122,17 @@ final class RecordLayoutController extends CrmController
         json(['ok' => true, 'default' => !$l['is_default']]);
     }
 
+    /** GET /crm/record-layouts/{entity}/related?id=&rel=&filter=&limit= — γραμμές για ενότητα «Σχετικές εγγραφές» */
+    public function related(string $entity): void
+    {
+        $this->guard($entity);
+        $id = (int) input('id');
+        if (!$id || !\App\Crm\RecordRelated::canSeeRecord($entity, $id)) {
+            json(['error' => 'Η εγγραφή δεν βρέθηκε.'], 404);
+        }
+        json(\App\Crm\RecordRelated::rows($entity, $id, (string) input('rel'), (string) input('filter', 'all'), (int) input('limit', 10)));
+    }
+
     // ------------------------------------------------------------------ βοηθητικά
 
     private function guard(string $entity): void
