@@ -609,6 +609,84 @@
                     row.read = () => ({ type, subject: subject.value, body: text.value });
                     break;
                 }
+                case 'set_field': {
+                    const targets = meta.setTargets[entity()] || {};
+                    const tgtSel = field('Εγγραφή', select(Object.entries(targets).map(([k, t]) => ({ id: k, label: t.label })), a.target || Object.keys(targets)[0]));
+                    const fieldHolder = mk('div', { class: 'field' });
+                    fieldHolder.innerHTML = '<label>Πεδίο</label>';
+                    params.appendChild(fieldHolder);
+                    let fieldSel = null;
+                    const value = field('Νέα τιμή', input(a.value, { maxlength: 1000, placeholder: 'Τιμή, {μεταβλητή} ή =τύπος', 'data-au-text': '1' }), { wide: true, hint: 'Σταθερή τιμή, κείμενο με <code>{μεταβλητές}</code> ή τύπος που ξεκινά με <code>=</code>, π.χ. <code>=add_days(today(), 30)</code>. Κενό = καθαρισμός πεδίου.' });
+                    const pick = mk('select', { class: 'input input-sm au-pick' });
+                    value.closest('.field').appendChild(pick);
+                    pick.addEventListener('change', () => { if (pick.value !== '') { value.value = pick.value; pick.value = ''; } });
+                    const fieldDef = () => ((targets[tgtSel.value] || {}).fields || []).find((f) => f.id === (fieldSel && fieldSel.value)) || null;
+                    const syncPick = () => {
+                        const f = fieldDef();
+                        let opts = null;
+                        if (f) {
+                            if (f.options && f.options.length) opts = f.options.map((o) => ({ id: String(o), label: String(o) }));
+                            else if (f.type === 'cf:checkbox' || f.type === 'bool') opts = meta.options.bool;
+                            else if (meta.options[f.type]) opts = meta.options[f.type];
+                            else if (f.type === 'date' || f.type === 'cf:date') opts = [{ id: '=today()', label: 'Σήμερα' }, { id: '=add_days(today(), 7)', label: 'Σε 7 ημέρες' }, { id: '=add_days(today(), 30)', label: 'Σε 30 ημέρες' }, { id: '=add_months(today(), 12)', label: 'Σε 1 έτος' }];
+                        }
+                        pick.hidden = !opts;
+                        if (opts) pick.innerHTML = '<option value="">Γρήγορη επιλογή τιμής…</option>' + opts.map((o) => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('');
+                    };
+                    const renderFields = (wanted) => {
+                        const list = (targets[tgtSel.value] || {}).fields || [];
+                        const nf = select(list, wanted, '— Επιλέξτε πεδίο —');
+                        if (fieldSel) fieldSel.replaceWith(nf); else fieldHolder.appendChild(nf);
+                        fieldSel = nf;
+                        fieldSel.addEventListener('change', syncPick);
+                        syncPick();
+                    };
+                    tgtSel.addEventListener('change', () => renderFields(''));
+                    renderFields(a.field);
+                    row.read = () => ({ type, target: tgtSel.value, field: fieldSel.value, value: value.value });
+                    break;
+                }
+                case 'php': {
+                    const avail = Object.entries(meta.php || {}).filter(([, p]) => p.entities.includes(entity()));
+                    if (!avail.length) {
+                        params.innerHTML = '<div class="adm-param-hint field wide">Δεν υπάρχει ενέργεια PHP (app/Actions) για αυτό το είδος εγγραφής.</div>';
+                        row.read = () => ({ type, key: '' });
+                        break;
+                    }
+                    const keySel = field('Ενέργεια', select(avail.map(([k, p]) => ({ id: k, label: p.label })), a.key || avail[0][0]), { wide: true });
+                    const desc = mk('div', { class: 'adm-param-hint field wide' });
+                    params.appendChild(desc);
+                    const inp = field('Κείμενο εισόδου (προαιρετικό)', input(a.input, { maxlength: 1000, placeholder: 'π.χ. βάρος=2 τεμάχια=1 ή {μεταβλητή}', 'data-au-text': '1' }), { wide: true });
+                    const mapBox = mk('div', { class: 'field wide au-map' });
+                    params.appendChild(mapBox);
+                    const dests = [];
+                    Object.entries(meta.setTargets[entity()] || {}).forEach(([tk, t]) => t.fields.forEach((f) => dests.push({ id: tk + '|' + f.id, label: f.label, group: t.label })));
+                    const map = Object.assign({}, a.map || {});
+                    const renderMap = () => {
+                        const p = meta.php[keySel.value] || {};
+                        desc.textContent = p.description || '';
+                        const outs = Object.entries(p.outputs || {});
+                        mapBox.innerHTML = outs.length ? '<label>Αποθήκευση αποτελεσμάτων σε πεδία</label>' : '';
+                        mapBox.hidden = !outs.length;
+                        outs.forEach(([ok, ol]) => {
+                            const line = mk('div', { class: 'au-map-row' });
+                            line.innerHTML = `<span><code>{php.${esc(ok)}}</code> ${esc(ol)}</span>`;
+                            const sel = select(dests, map[ok], '— να μην αποθηκευτεί —');
+                            sel.dataset.out = ok;
+                            sel.addEventListener('change', () => { map[ok] = sel.value; });
+                            line.appendChild(sel);
+                            mapBox.appendChild(line);
+                        });
+                    };
+                    keySel.addEventListener('change', () => { Object.keys(map).forEach((k) => delete map[k]); renderMap(); });
+                    renderMap();
+                    row.read = () => {
+                        const m = {};
+                        $$('select[data-out]', mapBox).forEach((x) => { if (x.value) m[x.dataset.out] = x.value; });
+                        return { type, key: keySel.value, input: inp.value, map: m };
+                    };
+                    break;
+                }
                 case 'webhook': {
                     const url = field('URL', input(a.url, { type: 'url', maxlength: 500, placeholder: 'https://example.com/hook' }), { wide: true, hint: 'Απλό POST JSON με τα δεδομένα του συμβάντος (χωρίς υπογραφή). Για υπογεγραμμένες αποστολές χρησιμοποιήστε τα Webhooks.' });
                     row.read = () => ({ type, url: url.value });
@@ -621,9 +699,53 @@
             return row;
         }
 
+        // ---------- πάνελ μεταβλητών (ομάδες, αναζήτηση, εισαγωγή στο πεδίο που επεξεργάζεστε)
+        const varsCard = $('[data-au-vars]');
+        let lastText = null;
+        form.addEventListener('focusin', (e) => {
+            if (e.target.matches('input[data-au-text], textarea, .adm-row input:not([type=number]):not([type=time]):not([type=url])')) lastText = e.target;
+        });
+        function renderVars() {
+            if (!varsCard) return;
+            const groups = (meta.vars || {})[entity()] || [];
+            $('[data-au-vars-entity]', varsCard).textContent = meta.entityLabels[entity()] || '';
+            const q = ($('[data-au-vars-q]', varsCard).value || '').trim().toLowerCase();
+            const html = groups.map(([label, ic, items], gi) => {
+                const list = items.filter(([k, l]) => !q || k.toLowerCase().includes(q) || String(l).toLowerCase().includes(q));
+                if (!list.length) return '';
+                return `<details class="au-vars-group" ${gi === 0 || q ? 'open' : ''}><summary>${esc(label)} <span class="muted">${list.length}</span></summary><ul>`
+                    + list.map(([k, l]) => `<li><button type="button" data-au-var="${esc(k)}" title="Εισαγωγή {${esc(k)}}"><code>{${esc(k)}}</code><span>${esc(l)}</span></button></li>`).join('')
+                    + '</ul></details>';
+            }).join('');
+            $('[data-au-vars-list]', varsCard).innerHTML = html || '<p class="muted">Δεν βρέθηκαν μεταβλητές.</p>';
+            const fl = $('[data-au-funcs]', varsCard);
+            if (fl && !fl.childElementCount) {
+                fl.innerHTML = '<p class="muted">Συναρτήσεις:</p><ul class="au-funcs">' + Object.entries(meta.funcs || {}).map(([k, d]) => `<li><button type="button" data-au-fn="${esc(k)}"><code>${esc(k)}()</code></button> <span class="muted">${esc(String(d).replace(/^[^→]*→?\s*/, (m) => m.includes('→') ? '→ ' : ''))}</span></li>`).join('') + '</ul>';
+            }
+        }
+        if (varsCard) {
+            $('[data-au-vars-q]', varsCard).addEventListener('input', renderVars);
+            varsCard.addEventListener('mousedown', (e) => { if (e.target.closest('[data-au-var], [data-au-fn]')) e.preventDefault(); });
+            varsCard.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-au-var], [data-au-fn]');
+                if (!b) return;
+                const text = b.dataset.auVar ? '{' + b.dataset.auVar + '}' : b.dataset.auFn + '()';
+                if (lastText && document.body.contains(lastText)) {
+                    const pos = lastText.selectionStart ?? lastText.value.length;
+                    lastText.value = lastText.value.slice(0, pos) + text + lastText.value.slice(lastText.selectionEnd ?? pos);
+                    lastText.focus();
+                    const np = pos + text.length - (b.dataset.auFn ? 1 : 0);
+                    try { lastText.setSelectionRange(np, np); } catch (err) { /* type χωρίς επιλογή */ }
+                } else if (navigator.clipboard) {
+                    navigator.clipboard.writeText(text).then(() => toast('Αντιγράφηκε: ' + text, 'success'));
+                }
+            });
+        }
+
         // ---------- επιλογές ενεργειών ανά οντότητα
         const renderActionTypes = () => {
-            actType.innerHTML = allowedActions().map((t) => `<option value="${t}">${esc(meta.actions[t] || t)}</option>`).join('');
+            actType.innerHTML = allowedActions().filter((t) => !(meta.legacyActions || []).includes(t)).map((t) => `<option value="${t}">${esc(meta.actions[t] || t)}</option>`).join('');
+            renderVars();
         };
 
         // ---------- αλλαγή trigger: διατήρηση ό,τι ταιριάζει στη νέα οντότητα
@@ -637,7 +759,9 @@
             const keptC = conds.filter((c) => fields[c.field]);
             const acts = rows(actBox).map((r) => r.read());
             const keptA = acts.filter((x) => allowedActions().includes(x.type)
-                && (x.type !== 'update_field' || (meta.updatable[next] || []).includes(x.field)));
+                && (x.type !== 'update_field' || (meta.updatable[next] || []).includes(x.field))
+                && (x.type !== 'set_field' || ((meta.setTargets[next] || {})[x.target] || { fields: [] }).fields.some((f) => f.id === x.field))
+                && (x.type !== 'php' || ((meta.php || {})[x.key] || { entities: [] }).entities.includes(next)));
             condBox.innerHTML = '';
             actBox.innerHTML = '';
             keptC.forEach((c) => condBox.appendChild(condRow(c)));

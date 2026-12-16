@@ -6,6 +6,7 @@ namespace App\Controllers\Crm;
 use App\Core\Audit;
 use App\Core\Session;
 use App\Crm\CustomFields;
+use App\Crm\Events;
 use App\Crm\FieldCatalog;
 use App\Crm\ListViews;
 use App\Crm\Lists;
@@ -196,6 +197,7 @@ final class BranchController extends CrmController
         });
         CustomFields::save('branch', (int) $id, (array) ($_POST['cf'] ?? []));
         Audit::log('crm.branch_created', "Νέο υποκατάστημα «{$data['name']}» στον πελάτη {$co['name']}", 'company', $co['id'], ['branch_id' => $id]);
+        Events::emit('branch.created', 'branch', (int) $id, $this->eventPayload((int) $id));
         Session::toast('success', "Το υποκατάστημα «{$data['name']}» δημιουργήθηκε.");
         redirect("/crm/branches/{$id}");
     }
@@ -252,6 +254,7 @@ final class BranchController extends CrmController
         $changes = Audit::diff($b, $data, array_keys($data)) + CustomFields::save('branch', (int) $b['id'], (array) ($_POST['cf'] ?? []));
         if ($changes) {
             Audit::log('crm.branch_updated', "Ενημέρωση υποκαταστήματος «{$data['name']}» ({$co['name']})", 'company', $co['id'], ['branch_id' => $b['id'], 'changes' => $changes]);
+            Events::emit('branch.updated', 'branch', (int) $b['id'], $this->eventPayload((int) $b['id']), $changes);
         }
         Session::toast('success', 'Το υποκατάστημα αποθηκεύτηκε.');
         redirect("/crm/branches/{$b['id']}");
@@ -260,17 +263,32 @@ final class BranchController extends CrmController
     public function destroy(string $id): void
     {
         [$b, $co] = $this->branch((int) $id);
+        $payload = $this->eventPayload((int) $b['id']);
         $now = now();
         db()->transaction(function () use ($b, $now) {
             db()->update('crm_branches', ['deleted_at' => $now], 'id = ? AND tenant_id = ?', [$b['id'], $this->tid()]);
             db()->query('UPDATE crm_spaces SET deleted_at = ? WHERE tenant_id = ? AND branch_id = ? AND deleted_at IS NULL', [$now, $this->tid(), $b['id']]);
         });
+        Events::emit('branch.deleted', 'branch', (int) $b['id'], $payload);
         Audit::log('crm.branch_deleted', "Διαγραφή υποκαταστήματος «{$b['name']}» ({$co['name']})", 'company', $co['id'], ['branch_id' => $b['id']]);
         Session::toast('success', "Το υποκατάστημα «{$b['name']}» και οι χώροι του διαγράφηκαν.");
         redirect("/crm/companies/{$co['id']}#branches");
     }
 
     // ------------------------------------------------------------------ Χώροι
+    /** Δεδομένα υποκαταστήματος για αυτοματισμούς / webhooks */
+    private function eventPayload(int $id): array
+    {
+        $row = db()->first(
+            'SELECT b.*, co.name AS company_name, co.owner_id FROM crm_branches b JOIN crm_companies co ON co.id = b.company_id AND co.tenant_id = b.tenant_id WHERE b.id = ? AND b.tenant_id = ?',
+            [$id, $this->tid()]
+        ) ?? [];
+        foreach (CustomFields::values('branch', $id) as $k => $v) {
+            $row['cf.' . $k] = $v;
+        }
+        return $row;
+    }
+
     public function storeSpace(string $branchId): void
     {
         [$b, $co] = $this->branch((int) $branchId);

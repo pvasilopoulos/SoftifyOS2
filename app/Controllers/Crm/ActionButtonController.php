@@ -140,13 +140,13 @@ final class ActionButtonController extends CrmController
         $updatable = [];
         foreach (RecordLayouts::ENTITIES as $ek => $en) {
             $fields[$ek] = $en[1] ? array_map(static fn ($f) => $f['label'], FieldCatalog::fields($en[1])) : [];
-            foreach (Automations::UPDATABLE[$ek] ?? [] as $f) {
-                $updatable[$ek][$f] = Automations::FIELDS[$ek][$f][0] ?? $f;
+            foreach (\App\Crm\FieldWriter::targets($ek) as $f => $t) {
+                $updatable[$ek][$f] = $t['label'] . (!empty($t['custom']) ? ' ★' : '');
             }
         }
         $php = [];
         foreach (Registry::all() as $k => $a) {
-            $php[$k] = ['label' => $a->label(), 'description' => $a->description(), 'entities' => $a->entities()];
+            $php[$k] = ['label' => $a->label(), 'description' => $a->description(), 'entities' => $a->entities(), 'outputs' => \App\Actions\Context::outputs($a)];
         }
         view('crm/action_buttons/form', [
             'title'       => $title,

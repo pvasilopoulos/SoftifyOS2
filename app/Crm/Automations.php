@@ -6,6 +6,8 @@ namespace App\Crm;
 use App\Core\Audit;
 use App\Core\Auth;
 use App\Core\Tenant;
+use App\Actions\Context;
+use App\Actions\Registry;
 use Throwable;
 
 /**
@@ -19,6 +21,8 @@ final class Automations
     /** Πεδία διαθέσιμα σε συνθήκες ανά οντότητα: key => [label, type] */
     public const FIELDS = [
         'contact'  => [
+            'first_name' => ['Όνομα', 'text'],
+            'last_name'  => ['Επώνυμο', 'text'],
             'lifecycle'  => ['Κύκλος ζωής', 'lifecycle'],
             'source_id'  => ['Πηγή', 'list:source'],
             'owner_id'   => ['Υπεύθυνος', 'user'],
@@ -26,13 +30,40 @@ final class Automations
             'city'       => ['Πόλη', 'text'],
             'email'      => ['Email', 'text'],
             'job_title'  => ['Θέση', 'text'],
+            'phone'      => ['Τηλέφωνο', 'text'],
+            'mobile'     => ['Κινητό', 'text'],
+            'address'    => ['Διεύθυνση', 'text'],
+            'company_id' => ['Πελάτης (κωδικός)', 'number'],
+            'do_not_contact' => ['Να μην γίνεται επικοινωνία', 'bool'],
+            'birthday'   => ['Γενέθλια', 'text'],
         ],
         'company'  => [
+            'name'        => ['Επωνυμία', 'text'],
+            'vat_number'  => ['ΑΦΜ', 'text'],
+            'legal_form'  => ['Νομική μορφή', 'text'],
             'industry_id' => ['Κλάδος', 'list:industry'],
             'source_id'   => ['Πηγή', 'list:source'],
             'owner_id'    => ['Υπεύθυνος', 'user'],
             'city'        => ['Πόλη', 'text'],
             'employees'   => ['Εργαζόμενοι', 'number'],
+            'annual_revenue' => ['Ετήσιος τζίρος', 'number'],
+            'postal_code' => ['ΤΚ', 'text'],
+            'country'     => ['Χώρα', 'text'],
+            'email'       => ['Email', 'text'],
+            'phone'       => ['Τηλέφωνο', 'text'],
+            'website'     => ['Website', 'text'],
+            'kad_code'    => ['ΚΑΔ', 'text'],
+            'registry_active' => ['Ενεργή στο μητρώο', 'bool'],
+        ],
+        'branch'   => [
+            'name'            => ['Ονομασία', 'text'],
+            'code'            => ['Κωδικός', 'text'],
+            'city'            => ['Πόλη', 'text'],
+            'postal_code'     => ['ΤΚ', 'text'],
+            'is_headquarters' => ['Κεντρικό / έδρα', 'bool'],
+            'active'          => ['Ενεργό', 'bool'],
+            'company_name'    => ['Πελάτης', 'text'],
+            'owner_id'        => ['Υπεύθυνος πελάτη', 'user'],
         ],
         'deal'     => [
             'amount'      => ['Ποσό', 'number'],
@@ -42,19 +73,38 @@ final class Automations
             'priority'    => ['Προτεραιότητα', 'priority'],
             'source_id'   => ['Πηγή', 'list:source'],
             'title'       => ['Τίτλος', 'text'],
+            'status'      => ['Κατάσταση (open/won/lost)', 'text'],
+            'probability' => ['Πιθανότητα (%)', 'number'],
+            'currency'    => ['Νόμισμα', 'text'],
+            'expected_close' => ['Αναμ. κλείσιμο', 'text'],
+            'company_id'  => ['Πελάτης (κωδικός)', 'number'],
+            'contact_id'  => ['Επαφή (κωδικός)', 'number'],
         ],
         'activity' => [
             'type'        => ['Τύπος', 'activity_type'],
             'priority'    => ['Προτεραιότητα', 'priority'],
             'assigned_to' => ['Ανατέθηκε σε', 'user'],
+            'subject'     => ['Θέμα', 'text'],
+            'body'        => ['Κείμενο', 'text'],
+            'company_id'  => ['Πελάτης (κωδικός)', 'number'],
+            'deal_id'     => ['Ευκαιρία (κωδικός)', 'number'],
         ],
         'quote'    => [
-            'total'  => ['Σύνολο', 'number'],
-            'status' => ['Κατάσταση', 'text'],
+            'total'     => ['Σύνολο', 'number'],
+            'subtotal'  => ['Καθαρό ποσό', 'number'],
+            'status'    => ['Κατάσταση', 'text'],
+            'number'    => ['Αριθμός', 'text'],
+            'company_id' => ['Πελάτης (κωδικός)', 'number'],
+            'deal_id'   => ['Ευκαιρία (κωδικός)', 'number'],
         ],
         'invoice'  => [
-            'total'  => ['Σύνολο', 'number'],
-            'status' => ['Κατάσταση', 'text'],
+            'total'     => ['Σύνολο', 'number'],
+            'subtotal'  => ['Καθαρό ποσό', 'number'],
+            'amount_paid' => ['Πληρωμένο ποσό', 'number'],
+            'status'    => ['Κατάσταση', 'text'],
+            'number'    => ['Αριθμός', 'text'],
+            'company_id' => ['Πελάτης (κωδικός)', 'number'],
+            'deal_id'   => ['Ευκαιρία (κωδικός)', 'number'],
         ],
     ];
 
@@ -75,8 +125,10 @@ final class Automations
         'create_task'    => 'Δημιουργία δραστηριότητας',
         'assign_owner'   => 'Ανάθεση υπευθύνου',
         'add_tag'        => 'Προσθήκη ετικέτας',
-        'update_field'   => 'Ενημέρωση πεδίου',
-        'update_contact' => 'Ενημέρωση συνδεδεμένης επαφής',
+        'set_field'      => 'Ενημέρωση πεδίου (οποιουδήποτε, με τύπους)',
+        'php'            => 'Ενέργεια προγραμματιστή (PHP)',
+        'update_field'   => 'Ενημέρωση πεδίου (απλή)',
+        'update_contact' => 'Ενημέρωση συνδεδεμένης επαφής (απλή)',
         'add_note'       => 'Προσθήκη σημείωσης',
         'webhook'        => 'Αποστολή σε URL (webhook)',
     ];
@@ -90,8 +142,149 @@ final class Automations
 
     private const TABLES = [
         'contact' => 'crm_contacts', 'company' => 'crm_companies', 'deal' => 'crm_deals',
-        'activity' => 'crm_activities', 'quote' => 'crm_documents', 'invoice' => 'crm_documents',
+        'activity' => 'crm_activities', 'quote' => 'crm_documents', 'invoice' => 'crm_documents', 'branch' => 'crm_branches',
     ];
+
+    /** Σε ποιες εγγραφές μπορεί να γράψει το set_field ανά οντότητα συμβάντος: στόχος => στήλη σύνδεσης */
+    public const SET_TARGETS = [
+        'contact'  => ['self' => null, 'company' => 'company_id'],
+        'company'  => ['self' => null],
+        'deal'     => ['self' => null, 'company' => 'company_id', 'contact' => 'contact_id', 'branch' => 'branch_id'],
+        'branch'   => ['self' => null, 'company' => 'company_id', 'contact' => 'contact_id'],
+        'activity' => ['company' => 'company_id', 'contact' => 'contact_id', 'deal' => 'deal_id', 'branch' => 'branch_id'],
+        'quote'    => ['company' => 'company_id', 'contact' => 'contact_id', 'deal' => 'deal_id'],
+        'invoice'  => ['company' => 'company_id', 'contact' => 'contact_id', 'deal' => 'deal_id'],
+    ];
+
+    /** Μεταβλητές {…} ανά οντότητα συμβάντος, για τη λίστα του builder */
+    public const VARS = [
+        'contact' => [
+            'name' => 'Ονοματεπώνυμο', 'first_name' => 'Όνομα', 'last_name' => 'Επώνυμο', 'job_title' => 'Θέση',
+            'email' => 'Email', 'phone' => 'Τηλέφωνο', 'mobile' => 'Κινητό', 'address' => 'Διεύθυνση', 'city' => 'Πόλη',
+            'birthday' => 'Γενέθλια', 'lifecycle' => 'Κύκλος ζωής', 'lead_score' => 'Lead score', 'company_name' => 'Πελάτης',
+            'company_id' => 'Κωδικός πελάτη', 'owner_name' => 'Υπεύθυνος', 'tags_list' => 'Ετικέτες', 'notes' => 'Σημειώσεις',
+            'created_at' => 'Ημ. δημιουργίας',
+        ],
+        'company' => [
+            'name' => 'Επωνυμία', 'trade_name' => 'Διακριτικός τίτλος', 'vat_number' => 'ΑΦΜ', 'tax_office' => 'ΔΟΥ',
+            'gemi_number' => 'Αρ. ΓΕΜΗ', 'legal_form' => 'Νομική μορφή', 'kad_code' => 'ΚΑΔ', 'kad_descr' => 'Περιγραφή ΚΑΔ',
+            'email' => 'Email', 'phone' => 'Τηλέφωνο', 'mobile' => 'Κινητό', 'website' => 'Website', 'address' => 'Διεύθυνση',
+            'city' => 'Πόλη', 'postal_code' => 'ΤΚ', 'country' => 'Χώρα', 'industry' => 'Κλάδος', 'source' => 'Πηγή',
+            'employees' => 'Εργαζόμενοι', 'annual_revenue' => 'Ετήσιος τζίρος', 'owner_name' => 'Υπεύθυνος',
+            'owner_email' => 'Email υπευθύνου', 'tags_list' => 'Ετικέτες', 'description' => 'Περιγραφή', 'created_at' => 'Ημ. δημιουργίας',
+        ],
+        'branch' => [
+            'name' => 'Ονομασία', 'trade_name' => 'Διακριτικός τίτλος', 'code' => 'Κωδικός', 'company_name' => 'Πελάτης',
+            'address' => 'Διεύθυνση', 'city' => 'Πόλη', 'postal_code' => 'ΤΚ', 'region' => 'Περιοχή', 'country' => 'Χώρα',
+            'phone' => 'Τηλέφωνο', 'email' => 'Email', 'opening_hours' => 'Ωράριο', 'notes' => 'Σημειώσεις',
+            'company_id' => 'Κωδικός πελάτη', 'created_at' => 'Ημ. δημιουργίας',
+        ],
+        'deal' => [
+            'title' => 'Τίτλος', 'amount' => 'Ποσό (μορφοποιημένο)', 'currency' => 'Νόμισμα', 'probability' => 'Πιθανότητα',
+            'expected_close' => 'Αναμ. κλείσιμο', 'status' => 'Κατάσταση', 'priority' => 'Προτεραιότητα',
+            'pipeline_name' => 'Pipeline', 'stage_name' => 'Στάδιο', 'company_name' => 'Πελάτης', 'contact_name' => 'Επαφή',
+            'contact_email' => 'Email επαφής', 'owner_name' => 'Υπεύθυνος', 'owner_email' => 'Email υπευθύνου',
+            'lost_note' => 'Σημείωση απώλειας', 'description' => 'Περιγραφή', 'tags_list' => 'Ετικέτες',
+            'company_id' => 'Κωδικός πελάτη', 'contact_id' => 'Κωδικός επαφής', 'created_at' => 'Ημ. δημιουργίας', 'closed_at' => 'Ημ. κλεισίματος',
+        ],
+        'activity' => [
+            'subject' => 'Θέμα', 'body' => 'Κείμενο', 'type' => 'Τύπος', 'priority' => 'Προτεραιότητα', 'due_at' => 'Προθεσμία',
+            'done_at' => 'Ολοκληρώθηκε', 'location' => 'Τοποθεσία', 'company_id' => 'Κωδικός πελάτη', 'contact_id' => 'Κωδικός επαφής',
+            'deal_id' => 'Κωδικός ευκαιρίας', 'assigned_to' => 'Ανατέθηκε σε (κωδικός)',
+        ],
+        'quote' => [
+            'number' => 'Αριθμός', 'title' => 'Τίτλος', 'status' => 'Κατάσταση', 'subtotal' => 'Καθαρό ποσό', 'vat_total' => 'ΦΠΑ',
+            'total' => 'Σύνολο', 'currency' => 'Νόμισμα', 'issue_date' => 'Ημ. έκδοσης', 'valid_until' => 'Ισχύει έως',
+            'company_name' => 'Πελάτης', 'company_email' => 'Email πελάτη', 'contact_name' => 'Επαφή', 'contact_email' => 'Email επαφής',
+            'owner_name' => 'Υπεύθυνος', 'items_count' => 'Πλήθος γραμμών',
+        ],
+        'invoice' => [
+            'number' => 'Αριθμός', 'title' => 'Τίτλος', 'status' => 'Κατάσταση', 'subtotal' => 'Καθαρό ποσό', 'vat_total' => 'ΦΠΑ',
+            'total' => 'Σύνολο', 'amount_paid' => 'Πληρωμένο', 'currency' => 'Νόμισμα', 'issue_date' => 'Ημ. έκδοσης',
+            'due_date' => 'Ημ. λήξης', 'company_name' => 'Πελάτης', 'company_email' => 'Email πελάτη', 'contact_name' => 'Επαφή',
+            'contact_email' => 'Email επαφής', 'owner_name' => 'Υπεύθυνος', 'items_count' => 'Πλήθος γραμμών',
+        ],
+    ];
+
+    /** Οργανωμένες ομάδες μεταβλητών για τον builder: [[label, icon, [[key, label], …]], …] */
+    public static function varGroups(string $entity): array
+    {
+        $labels = ['contact' => 'Επαφή', 'company' => 'Πελάτης', 'branch' => 'Υποκατάστημα', 'deal' => 'Ευκαιρία', 'activity' => 'Δραστηριότητα', 'quote' => 'Προσφορά', 'invoice' => 'Τιμολόγιο'];
+        $pairs = static fn (array $m) => array_map(static fn ($k, $v) => [$k, $v], array_keys($m), array_values($m));
+        $groups = [[$labels[$entity] ?? $entity, 'note', $pairs(['id' => 'Κωδικός εγγραφής'] + (self::VARS[$entity] ?? []))]];
+        if (isset(CustomFields::ENTITIES[$entity])) {
+            $cf = [];
+            foreach (CustomFields::fields($entity) as $f) {
+                $cf['cf.' . $f['field_key']] = $f['label'];
+            }
+            if ($cf) {
+                $groups[] = ['Δικά σας πεδία', 'star', $pairs($cf)];
+            }
+        }
+        $groups[] = ['Γενικά', 'clock', $pairs([
+            'today' => 'Σήμερα (31/12/2026)', 'today_iso' => 'Σήμερα (2026-12-31, για τύπους)', 'now' => 'Τώρα (ημ. και ώρα)',
+            'user.name' => 'Χρήστης που προκάλεσε το συμβάν', 'user.email' => 'Email χρήστη', 'org.name' => 'Οργανισμός',
+        ])];
+        $php = [];
+        foreach (Registry::all() as $key => $act) {
+            if (in_array($entity, $act->entities(), true)) {
+                foreach (Context::outputs($act) as $k => $l) {
+                    $php['php.' . $k] = $l . ' (από «' . $act->label() . '»)';
+                }
+            }
+        }
+        if ($php) {
+            $groups[] = ['Από ενέργεια PHP (μετά την εκτέλεσή της)', 'code', $pairs($php)];
+        }
+        return $groups;
+    }
+
+    /** Κανόνες που εκτελούνται τώρα: ένας κανόνας δεν ξαναπυροδοτεί τον εαυτό του */
+    private static array $running = [];
+
+    /** Πεδία συνθηκών: ενσωματωμένα + «δικά σας» (cf.<key>) */
+    public static function fields(string $entity): array
+    {
+        $out = self::FIELDS[$entity] ?? [];
+        if (isset(CustomFields::ENTITIES[$entity])) {
+            foreach (CustomFields::fields($entity) as $f) {
+                $type = match ($f['type']) {
+                    'number' => 'number', 'checkbox' => 'bool', 'select', 'multiselect' => 'cf:' . $entity . '.' . $f['field_key'], default => 'text',
+                };
+                $out['cf.' . $f['field_key']] = [$f['label'] . ' ★', $type];
+            }
+        }
+        return $out;
+    }
+
+    /** Δεδομένα συμβάντος + δικά σας πεδία + γενικές μεταβλητές */
+    public static function enrich(string $entityType, int $entityId, array $data): array
+    {
+        if (isset(CustomFields::ENTITIES[$entityType]) && $entityId) {
+            foreach (CustomFields::values($entityType, $entityId) as $k => $v) {
+                $data['cf.' . $k] ??= $v;
+            }
+        }
+        if (!isset($data['name']) && isset($data['first_name'])) {
+            $data['name'] = trim(($data['first_name'] ?? '') . ' ' . ($data['last_name'] ?? ''));
+        }
+        $data['id'] ??= $entityId;
+        if (isset($data['tags']) && is_array($data['tags'])) {
+            $data['tags_list'] = implode(', ', $data['tags']);
+        }
+        if (isset($data['custom']) && is_array($data['custom'])) {
+            foreach ($data['custom'] as $k => $v) {
+                $data['cf.' . $k] ??= $v;
+            }
+        }
+        $data['today'] = date('d/m/Y');
+        $data['today_iso'] = date('Y-m-d');
+        $data['now'] = date('d/m/Y H:i');
+        $data['user.name'] = (string) (Auth::user()['name'] ?? '');
+        $data['user.email'] = (string) (Auth::user()['email'] ?? '');
+        $data['org.name'] = (string) (Tenant::current()['name'] ?? '');
+        return $data;
+    }
 
     public static function handle(string $event, string $entityType, int $entityId, array $data, array $changes): void
     {
@@ -101,7 +294,15 @@ final class Automations
             [$tid, $event]
         );
         foreach ($rules as $rule) {
-            self::run($rule, $event, $entityType, $entityId, $data, $changes);
+            if (in_array((int) $rule['id'], self::$running, true)) {
+                continue;
+            }
+            self::$running[] = (int) $rule['id'];
+            try {
+                self::run($rule, $event, $entityType, $entityId, $data, $changes);
+            } finally {
+                array_pop(self::$running);
+            }
         }
     }
 
@@ -110,10 +311,12 @@ final class Automations
     {
         $conditions = is_array($rule['conditions']) ? $rule['conditions'] : (json_decode((string) $rule['conditions'], true) ?: []);
         $actions = is_array($rule['actions']) ? $rule['actions'] : (json_decode((string) $rule['actions'], true) ?: []);
+        $data = self::enrich($entityType, $entityId, $data);
+        $fields = self::fields($entityType);
 
         foreach ($conditions as $c) {
             if (!self::matches($c, $data, $changes)) {
-                $msg = 'Δεν ισχύει: ' . (self::FIELDS[$entityType][$c['field'] ?? '']['0'] ?? ($c['field'] ?? '?')) . ' ' . (self::OPERATORS[$c['op'] ?? ''] ?? '') . ' ' . ($c['value'] ?? '');
+                $msg = 'Δεν ισχύει: ' . ($fields[$c['field'] ?? ''][0] ?? ($c['field'] ?? '?')) . ' ' . (self::OPERATORS[$c['op'] ?? ''] ?? '') . ' ' . ($c['value'] ?? '');
                 if (!$dryRun) {
                     self::log($rule, $event, $entityType, $entityId, 'skipped', $msg);
                 }
@@ -125,7 +328,7 @@ final class Automations
         $status = 'success';
         foreach ($actions as $a) {
             try {
-                $messages[] = $dryRun ? 'Θα εκτελεστεί: ' . (self::ACTIONS[$a['type'] ?? ''] ?? '?') : self::execute($rule, $a, $entityType, $entityId, $data);
+                $messages[] = $dryRun ? self::preview($a, $entityType, $data) : self::execute($rule, $a, $entityType, $entityId, $data, $event, $changes);
             } catch (Throwable $e) {
                 $status = 'failed';
                 $messages[] = 'Σφάλμα: ' . $e->getMessage();
@@ -162,12 +365,108 @@ final class Automations
         };
     }
 
-    private static function execute(array $rule, array $a, string $entityType, int $entityId, array $data): string
+    /** Τι θα γινόταν (για «Δοκιμή»), χωρίς αλλαγές */
+    private static function preview(array $a, string $entityType, array $data): string
+    {
+        $type = (string) ($a['type'] ?? '');
+        if ($type === 'set_field') {
+            [$target, $tid] = self::target($a, $entityType, 0, $data);
+            $label = FieldWriter::targets($target)[$a['field'] ?? '']['label'] ?? ($a['field'] ?? '?');
+            try {
+                $v = FieldWriter::preview($target, (string) $a['field'], Formula::value((string) ($a['value'] ?? ''), $data));
+                return 'Θα γίνει: ' . (FieldWriter::ENTITY_LABELS[$target] ?? $target) . ' → ' . $label . ' = «' . mb_substr($v, 0, 80) . '»' . ($tid === null ? ' (χωρίς συνδεδεμένη εγγραφή)' : '');
+            } catch (Throwable $e) {
+                return 'Σφάλμα: ' . $label . ': ' . $e->getMessage();
+            }
+        }
+        if ($type === 'php') {
+            $act = Registry::get((string) ($a['key'] ?? ''));
+            return 'Θα εκτελεστεί: ' . ($act ? $act->label() : 'άγνωστη ενέργεια PHP');
+        }
+        return 'Θα εκτελεστεί: ' . (self::ACTIONS[$type] ?? '?');
+    }
+
+    /** [οντότητα στόχου, id] για set_field */
+    private static function target(array $a, string $entityType, int $entityId, array $data): array
+    {
+        $target = (string) ($a['target'] ?? 'self');
+        $map = self::SET_TARGETS[$entityType] ?? [];
+        if (!array_key_exists($target, $map)) {
+            throw new \RuntimeException('Μη επιτρεπτός στόχος.');
+        }
+        if ($target === 'self') {
+            return [$entityType, $entityId ?: (int) ($data['id'] ?? 0)];
+        }
+        $id = (int) ($data[$map[$target]] ?? 0);
+        return [$target, $id ?: null];
+    }
+
+    /** Γράφει πεδίο και ενημερώνει τους αυτοματισμούς της εγγραφής (με όριο βάθους) */
+    private static function writeField(string $entity, int $id, string $field, string $value): array
+    {
+        $r = FieldWriter::write($entity, $id, $field, $value);
+        if ($r['changed'] && in_array($entity, ['company', 'contact', 'deal', 'branch'], true)) {
+            $row = FieldWriter::row($entity, $id) ?? [];
+            Events::emit("{$entity}.updated", $entity, $id, $row, [$field => ['from' => $r['from'], 'to' => $r['to']]]);
+        }
+        return $r;
+    }
+
+    private static function execute(array $rule, array $a, string $entityType, int $entityId, array &$data, string $event = '', array $changes = []): string
     {
         $tid = Tenant::id();
         $type = (string) ($a['type'] ?? '');
 
         switch ($type) {
+            case 'set_field':
+                [$target, $id] = self::target($a, $entityType, $entityId, $data);
+                if (!$id) {
+                    return 'Παραλείφθηκε: δεν υπάρχει συνδεδεμένος/η ' . mb_strtolower(FieldWriter::ENTITY_LABELS[$target] ?? $target);
+                }
+                $value = Formula::value((string) ($a['value'] ?? ''), $data);
+                $r = self::writeField($target, $id, (string) $a['field'], $value);
+                if ($target === $entityType && $id === $entityId) {
+                    $data[(string) $a['field']] = (string) $r['to'];
+                }
+                return ($r['changed'] ? '' : 'Χωρίς αλλαγή: ') . $r['label'] . ' = «' . mb_substr((string) $r['to'], 0, 80) . '»';
+
+            case 'php':
+                $act = Registry::get((string) ($a['key'] ?? ''));
+                if (!$act) {
+                    throw new \RuntimeException('Η ενέργεια PHP δεν υπάρχει πια στον κώδικα.');
+                }
+                if (!in_array($entityType, $act->entities(), true)) {
+                    throw new \RuntimeException('Η ενέργεια PHP δεν υποστηρίζει αυτό το είδος εγγραφής.');
+                }
+                $row = FieldWriter::row($entityType, $entityId) ?? throw new \RuntimeException('Η εγγραφή δεν βρέθηκε.');
+                Context::push('automation', (string) $rule['name'], $event, $changes);
+                try {
+                    $res = $act->run($row, $entityType, Formula::value((string) ($a['input'] ?? ''), $data));
+                } finally {
+                    Context::pop();
+                }
+                if (($res['ok'] ?? true) === false) {
+                    throw new \RuntimeException((string) ($res['message'] ?? 'Η ενέργεια απέτυχε.'));
+                }
+                $out = [(string) ($res['message'] ?? 'Ολοκληρώθηκε')];
+                foreach ((array) ($res['values'] ?? []) as $k => $v) {
+                    if (is_scalar($v) || $v === null) {
+                        $data['php.' . $k] = (string) $v;
+                    }
+                }
+                foreach ((array) ($a['map'] ?? []) as $outKey => $dest) {
+                    if (!array_key_exists('php.' . $outKey, $data) || !str_contains((string) $dest, '|')) {
+                        continue;
+                    }
+                    [$tgt, $field] = explode('|', (string) $dest, 2);
+                    [$ent, $id] = self::target(['target' => $tgt], $entityType, $entityId, $data);
+                    if ($id) {
+                        $r = self::writeField($ent, $id, $field, $data['php.' . $outKey]);
+                        $out[] = $r['label'] . ' = «' . mb_substr((string) $r['to'], 0, 60) . '»';
+                    }
+                }
+                return implode(' · ', $out);
+
             case 'create_task':
                 $days = (int) ($a['days'] ?? 1);
                 $due = date('Y-m-d', strtotime(($days >= 0 ? '+' : '') . $days . ' days')) . ' ' . (preg_match('/^\d{2}:\d{2}$/', (string) ($a['time'] ?? '')) ? $a['time'] : '10:00') . ':00';
@@ -259,8 +558,8 @@ final class Automations
     /** {title}, {name}, {amount}, {stage}, {company}, ... */
     public static function template(string $text, array $data): string
     {
-        return (string) preg_replace_callback('/\{(\w+)\}/u', static function ($m) use ($data) {
-            $k = $m[1];
+        return (string) preg_replace_callback('/\{\{\s*([\w.]+)\s*\}\}|\{([\w.]+)\}/u', static function ($m) use ($data) {
+            $k = ($m[1] ?? '') !== '' ? $m[1] : $m[2];
             if ($k === 'name' && !isset($data['name'])) {
                 return trim(($data['first_name'] ?? '') . ' ' . ($data['last_name'] ?? '')) ?: ($data['title'] ?? '');
             }

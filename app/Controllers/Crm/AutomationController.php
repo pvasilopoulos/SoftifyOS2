@@ -5,8 +5,13 @@ namespace App\Controllers\Crm;
 
 use App\Core\Audit;
 use App\Core\Session;
+use App\Actions\Context;
+use App\Actions\Registry;
 use App\Crm\Automations;
+use App\Crm\CustomFields;
 use App\Crm\Events;
+use App\Crm\FieldWriter;
+use App\Crm\Formula;
 use App\Crm\Lists;
 use App\Crm\Webhooks;
 
@@ -36,16 +41,17 @@ final class AutomationController extends CrmController
 
     /** Ενέργειες που υποστηρίζονται ανά οντότητα του trigger */
     public const ENTITY_ACTIONS = [
-        'contact'  => ['create_task', 'assign_owner', 'add_tag', 'update_field', 'update_contact', 'add_note', 'webhook'],
-        'company'  => ['create_task', 'assign_owner', 'add_tag', 'update_field', 'add_note', 'webhook'],
-        'deal'     => ['create_task', 'assign_owner', 'add_tag', 'update_field', 'update_contact', 'add_note', 'webhook'],
-        'activity' => ['create_task', 'update_contact', 'add_note', 'webhook'],
-        'quote'    => ['create_task', 'update_contact', 'add_note', 'webhook'],
-        'invoice'  => ['create_task', 'update_contact', 'add_note', 'webhook'],
+        'contact'  => ['create_task', 'set_field', 'assign_owner', 'add_tag', 'add_note', 'php', 'webhook', 'update_field', 'update_contact'],
+        'company'  => ['create_task', 'set_field', 'assign_owner', 'add_tag', 'add_note', 'php', 'webhook', 'update_field'],
+        'branch'   => ['create_task', 'set_field', 'add_note', 'php', 'webhook'],
+        'deal'     => ['create_task', 'set_field', 'assign_owner', 'add_tag', 'add_note', 'php', 'webhook', 'update_field', 'update_contact'],
+        'activity' => ['create_task', 'set_field', 'add_note', 'php', 'webhook', 'update_contact'],
+        'quote'    => ['create_task', 'set_field', 'add_note', 'php', 'webhook', 'update_contact'],
+        'invoice'  => ['create_task', 'set_field', 'add_note', 'php', 'webhook', 'update_contact'],
     ];
 
     public const ENTITY_LABELS = [
-        'contact' => 'Επαφές', 'company' => 'Πελάτες', 'deal' => 'Ευκαιρίες',
+        'contact' => 'Επαφές', 'company' => 'Πελάτες', 'branch' => 'Υποκαταστήματα', 'deal' => 'Ευκαιρίες',
         'activity' => 'Δραστηριότητες', 'quote' => 'Προσφορές', 'invoice' => 'Τιμολόγια',
     ];
 
@@ -228,10 +234,41 @@ final class AutomationController extends CrmController
 
         $opt = static fn (array $rows, string $label = 'label') => array_map(static fn ($r) => ['id' => (string) $r['id'], 'label' => $r[$label]], $rows);
 
+        // πεδία συνθηκών (με τα δικά σας), στόχοι set_field, ενέργειες PHP, μεταβλητές
+        $fields = $vars = $setTargets = $cfOptions = [];
+        foreach (array_keys(self::ENTITY_LABELS) as $ent) {
+            $fields[$ent] = Automations::fields($ent);
+            $vars[$ent] = Automations::varGroups($ent);
+            foreach (Automations::SET_TARGETS[$ent] ?? [] as $tgt => $_) {
+                $te = $tgt === 'self' ? $ent : $tgt;
+                $list = [];
+                foreach (FieldWriter::targets($te) as $k => $t) {
+                    $list[] = ['id' => $k, 'label' => $t['label'], 'type' => $t['type'], 'options' => $t['options'] ?? null, 'group' => !empty($t['custom']) ? 'Δικά σας πεδία' : 'Πεδία'];
+                }
+                $setTargets[$ent][$tgt] = ['label' => ($tgt === 'self' ? 'Η ίδια εγγραφή' : 'Συνδεδεμένος/η ' . mb_strtolower(FieldWriter::ENTITY_LABELS[$te])) . ' (' . FieldWriter::ENTITY_LABELS[$te] . ')', 'fields' => $list];
+            }
+            if (isset(CustomFields::ENTITIES[$ent])) {
+                foreach (CustomFields::fields($ent) as $f) {
+                    if (in_array($f['type'], ['select', 'multiselect'], true)) {
+                        $cfOptions['cf:' . $ent . '.' . $f['field_key']] = array_map(static fn ($o) => ['id' => (string) $o, 'label' => (string) $o], $f['options']);
+                    }
+                }
+            }
+        }
+        $php = [];
+        foreach (Registry::all() as $key => $act) {
+            $php[$key] = ['label' => $act->label(), 'description' => $act->description(), 'entities' => $act->entities(), 'outputs' => Context::outputs($act)];
+        }
+
         return [
             'events'          => $events,
             'entityLabels'    => self::ENTITY_LABELS,
-            'fields'          => Automations::FIELDS,
+            'fields'          => $fields,
+            'setTargets'      => $setTargets,
+            'php'             => $php,
+            'vars'            => $vars,
+            'funcs'           => Formula::FUNCS,
+            'legacyActions'   => ['update_field', 'update_contact'],
             'operators'       => Automations::OPERATORS,
             'typeOperators'   => self::TYPE_OPERATORS,
             'actions'         => Automations::ACTIONS,
@@ -249,7 +286,7 @@ final class AutomationController extends CrmController
                 'activity_type' => array_map(static fn ($k, $v) => ['id' => $k, 'label' => $v[0]], array_keys(activity_types()), activity_types()),
                 'bool'          => [['id' => '1', 'label' => 'Ναι'], ['id' => '0', 'label' => 'Όχι']],
                 'team'          => $opt(db()->all('SELECT id, name FROM crm_teams WHERE tenant_id = ? ORDER BY name', [$tid]), 'name'),
-            ],
+            ] + $cfOptions,
         ];
     }
 
@@ -297,7 +334,7 @@ final class AutomationController extends CrmController
 
     private function cleanConditions(string $entity, array $raw, array &$errors): array
     {
-        $fields = Automations::FIELDS[$entity] ?? [];
+        $fields = Automations::fields($entity);
         $out = [];
         foreach (array_slice(array_values($raw), 0, 20) as $i => $c) {
             $n = $i + 1;
@@ -437,6 +474,63 @@ final class AutomationController extends CrmController
                     $out[] = ['type' => $type, 'subject' => $subject ?: 'Σημείωση αυτοματισμού', 'body' => $body];
                     break;
 
+                case 'set_field':
+                    $target = (string) ($a['target'] ?? 'self');
+                    if (!array_key_exists($target, Automations::SET_TARGETS[$entity] ?? [])) {
+                        $err('μη επιτρεπτή εγγραφή-στόχος.');
+                        continue 2;
+                    }
+                    $te = $target === 'self' ? $entity : $target;
+                    $field = (string) ($a['field'] ?? '');
+                    if (!isset(FieldWriter::targets($te)[$field])) {
+                        $err('διαλέξτε πεδίο.');
+                        continue 2;
+                    }
+                    $value = mb_substr((string) ($a['value'] ?? ''), 0, 1000);
+                    if ($e = Formula::syntaxError($value)) {
+                        $err('τύπος: ' . $e);
+                        continue 2;
+                    }
+                    if (!Formula::isFormula($value) && !preg_match('/\{/', $value)) {
+                        try {
+                            FieldWriter::preview($te, $field, $value);
+                        } catch (\RuntimeException $ex) {
+                            $err($ex->getMessage());
+                            continue 2;
+                        }
+                    }
+                    $out[] = ['type' => $type, 'target' => $target, 'field' => $field, 'value' => $value];
+                    break;
+
+                case 'php':
+                    $key = (string) ($a['key'] ?? '');
+                    $act = Registry::get($key);
+                    if (!$act || !in_array($entity, $act->entities(), true)) {
+                        $err('διαλέξτε ενέργεια PHP που υποστηρίζει αυτό το συμβάν.');
+                        continue 2;
+                    }
+                    $input = mb_substr((string) ($a['input'] ?? ''), 0, 1000);
+                    if ($e = Formula::syntaxError($input)) {
+                        $err('τύπος: ' . $e);
+                        continue 2;
+                    }
+                    $map = [];
+                    $outputs = Context::outputs($act);
+                    foreach ((array) ($a['map'] ?? []) as $ok => $dest) {
+                        $dest = (string) $dest;
+                        if ($dest === '' || !isset($outputs[$ok]) || !str_contains($dest, '|')) {
+                            continue;
+                        }
+                        [$tg, $fk] = explode('|', $dest, 2);
+                        if (!array_key_exists($tg, Automations::SET_TARGETS[$entity] ?? []) || !isset(FieldWriter::targets($tg === 'self' ? $entity : $tg)[$fk])) {
+                            $err('μη έγκυρο πεδίο για την τιμή «' . $outputs[$ok] . '».');
+                            continue 3;
+                        }
+                        $map[(string) $ok] = $dest;
+                    }
+                    $out[] = ['type' => $type, 'key' => $key, 'input' => $input, 'map' => (object) $map];
+                    break;
+
                 case 'webhook':
                     $url = $str('url', 500);
                     $urlError = $url === '' ? 'απαιτείται.' : Webhooks::urlError($url);
@@ -472,6 +566,7 @@ final class AutomationController extends CrmController
             $type === 'priority'      => in_array($v, ['low', 'normal', 'high'], true) ? $v : null,
             $type === 'activity_type' => array_key_exists($v, activity_types()) ? $v : null,
             $type === 'bool'          => in_array($v, ['0', '1'], true) ? $v : null,
+            str_starts_with($type, 'cf:') => $v !== '' && mb_strlen($v) <= 190 ? $v : null,
             $type === 'number'        => $this->number($v, $forUpdate),
             default                   => $v !== '' && mb_strlen($v) <= 190 ? $v : null,
         };

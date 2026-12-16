@@ -69,3 +69,4 @@
   .ab-cond { grid-template-columns: 1fr 1fr; }
   .ab-bar { width: 100%; }
 }
+.ab-map-row { display: flex; gap: 10px; align-items: center; margin-top: 6px; } .ab-map-row > span { min-width: 200px; }

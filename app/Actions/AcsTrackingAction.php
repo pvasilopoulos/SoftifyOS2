@@ -34,6 +34,11 @@ final class AcsTrackingAction implements RecordAction
         return null;
     }
 
+    public function outputs(): array
+    {
+        return ['status' => 'Κατάσταση αποστολής', 'delivered' => 'Παραδόθηκε (1/0)'];
+    }
+
     public function run(array $record, string $entity, string $input): array
     {
         $voucher = strtoupper(trim($input));
@@ -63,6 +68,6 @@ final class AcsTrackingAction implements RecordAction
             !empty($t['consignee']) ? 'παρέλαβε: ' . $t['consignee'] : null,
             !empty($t['delivery_info']) ? (string) $t['delivery_info'] : null,
         ]);
-        return ['message' => mb_substr(implode(' · ', $parts), 0, 480)];
+        return ['message' => mb_substr(implode(' · ', $parts), 0, 480), 'values' => ['status' => $status, 'delivered' => !empty($t['delivery_flag']) ? '1' : '0']];
     }
 }

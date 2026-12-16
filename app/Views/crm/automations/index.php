@@ -21,7 +21,7 @@ $valueLabel = static function (string $type, mixed $v) use ($labels): string {
     };
 };
 $describeCondition = static function (string $entity, array $c) use ($opSymbols, $valueLabel): string {
-    [$label, $type] = Automations::FIELDS[$entity][$c['field'] ?? ''] ?? [$c['field'] ?? '?', 'text'];
+    [$label, $type] = Automations::fields($entity)[$c['field'] ?? ''] ?? [$c['field'] ?? '?', 'text'];
     $op = $c['op'] ?? 'eq';
     $text = $label . ' ' . ($opSymbols[$op] ?? $op);
     if (!in_array($op, ['empty', 'not_empty', 'changed'], true)) {
@@ -29,7 +29,7 @@ $describeCondition = static function (string $entity, array $c) use ($opSymbols,
     }
     return $text;
 };
-$describeAction = static function (array $a) use ($valueLabel, $labels): string {
+$describeAction = static function (array $a, string $entity = '') use ($valueLabel, $labels): string {
     $types = App\Controllers\Crm\AutomationController::UPDATABLE_TYPES;
     return match ($a['type'] ?? '') {
         'create_task'    => (activity_types()[$a['activity_type'] ?? 'task'][0] ?? 'Εργασία') . ': «' . ($a['subject'] ?? '') . '» σε ' . (int) ($a['days'] ?? 0) . ' ημ.',
@@ -39,6 +39,8 @@ $describeAction = static function (array $a) use ($valueLabel, $labels): string 
         'add_tag'        => 'Ετικέτα «' . ($a['tag'] ?? '') . '»',
         'update_field', 'update_contact' => ($a['type'] === 'update_contact' ? 'Επαφή: ' : '') . ($types[$a['field'] ?? ''][0] ?? ($a['field'] ?? '')) . ' → ' . $valueLabel($types[$a['field'] ?? ''][1] ?? 'text', $a['value'] ?? ''),
         'add_note'       => 'Σημείωση «' . ($a['subject'] ?? '') . '»',
+        'set_field'      => ((($a['target'] ?? 'self') !== 'self') ? (App\Crm\FieldWriter::ENTITY_LABELS[$a['target']] ?? '') . ': ' : '') . (App\Crm\FieldWriter::targets(($a['target'] ?? 'self') === 'self' ? $entity : $a['target'])[$a['field'] ?? '']['label'] ?? ($a['field'] ?? '')) . ' → ' . mb_substr((string) ($a['value'] ?? ''), 0, 60),
+        'php'            => 'PHP: ' . (App\Actions\Registry::get((string) ($a['key'] ?? ''))?->label() ?? ($a['key'] ?? '?')),
         'webhook'        => 'Webhook → ' . (parse_url((string) ($a['url'] ?? ''), PHP_URL_HOST) ?: '?'),
         default          => Automations::ACTIONS[$a['type'] ?? ''] ?? '?',
     };
@@ -94,7 +96,7 @@ $describeAction = static function (array $a) use ($valueLabel, $labels): string 
                                 <li class="is-if"><span>ΑΝ</span><?= e($describeCondition($entity, $c)) ?></li>
                             <?php endforeach; ?>
                             <?php foreach ($r['actions'] as $a): ?>
-                                <li class="is-then"><span>ΤΟΤΕ</span><?= e($describeAction($a)) ?></li>
+                                <li class="is-then"><span>ΤΟΤΕ</span><?= e($describeAction($a, App\Crm\Events::EVENTS[$r['trigger_event']][1] ?? '')) ?></li>
                             <?php endforeach; ?>
                         </ul>
                     </td>

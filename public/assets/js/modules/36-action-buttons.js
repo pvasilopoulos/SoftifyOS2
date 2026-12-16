@@ -142,7 +142,17 @@
         const pc = php.value || php.dataset.current;
         const opts = Object.entries(M.php).filter(([, a]) => a.entities.includes(ent()));
         php.innerHTML = opts.length ? opts.map(([k, a]) => `<option value="${esc(k)}"${k === pc ? ' selected' : ''}>${esc(a.label)}</option>`).join('') : '<option value="">Καμία ενέργεια για αυτόν τον τύπο</option>';
-        const showDesc = () => { const a = M.php[php.value]; phpDesc.textContent = a ? a.description : ''; };
+        const mapBox = form.querySelector('[data-ab-php-map]');
+        let curMap = {};
+        try { curMap = JSON.parse(mapBox.dataset.current || '{}') || {}; } catch (e) { curMap = {}; }
+        const showDesc = () => {
+            const a = M.php[php.value];
+            phpDesc.textContent = a ? a.description : '';
+            const outs = Object.entries((a && a.outputs) || {});
+            mapBox.hidden = !outs.length;
+            mapBox.innerHTML = outs.length ? '<label>Αποθήκευση αποτελεσμάτων σε πεδία της εγγραφής</label>' + outs.map(([k, l]) => `<div class="ab-map-row"><span>${esc(l)}</span><select class="input input-sm" name="config[map][${esc(k)}]"><option value="">— να μην αποθηκευτεί —</option>${Object.entries(u).map(([fk, fl]) => `<option value="${esc(fk)}"${curMap[k] === fk ? ' selected' : ''}>${esc(fl)}</option>`).join('')}</select></div>`).join('') : '';
+            mapBox.querySelectorAll('select').forEach((x) => { x.disabled = action() !== 'php'; x.addEventListener('change', () => { curMap[x.name.slice(12, -1)] = x.value; }); });
+        };
         php.onchange = showDesc; showDesc();
     };
 

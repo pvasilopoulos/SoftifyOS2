@@ -180,9 +180,13 @@ $actionIcons = ['open_url' => 'external', 'copy' => 'copy', 'create_activity' =>
                     </div>
                     <div class="field">
                         <label>Νέα τιμή</label>
-                        <input class="input" name="config[value]" value="<?= e($cv('value')) ?>" maxlength="100" placeholder="π.χ. customer, high, 80">
+                        <input class="input" name="config[value]" value="<?= e($cv('value')) ?>" maxlength="1000" placeholder="τιμή, {{μεταβλητή}} ή =τύπος" data-ab-var-target>
                     </div>
-                    <p class="help span-2">Διαθέσιμο σε πελάτες, επαφές και ευκαιρίες· μόνο για όσους έχουν δικαίωμα επεξεργασίας.</p>
+                    <p class="help span-2">Όλα τα πεδία, και τα δικά σας (★). Τιμή: σταθερή, με <code>{{μεταβλητές}}</code> (και <code>{{input}}</code> αν ζητάτε κείμενο) ή τύπος που ξεκινά με <code>=</code>, π.χ. <code>=add_days(today(), 30)</code>, <code>=round({{amount}} * 1.24, 2)</code>. Λίστες: κωδικός ή ετικέτα. Μόνο για όσους έχουν δικαίωμα επεξεργασίας.</p>
+                    <div class="field span-2">
+                        <label>Να ζητά κείμενο από τον χρήστη</label>
+                        <input class="input" name="config[ask]" value="<?= e($cv('ask')) ?>" maxlength="120" placeholder="κενό = όχι (π.χ. «Νέο τηλέφωνο;» και τιμή {{input}})">
+                    </div>
                 </div>
 
                 <div class="ab-pane form-grid" data-ab-pane="add_tag">
@@ -225,6 +229,7 @@ $actionIcons = ['open_url' => 'external', 'copy' => 'copy', 'create_activity' =>
                         <p class="help" data-ab-php-desc></p>
                         <?= $err('config.key') ?>
                     </div>
+                    <div class="field span-2" data-ab-php-map data-current="<?= e(json_encode((object) ($cv('map', []) ?: []), JSON_UNESCAPED_UNICODE)) ?>"></div>
                     <div class="field span-2">
                         <label>Να ζητά κείμενο από τον χρήστη</label>
                         <input class="input" name="config[ask]" value="<?= e($cv('ask')) ?>" maxlength="120" placeholder="κενό = όχι">

@@ -36,6 +36,12 @@ final class AcsVoucherAction implements RecordAction
         return 'crm.activities.create';
     }
 
+    /** Τιμές που μπορούν να γραφτούν σε πεδία / να χρησιμοποιηθούν ως {php.voucher_no} */
+    public function outputs(): array
+    {
+        return ['voucher_no' => 'Αριθμός voucher ACS', 'voucher_date' => 'Ημερομηνία voucher'];
+    }
+
     public function run(array $record, string $entity, string $input): array
     {
         $r = $this->recipient($record, $entity);
@@ -87,7 +93,7 @@ final class AcsVoucherAction implements RecordAction
             'created_by' => Auth::id(),
             'created_at' => now(),
         ]);
-        return ['message' => 'Δημιουργήθηκε voucher ACS ' . $voucher . (AcsClient::fake() ? ' (δοκιμαστικό)' : ''), 'reload' => true];
+        return ['message' => 'Δημιουργήθηκε voucher ACS ' . $voucher . (AcsClient::fake() ? ' (δοκιμαστικό)' : ''), 'reload' => true, 'values' => ['voucher_no' => $voucher, 'voucher_date' => date('Y-m-d')]];
     }
 
     /** Παραλήπτης από τα στοιχεία της εγγραφής */

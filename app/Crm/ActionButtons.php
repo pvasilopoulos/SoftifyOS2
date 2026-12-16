@@ -141,9 +141,18 @@ final class ActionButtons
                 break;
             case 'update_field':
                 $cfg['field'] = (string) ($c['field'] ?? '');
-                $cfg['value'] = $str('value', 100);
-                if (!in_array($cfg['field'], Automations::UPDATABLE[$entity] ?? [], true)) {
+                $cfg['value'] = mb_substr((string) ($c['value'] ?? ''), 0, 1000);
+                $cfg['ask'] = $str('ask', 120);
+                if (!isset(FieldWriter::targets($entity)[$cfg['field']])) {
                     $errors['config.field'] = 'Το πεδίο δεν μπορεί να αλλάξει από κουμπί σε αυτόν τον τύπο εγγραφής.';
+                } elseif ($e = Formula::syntaxError($cfg['value'])) {
+                    $errors['config.value'] = 'Τύπος: ' . $e;
+                } elseif (!Formula::isFormula($cfg['value']) && !str_contains($cfg['value'], '{')) {
+                    try {
+                        FieldWriter::preview($entity, $cfg['field'], $cfg['value']);
+                    } catch (\RuntimeException $ex) {
+                        $errors['config.value'] = $ex->getMessage();
+                    }
                 }
                 break;
             case 'add_tag':
@@ -166,13 +175,24 @@ final class ActionButtons
                 break;
             case 'php':
                 $cfg['key'] = (string) ($c['key'] ?? '');
-                if (!Registry::get($cfg['key'])) {
+                if (!($act = Registry::get($cfg['key']))) {
                     $errors['config.key'] = 'Διαλέξτε ενέργεια προγραμματιστή.';
+                    break;
+                }
+                $cfg['map'] = [];
+                $outs = \App\Actions\Context::outputs($act);
+                foreach ((array) ($c['map'] ?? []) as $ok => $fk) {
+                    if ((string) $fk !== '' && isset($outs[$ok]) && isset(FieldWriter::targets($entity)[(string) $fk])) {
+                        $cfg['map'][(string) $ok] = (string) $fk;
+                    }
                 }
                 break;
         }
-        if (in_array($action, ['update_field', 'add_tag'], true) && !in_array($entity, self::EDIT_ENTITIES, true)) {
+        if ($action === 'add_tag' && !in_array($entity, self::EDIT_ENTITIES, true)) {
             $errors['action'] = 'Η ενέργεια υπάρχει μόνο για πελάτες, επαφές και ευκαιρίες.';
+        }
+        if ($action === 'update_field' && !FieldWriter::supports($entity)) {
+            $errors['action'] = 'Η αλλαγή πεδίου υπάρχει για πελάτες, υποκαταστήματα, επαφές και ευκαιρίες.';
         }
         if ($action === 'php' && ($a = Registry::get($cfg['key'] ?? '')) && !in_array($entity, $a->entities(), true)) {
             $errors['config.key'] = 'Η ενέργεια δεν υποστηρίζει αυτόν τον τύπο εγγραφής.';
@@ -272,7 +292,8 @@ final class ActionButtons
         }
         return match ($b['action']) {
             'create_activity', 'add_note' => can('crm.activities.create'),
-            'update_field', 'add_tag'     => in_array($entity, self::EDIT_ENTITIES, true) && can(self::RECORDS[$entity][1]),
+            'add_tag'                     => in_array($entity, self::EDIT_ENTITIES, true) && can(self::RECORDS[$entity][1]),
+            'update_field'                => FieldWriter::supports($entity) && can(self::RECORDS[$entity][1]),
             'php'                         => ($a = Registry::get((string) ($b['config']['key'] ?? ''))) !== null
                                               && in_array($entity, $a->entities(), true) && (!$a->permission() || can($a->permission())),
             default                       => true,
@@ -352,10 +373,8 @@ final class ActionButtons
                 return ['ok' => true, 'message' => 'Προστέθηκε σημείωση', 'reload' => true];
 
             case 'update_field':
-                $table = ['company' => 'crm_companies', 'contact' => 'crm_contacts', 'deal' => 'crm_deals'][$entity];
-                $value = self::cast((string) $c['field'], $c['value']);
-                db()->update($table, [$c['field'] => $value, 'updated_at' => now()], 'id = ? AND tenant_id = ?', [$id, $tid]);
-                return ['ok' => true, 'message' => 'Ενημερώθηκε το πεδίο', 'reload' => true];
+                $r = self::writeField($entity, $id, (string) $c['field'], Formula::value((string) $c['value'], self::formulaVars($vars, $row)));
+                return ['ok' => true, 'message' => $r['changed'] ? "{$r['label']}: «" . mb_substr((string) $r['to'], 0, 60) . '»' : "{$r['label']}: χωρίς αλλαγή", 'reload' => $r['changed']];
 
             case 'add_tag':
                 Tags::attach($entity, $id, (string) $c['tag']);
@@ -379,11 +398,47 @@ final class ActionButtons
 
             case 'php':
                 $a = Registry::get((string) $c['key']);
-                $r = $a->run($row, $entity, $input);
-                return ['ok' => (bool) ($r['ok'] ?? true), 'message' => (string) ($r['message'] ?? 'Ολοκληρώθηκε'), 'reload' => !empty($r['reload'])]
+                \App\Actions\Context::push('button', (string) $b['name']);
+                try {
+                    $r = $a->run($row, $entity, $input);
+                } finally {
+                    \App\Actions\Context::pop();
+                }
+                $saved = [];
+                if (($r['ok'] ?? true) !== false && FieldWriter::supports($entity)) {
+                    foreach ((array) ($c['map'] ?? []) as $ok => $fk) {
+                        $v = $r['values'][$ok] ?? null;
+                        if ($v !== null && is_scalar($v)) {
+                            try {
+                                $w = self::writeField($entity, $id, (string) $fk, (string) $v);
+                                $saved[] = $w['label'];
+                            } catch (\RuntimeException $e) {
+                                $saved[] = $e->getMessage();
+                            }
+                        }
+                    }
+                }
+                return ['ok' => (bool) ($r['ok'] ?? true), 'message' => (string) ($r['message'] ?? 'Ολοκληρώθηκε') . ($saved ? ' · Αποθηκεύτηκε: ' . implode(', ', $saved) : ''), 'reload' => !empty($r['reload']) || $saved]
                     + (isset($r['url']) && self::urlOk((string) $r['url']) ? ['url' => (string) $r['url']] : []);
         }
         return ['ok' => false, 'message' => 'Άγνωστη ενέργεια'];
+    }
+
+    /** Μεταβλητές για τύπους: ίδιες με του κειμένου, συν ακατέργαστες τιμές της εγγραφής */
+    private static function formulaVars(array $vars, array $row): array
+    {
+        $vars['today_iso'] = date('Y-m-d');
+        return $vars;
+    }
+
+    /** Γράφει πεδίο και ενημερώνει τους αυτοματισμούς της εγγραφής */
+    private static function writeField(string $entity, int $id, string $field, string $value): array
+    {
+        $r = FieldWriter::write($entity, $id, $field, $value);
+        if ($r['changed']) {
+            Events::emit("{$entity}.updated", $entity, $id, FieldWriter::row($entity, $id) ?? [], [$field => ['from' => $r['from'], 'to' => $r['to']]]);
+        }
+        return $r;
     }
 
     /** Η εγγραφή, μόνο αν ο χρήστης τη βλέπει */

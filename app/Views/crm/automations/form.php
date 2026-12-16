@@ -104,17 +104,23 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APO
                 <?php endif; ?>
             </div>
         </div>
-        <div class="card">
-            <div class="card-header"><h3><?= icon('code', 16) ?> Μεταβλητές κειμένου</h3></div>
-            <div class="card-body small">
-                <p class="muted">Στο θέμα και στο κείμενο εργασιών/σημειώσεων μπορείτε να χρησιμοποιήσετε:</p>
-                <ul class="adm-placeholders">
-                    <li><code>{title}</code> τίτλος ευκαιρίας</li>
-                    <li><code>{name}</code> όνομα επαφής / πελάτη</li>
-                    <li><code>{amount}</code> ποσό (μορφοποιημένο)</li>
-                    <li><code>{company_name}</code>, <code>{stage_name}</code>, <code>{owner_name}</code>, <code>{email}</code>, <code>{city}</code> …</li>
-                </ul>
-                <p class="muted">Κάθε πεδίο του συμβάντος είναι διαθέσιμο ως <code>{πεδίο}</code>.</p>
+        <div class="card au-vars" data-au-vars>
+            <div class="card-header"><h3><?= icon('code', 16) ?> Μεταβλητές</h3><span class="muted small" data-au-vars-entity></span></div>
+            <div class="card-body small stack">
+                <p class="muted">Κλικ σε μεταβλητή: μπαίνει στο πεδίο κειμένου που επεξεργάζεστε (αλλιώς αντιγράφεται). Δουλεύουν σε θέματα, κείμενα, τιμές πεδίων και τύπους.</p>
+                <input type="search" class="input input-sm" placeholder="Αναζήτηση μεταβλητής…" data-au-vars-q>
+                <div class="au-vars-groups" data-au-vars-list></div>
+                <details class="au-vars-help">
+                    <summary><?= icon('zap', 14) ?> Τύποι (ξεκινούν με =)</summary>
+                    <p class="muted">Παραδείγματα:</p>
+                    <ul class="adm-placeholders">
+                        <li><code>=round({amount} * 1.24, 2)</code></li>
+                        <li><code>=add_days(today(), 30)</code></li>
+                        <li><code>=if({amount} &gt; 1000, "VIP", "Κανονικός")</code></li>
+                        <li><code>={name} &amp; " – " &amp; format_date(today())</code></li>
+                    </ul>
+                    <div data-au-funcs></div>
+                </details>
             </div>
         </div>
     </div>

@@ -242,3 +242,25 @@ form.is-error .input { border-color: var(--danger); }
     .adm-row { flex-direction: column; }
     .adm-row-tools { align-self: flex-end; }
 }
+
+/* Μεταβλητές builder αυτοματισμών */
+.au-vars .card-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.au-vars-groups { display: flex; flex-direction: column; gap: 6px; max-height: 460px; overflow: auto; }
+.au-vars-group { border: 1px solid var(--border, #e6e8ef); border-radius: 8px; }
+.au-vars-group > summary { cursor: pointer; padding: 6px 10px; font-weight: 600; display: flex; justify-content: space-between; list-style: none; }
+.au-vars-group > summary::-webkit-details-marker { display: none; }
+.au-vars-group[open] > summary { border-bottom: 1px solid var(--border, #e6e8ef); }
+.au-vars-group ul { list-style: none; margin: 0; padding: 4px; }
+.au-vars-group button, .au-funcs button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 8px; align-items: baseline; width: 100%; padding: 4px 6px; border-radius: 6px; }
+.au-vars-group button:hover, .au-funcs button:hover { background: var(--primary-soft, rgba(99, 102, 241, .08)); }
+.au-vars-group button code { flex: none; }
+.au-vars-group button span { color: var(--muted, #64748b); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.au-funcs { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.au-funcs li { display: flex; gap: 6px; align-items: baseline; }
+.au-funcs button { width: auto; padding: 2px 4px; }
+.au-vars-help > summary { cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.au-pick { margin-top: 6px; max-width: 260px; }
+.au-map { display: flex; flex-direction: column; gap: 6px; }
+.au-map-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.au-map-row > span { min-width: 220px; }
+.au-map-row select { flex: 1; min-width: 200px; }
