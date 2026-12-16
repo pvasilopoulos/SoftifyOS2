@@ -250,3 +250,23 @@ td.cell-toggle, .cards-bar { display: none; }
 .as-cards > table > tbody > tr.is-expanded > td.cell-detail { animation: cardField .16s ease; }
 @keyframes cardField { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .as-cards > table > tbody > tr.is-expanded > td.cell-detail { animation: none; } }@media (max-width: 640px) { .card-header > .flex, .card-header > .actions { flex-wrap: wrap; min-width: 0; } .card-header > .flex > .btn { flex: 1 1 auto; justify-content: center; } }
+
+/* ---------- Ενιαία εμφάνιση όλων των φίλτρων στο πάνελ (ετικέτα από πάνω, ίδιο ύψος) */
+.filters-panel { align-items: end; }
+.filters-panel > .ff-bar { display: contents; }
+.filters-panel .ff-field { min-width: 0; max-width: none; display: flex; flex-direction: column; gap: 4px; }
+.filters-panel .ff-label { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.filters-panel .ff-field .input, .filters-panel .ff-field .fsel-btn { height: 38px; font-size: 13.5px; width: 100%; }
+.filters-panel .ff-field .fsel { min-width: 0; }
+.filters-panel .ff-field.is-active .ff-label { color: var(--primary); }
+.filters-panel .ff-field:has(.ff-range), .filters-panel .ff-field.is-range { grid-column: span 2; }
+.filters-panel .ff-range .input { min-width: 0; }
+.filters-panel .ff-field.is-check > .check, .filters-panel .ff-field.is-check > label { height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.filters-panel .ff-field.is-range > .date-range, .filters-panel .ff-field.is-range > .field-inline { height: 38px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.filters-panel .ff-field.is-range .input { border: 0; background: transparent; height: 34px; flex: 1; padding: 0 4px; box-shadow: none; min-width: 0; }
+.filters-panel .ff-pick { align-self: end; }
+.filters-panel .ff-pick > .btn { height: 38px; width: 100%; justify-content: center; }
+.filters-panel .ff-clear { align-self: end; height: 38px; }
+@media (max-width: 640px) {
+    .filters-panel .ff-field:has(.ff-range), .filters-panel .ff-field.is-range, .filters-panel .ff-field.is-check, .filters-panel .ff-pick { grid-column: 1 / -1; }
+}

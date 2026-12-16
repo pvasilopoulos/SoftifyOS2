@@ -194,6 +194,12 @@
         });
         return out;
     }
+    var FILTER_LABELS = {
+        industry: 'Κλάδος', owner: 'Υπεύθυνος', city: 'Πόλη', tag: 'Ετικέτα', per_page: 'Εγγραφές ανά σελίδα', source: 'Πηγή',
+        status: 'Κατάσταση', type: 'Τύπος', assignee: 'Ανάθεση', priority: 'Προτεραιότητα', pipeline: 'Pipeline', stage: 'Στάδιο',
+        role: 'Ρόλος', twofa: 'Έλεγχος 2 βημάτων', active: 'Κατάσταση', region: 'Νομός', lifecycle: 'Στάδιο πελάτη', stale: 'Επαφή',
+        company: 'Πελάτης', from: 'Περίοδος', close_from: 'Αναμενόμενο κλείσιμο', plan: 'Πακέτο', user: 'Χρήστης', action: 'Ενέργεια'
+    };
     function setupFilters() {
         document.querySelectorAll('form.toolbar, .toolbar').forEach(function (tb) {
             if (tb.dataset.filtersReady) return;
@@ -255,7 +261,19 @@
             var panel = document.createElement('div');
             panel.className = 'filters-panel';
             (chips || btn).after(panel);
-            controls.forEach(function (c) { panel.appendChild(c); });
+            controls.forEach(function (c) {
+                if (c.classList.contains('ff-bar')) { panel.appendChild(c); return; }
+                // Κάθε φίλτρο με ετικέτα από πάνω, όπως τα φίλτρα πεδίων
+                var el = c.matches('select, input') ? c : c.querySelector('select, input:not([type=hidden])');
+                var name = el ? (el.name || '').replace(/\[.*$/, '') : '';
+                var text = c.dataset.label || (el && el.dataset.label) || FILTER_LABELS[name] || c.title || (el && el.title) || '';
+                var fld = document.createElement('div');
+                fld.className = 'ff-field filter-field' + (c.matches('.check, label.check') ? ' is-check' : '') + (c.matches('.date-range, .field-inline') ? ' is-range' : '');
+                if (activeFilters([c]).length) fld.classList.add('is-active');
+                fld.innerHTML = '<span class="ff-label">' + esc(text || '\u00a0') + '</span>';
+                fld.appendChild(c);
+                panel.appendChild(fld);
+            });
             var open = false;
             try { open = localStorage.getItem(key) === '1'; } catch (e) {}
             var set = function (on, remember) {
