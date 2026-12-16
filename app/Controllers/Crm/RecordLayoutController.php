@@ -39,7 +39,7 @@ final class RecordLayoutController extends CrmController
             'description' => $this->str($b['description'] ?? null, 500),
             'scope'       => $scope,
             'scope_id'    => $scopeId,
-            'config'      => RecordLayouts::sanitize((array) ($b['config'] ?? [])),
+            'config'      => RecordLayouts::sanitize((array) ($b['config'] ?? []), RecordLayouts::ENTITIES[$entity][1]),
             'rules'       => RecordLayouts::sanitizeRules($b['rules'] ?? null, RecordLayouts::ENTITIES[$entity][1]),
             'locked'      => $scope !== 'user' && !empty($b['locked']),
             'is_default'  => !empty($b['is_default']) && ($scope === 'user' || SavedViews::canShare()),
@@ -57,7 +57,7 @@ final class RecordLayoutController extends CrmController
         $b = $this->body();
         $f = [];
         if (isset($b['config'])) {
-            $f['config'] = RecordLayouts::sanitize((array) $b['config']);
+            $f['config'] = RecordLayouts::sanitize((array) $b['config'], RecordLayouts::ENTITIES[$entity][1]);
         }
         if (isset($b['name'])) {
             $f['name'] = $this->name($b);

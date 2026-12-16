@@ -31,6 +31,7 @@ final class RecordLayouts
     ];
     public const SCOPES = SavedViews::SCOPES;
     public const OPS = ['eq' => '=', 'ne' => '≠', 'contains' => 'περιέχει', 'empty' => 'είναι κενό', 'filled' => 'δεν είναι κενό', 'gt' => '>', 'lt' => '<'];
+    public const ACCENTS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#64748b'];
     public const TAB_ICONS = ['grid', 'list', 'star', 'building', 'users', 'user', 'target', 'check-square', 'file', 'receipt', 'paperclip', 'clock', 'map-pin', 'calendar', 'dollar', 'layers', 'sparkles', 'flag', 'zap', 'eye', 'briefcase', 'activity', 'settings', 'image'];
 
     private static array $cache = [];
@@ -247,10 +248,12 @@ final class RecordLayouts
         $level = self::ENTITIES[$entity][1];
         $fields = [];
         $values = [];
+        $raw = [];
         if ($level) {
             foreach (FieldCatalog::fields($level) as $k => $f) {
                 $fields[] = ['key' => $k, 'label' => $f['label'], 'cf' => $f['cf'] !== null];
                 $values[$k] = FieldCatalog::display($f, $row, $cfValues);
+                $raw[$k] = FieldCatalog::raw($f, $row, $cfValues);
             }
         }
         $choice = SavedViews::prefs($entity, 'layout')['choice'] ?? 'auto';
@@ -259,7 +262,7 @@ final class RecordLayouts
             $list[] = [
                 'id' => $l['id'], 'name' => $l['name'], 'scope' => $l['scope'], 'scope_id' => $l['scope_id'], 'scope_label' => self::scopeLabel($l),
                 'locked' => $l['locked'], 'is_default' => $l['is_default'], 'can_edit' => self::canEdit($l),
-                'rules' => $l['rules'], 'description' => $l['description'],
+                'rules' => $l['rules'], 'description' => $l['description'], 'config' => $l['config'],
             ];
         }
         $roles = [];
@@ -281,6 +284,8 @@ final class RecordLayouts
             'roles'     => $roles,
             'fields'    => $fields,
             'values'    => $values,
+            'raw'       => $raw,
+            'accents'   => self::ACCENTS,
             'icons'     => self::TAB_ICONS,
             'ops'       => self::OPS,
         ];
@@ -299,7 +304,7 @@ final class RecordLayouts
     // ------------------------------------------------------------------ αποθήκευση
 
     /** Μόνο γνωστά κλειδιά, περιορισμένα μήκη — η διάταξη αποθηκεύεται όπως την περιγράφει ο browser */
-    public static function sanitize(array $in): array
+    public static function sanitize(array $in, ?string $level = null): array
     {
         $key = static fn ($v) => mb_substr(preg_replace('/[^\p{L}\p{N}_.:\/#\- &]/u', '', (string) $v), 0, 80);
         $str = static fn ($v, int $n) => mb_substr(trim((string) $v), 0, $n);
@@ -355,16 +360,35 @@ final class RecordLayouts
                     $card[$flag] = true;
                 }
             }
-            if (isset($c['type']) && in_array($c['type'], ['fields', 'text'], true)) {
+            if (!empty($c['accent']) && in_array($c['accent'], self::ACCENTS, true)) {
+                $card['accent'] = $c['accent'];
+            }
+            if (!empty($c['when']) && ($w = self::sanitizeRules($c['when'], $level))) {
+                $card['when'] = $w;
+            }
+            if (isset($c['type']) && in_array($c['type'], ['fields', 'text', 'links'], true)) {
                 $card['type'] = $c['type'];
                 if ($c['type'] === 'fields') {
-                    $card['fields'] = array_values(array_filter(array_map(static fn ($f) => is_string($f) && FieldCatalog::get($f) ? $f : null, array_slice((array) ($c['fields'] ?? []), 0, 60))));
-                    $card['columns'] = in_array((int) ($c['columns'] ?? 2), [1, 2, 3], true) ? (int) $c['columns'] : 2;
+                    $card['fields'] = array_values(array_unique(array_filter(array_map(static fn ($f) => is_string($f) && FieldCatalog::get($f) ? $f : null, array_slice((array) ($c['fields'] ?? []), 0, 60)))));
+                    $card['columns'] = in_array((int) ($c['columns'] ?? 2), [1, 2, 3, 4], true) ? (int) $c['columns'] : 2;
+                    $card['style'] = in_array($c['style'] ?? '', ['grid', 'list', 'highlight'], true) ? $c['style'] : 'grid';
                     if (!empty($c['hide_empty'])) {
                         $card['hide_empty'] = true;
                     }
+                } elseif ($c['type'] === 'links') {
+                    $links = [];
+                    foreach (array_slice((array) ($c['links'] ?? []), 0, 20) as $ln) {
+                        $u = is_array($ln) ? trim((string) ($ln['url'] ?? '')) : '';
+                        // μόνο http(s) ή εσωτερικές διαδρομές
+                        if ($u === '' || !preg_match('~^(https?://[^\s<>"]+|/(?!/)[^\s<>"]*)$~i', $u)) {
+                            continue;
+                        }
+                        $links[] = ['label' => $str($ln['label'] ?? '', 80) ?: mb_substr($u, 0, 80), 'url' => mb_substr($u, 0, 500)];
+                    }
+                    $card['links'] = $links;
                 } else {
                     $card['text'] = $str($c['text'] ?? '', 4000);
+                    $card['tone'] = in_array($c['tone'] ?? '', ['plain', 'info', 'success', 'warning', 'danger'], true) ? $c['tone'] : 'plain';
                 }
                 if (!empty($c['icon']) && in_array($c['icon'], self::TAB_ICONS, true)) {
                     $card['icon'] = $c['icon'];
