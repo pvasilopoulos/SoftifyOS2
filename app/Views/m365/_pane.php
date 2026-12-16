@@ -20,7 +20,8 @@ $act = static fn (string $do, string $ic, string $label, string $extra = '') => 
     . csrf_field() . '<input type="hidden" name="id" value="' . e($id) . '"><input type="hidden" name="folder" value="' . e($folder) . '"><input type="hidden" name="do" value="' . e($do) . '">'
     . '<button class="btn btn-ghost btn-sm btn-icon-only ' . $extra . '" type="submit" title="' . e($label) . '" aria-label="' . e($label) . '">' . icon($ic, 16) . '</button></form>';
 ?>
-<article class="mx-read" data-mx-read="<?= e($id) ?>">
+<?php $ai = !$draft && App\Integrations\Claude::available(); ?>
+<article class="mx-read" data-mx-read="<?= e($id) ?>"<?= $ai ? ' data-ai-mail="' . e(url('/ai/mail')) . '"' : '' ?>>
     <header class="mx-read-bar">
         <a class="btn btn-ghost btn-sm mx-back" href="<?= e(url('/m365/mail', ['folder' => $folder])) ?>" data-mx-close><?= icon('back', 15) ?> <span>Πίσω</span></a>
         <div class="mx-read-actions">
@@ -28,6 +29,9 @@ $act = static fn (string $do, string $ic, string $label, string $extra = '') => 
                 <a class="btn btn-ghost btn-sm" href="<?= e(url('/m365/mail/compose', ['reply' => $id])) ?>" title="Απάντηση"><?= icon('reply', 16) ?><span class="mx-lbl"> Απάντηση</span></a>
                 <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e(url('/m365/mail/compose', ['reply' => $id, 'all' => 1])) ?>" title="Απάντηση σε όλους" aria-label="Απάντηση σε όλους"><?= icon('reply-all', 16) ?></a>
                 <a class="btn btn-ghost btn-sm btn-icon-only" href="<?= e(url('/m365/mail/compose', ['forward' => $id])) ?>" title="Προώθηση" aria-label="Προώθηση"><?= icon('forward', 16) ?></a>
+                <?php if ($ai): ?>
+                    <button type="button" class="btn btn-ghost btn-sm ai-btn" data-ai-mail-summary title="Σύνοψη με AI"><?= icon('sparkles', 16) ?><span class="mx-lbl"> Σύνοψη</span></button>
+                <?php endif; ?>
                 <span class="mx-sep"></span>
             <?php endif; ?>
             <?php if ($folder !== 'archive'): ?><?= $act('archive', 'archive', 'Αρχειοθέτηση') ?><?php endif; ?>
@@ -54,6 +58,7 @@ $act = static fn (string $do, string $ic, string $label, string $extra = '') => 
             </div>
             <time class="muted small" datetime="<?= e($when) ?>" title="<?= e($when ? date('d/m/Y H:i', strtotime($when)) : '') ?>"><?= e($when ? date('d/m/Y H:i', strtotime($when)) : '') ?></time>
         </div>
+        <?php if ($ai): ?><div class="ai-mail-out" data-ai-out hidden aria-live="polite"></div><?php endif; ?>
 
         <?php if ($crm): ?>
             <div class="mx-crm-card">
@@ -98,6 +103,9 @@ $act = static fn (string $do, string $ic, string $label, string $extra = '') => 
             <input type="hidden" name="pane" value="1">
             <?= ms_avatar((string) (App\Core\Auth::user()['name'] ?? ''), 'me', 'sm') ?>
             <textarea name="body" rows="1" class="input" placeholder="Γρήγορη απάντηση…" title="Απάντηση σε <?= e($fromName) ?>" aria-label="Γρήγορη απάντηση" required data-mx-autogrow></textarea>
+            <?php if ($ai): ?>
+                <button type="button" class="btn btn-ghost btn-sm btn-icon-only ai-btn" data-ai-draft title="Πρόταση απάντησης με AI (ό,τι γράψετε γίνεται οδηγία)" aria-label="Πρόταση απάντησης με AI"><?= icon('sparkles', 16) ?></button>
+            <?php endif; ?>
             <button class="btn btn-primary btn-sm" type="submit" title="Αποστολή (Ctrl+Enter)"><?= icon('send', 15) ?><span class="mx-lbl"> Αποστολή</span></button>
         </form>
     <?php endif; ?>

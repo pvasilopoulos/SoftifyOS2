@@ -53,7 +53,13 @@ $back = $reply ? url('/m365/mail', ['id' => $original['id']]) : url('/m365/mail'
         <div class="mx-editor">
             <textarea id="body" name="body" rows="14" <?= $mode === 'forward' ? '' : 'required' ?> placeholder="<?= $mode === 'forward' ? 'Προσθέστε ένα σημείωμα (προαιρετικό)…' : 'Γράψτε το μήνυμά σας…' ?>" aria-label="Μήνυμα" <?= $reply && $mode !== 'forward' ? 'autofocus' : '' ?> data-mx-body><?= e(old('body')) ?></textarea>
             <?= field_error('body') ?>
-            <div class="mx-editor-tools" data-ai-compose hidden></div>
+            <?php if ($reply && $mode !== 'forward' && App\Integrations\Claude::available()): ?>
+                <div class="mx-editor-tools ai-compose" data-ai-compose data-ai-mail="<?= e(url('/ai/mail')) ?>" data-ai-id="<?= e($original['id']) ?>">
+                    <?= icon('sparkles', 15) ?>
+                    <input class="input" data-ai-hint maxlength="500" placeholder="Οδηγία για το AI (προαιρετικό), π.χ. «ευγενική άρνηση, προτείνω συνάντηση την Τρίτη»" aria-label="Οδηγία για το AI">
+                    <button type="button" class="btn btn-ghost btn-sm" data-ai-draft><span class="ai-btn-label">Γράψε απάντηση</span></button>
+                </div>
+            <?php endif; ?>
         </div>
 
         <?php if ($reply): ?>
