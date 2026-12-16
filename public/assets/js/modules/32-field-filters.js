@@ -74,5 +74,37 @@
         });
         var clear = bar.querySelector('[data-ff-clear]');
         if (clear) clear.addEventListener('click', function () { window.location.href = urlWithout(null); });
+
+        // Υποβολή των τιμών: η φόρμα έχει πολλά πεδία και κανένα κουμπί υποβολής, άρα το Enter δεν την υποβάλλει μόνο του.
+        // Enter = αναζήτηση· επιλογή σε λίστα/κουτάκι = αναζήτηση· αλλαγή σε κείμενο/αριθμό/ημερομηνία = αναζήτηση όταν η εστίαση φύγει από τα φίλτρα.
+        var form = bar.closest('form');
+        if (!form) return;
+        var isValue = function (el) { return el && el.name && el.name.indexOf('ff[') === 0 && el.closest('.ff-field'); };
+        var dirty = false;
+        var submit = function () {
+            dirty = false;
+            var p = form.querySelector('[name="page"]');
+            if (p) p.disabled = true;
+            if (form.requestSubmit) form.requestSubmit(); else form.submit();
+        };
+        bar.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && isValue(e.target) && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); submit(); }
+        });
+        bar.addEventListener('input', function (e) { if (isValue(e.target)) dirty = true; });
+        bar.addEventListener('change', function (e) {
+            var t = e.target;
+            if (!isValue(t)) return;
+            dirty = true;
+            if (t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'radio') submit();
+        });
+        // Το «×» των πεδίων αναζήτησης καθαρίζει και ξαναψάχνει
+        bar.addEventListener('search', function (e) { if (isValue(e.target) && e.target.value === '') submit(); }, true);
+        bar.addEventListener('focusout', function (e) {
+            if (!dirty || !isValue(e.target)) return;
+            setTimeout(function () {
+                var a = document.activeElement;
+                if (dirty && !(a && isValue(a) && bar.contains(a))) submit();
+            }, 0);
+        });
     });
 })();
