@@ -22,10 +22,7 @@ $perPage = (int) ($page['perPage'] ?? 25);
             <?php endforeach; ?>
         </div>
         <?php if (can('crm.customize')): ?>
-            <?php if (can('crm.customize')): ?><a class="btn btn-ghost btn-icon-only" href="<?= url('/crm/list-views', ['entity' => 'companies']) ?>" title="Ρυθμίσεις ευρετηρίου" aria-label="Ρυθμίσεις ευρετηρίου"><?= icon('settings', 16) ?></a><?php endif; ?>
-        <?php endif; ?>
-        <?php if (can('crm.companies.edit') && App\Integrations\Registry::available()): ?>
-            <a class="btn btn-ghost" href="<?= url('/crm/registry/bulk') . ($filtersActive ? '?' . e(http_build_query(array_intersect_key($_GET, array_flip(['q', 'owner', 'industry', 'city', 'tag', 'ff'])))) : '') ?>" title="Μαζική ενημέρωση από ΑΑΔΕ & ΓΕΜΗ των πελατών που ταιριάζουν στα φίλτρα"><?= icon('refresh', 16) ?> ΑΑΔΕ / ΓΕΜΗ</a>
+            <a class="btn btn-ghost btn-icon-only" href="<?= url('/crm/list-views', ['entity' => 'companies']) ?>" title="Ρυθμίσεις ευρετηρίου" aria-label="Ρυθμίσεις ευρετηρίου"><?= icon('settings', 16) ?></a>
         <?php endif; ?>
         <?php if (App\Integrations\Claude::available()): ?>
             <a class="btn btn-ghost" href="<?= url('/ai/search') ?>" title="Αναζήτηση πελατών με SoftiAI (φυσική γλώσσα)" aria-label="Αναζήτηση πελατών με SoftiAI"><?= icon('sparkles', 16) ?> AI</a>

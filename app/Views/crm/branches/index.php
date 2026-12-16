@@ -60,7 +60,7 @@ $filtersActive = array_filter(array_intersect_key($_GET, array_flip(['q', 'city'
     </div>
     <div class="actions">
         <?php if (can('crm.customize')): ?>
-            <?php if (can('crm.customize')): ?><a class="btn btn-ghost btn-icon-only" href="<?= url('/crm/list-views', ['entity' => 'branches']) ?>" title="Ρυθμίσεις ευρετηρίου" aria-label="Ρυθμίσεις ευρετηρίου"><?= icon('settings', 16) ?></a><?php endif; ?>
+            <a class="btn btn-ghost btn-icon-only" href="<?= url('/crm/list-views', ['entity' => 'branches']) ?>" title="Ρυθμίσεις ευρετηρίου" aria-label="Ρυθμίσεις ευρετηρίου"><?= icon('settings', 16) ?></a>
         <?php endif; ?>
     </div>
 </div>

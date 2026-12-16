@@ -65,6 +65,10 @@ final class MenuBuilder
                 ['/crm/products', 'package', 'Προϊόντα', 'crm.products.view'],
                 ['/crm/reports', 'bar-chart', 'Αναφορές', 'crm.reports.view'],
             ] : [],
+            // Μαζικές εργασίες στο παρασκήνιο
+            'Εργασίες' => $crm && \App\Integrations\Registry::available() ? [
+                ['/crm/registry/bulk', 'refresh', 'Ενημέρωση ΑΑΔΕ / ΓΕΜΗ', 'crm.companies.edit'],
+            ] : [],
             // Οι ρυθμίσεις οργανισμού / CRM / τιμολόγησης ανοίγουν από το κέντρο ρυθμίσεων (/settings) — βλ. settingsPages()
             'Πλατφόρμα' => [
                 ['/tenants', 'globe', 'Οργανισμοί', 'tenants.view'],
@@ -77,7 +81,7 @@ final class MenuBuilder
                 ['/settings', 'settings', 'Ρυθμίσεις', null],
             ],
         ];
-        $navGroupIcons = ['Γενικά' => 'home', 'CRM' => 'trending', 'Οργανισμός' => 'briefcase', 'Πλατφόρμα' => 'globe', 'Σύστημα' => 'settings'];
+        $navGroupIcons = ['Γενικά' => 'home', 'CRM' => 'trending', 'Εργασίες' => 'zap', 'Οργανισμός' => 'briefcase', 'Πλατφόρμα' => 'globe', 'Σύστημα' => 'settings'];
         return [$nav, $navGroupIcons];
     }
 

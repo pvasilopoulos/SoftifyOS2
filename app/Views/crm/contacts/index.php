@@ -13,7 +13,7 @@ $filtersActive = array_filter(array_intersect_key($_GET, array_flip(['q', 'owner
     </div>
     <div class="actions">
         <?php if (can('crm.customize')): ?>
-            <?php if (can('crm.customize')): ?><a class="btn btn-ghost" href="<?= url('/crm/list-views', ['entity' => 'contacts']) ?>" title="Ρυθμίσεις ευρετηρίου" aria-label="Ρυθμίσεις ευρετηρίου"><?= icon('settings', 16) ?></a><?php endif; ?>
+            <a class="btn btn-ghost" href="<?= url('/crm/list-views', ['entity' => 'contacts']) ?>" title="Ρυθμίσεις ευρετηρίου" aria-label="Ρυθμίσεις ευρετηρίου"><?= icon('settings', 16) ?></a>
         <?php endif; ?>
         <?php if (can('crm.contacts.import')): ?>
             <a class="btn btn-ghost" href="<?= url('/crm/contacts/import') ?>"><?= icon('upload', 16) ?> Εισαγωγή</a>
