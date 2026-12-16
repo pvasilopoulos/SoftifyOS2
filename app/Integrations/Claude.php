@@ -20,6 +20,7 @@ final class Claude
     public const API = 'https://api.anthropic.com/v1/messages';
     public const VERSION = '2026-10-21';
     public const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+    public const BINDING_BETA = 'thinking-binding-controls-2026-08-01';
 
     public const MODELS = [
         'claude-opus-5-5'   => 'Claude Opus 5.5 — η καλύτερη ποιότητα (προτείνεται)',
@@ -141,9 +142,16 @@ final class Claude
             'anthropic-version: ' . self::VERSION,
         ];
         // Αν οι φίλτρα ασφαλείας αρνηθούν το αίτημα, ο server το ξανατρέχει σε άλλο μοντέλο (όχι για Haiku)
+        $betas = [];
         if ($model !== 'claude-haiku-5-5') {
             $body['fallbacks'] = 'default';
-            $headers[] = 'anthropic-beta: ' . self::FALLBACK_BETA;
+            $betas[] = self::FALLBACK_BETA;
+        }
+        if (isset($body['thinking']['block_binding'])) {
+            $betas[] = self::BINDING_BETA;
+        }
+        if ($betas) {
+            $headers[] = 'anthropic-beta: ' . implode(',', $betas);
         }
 
         $ch = curl_init(self::API);

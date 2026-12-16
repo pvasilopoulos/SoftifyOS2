@@ -56,7 +56,9 @@ final class Copilot
                         'max_tokens'    => 16000,
                         'system'        => [['type' => 'text', 'text' => self::system(), 'cache_control' => ['type' => 'ephemeral']]],
                         'tools'         => $tools->definitions(),
-                        'messages'      => $messages,
+                        'messages'      => self::wire($messages),
+                        // Αν το ιστορικό διαφέρει από αυτό που είδε το μοντέλο, πετιούνται μόνο τα μπλοκ σκέψης αντί για σφάλμα
+                        'thinking'      => ['type' => 'adaptive', 'block_binding' => ['prefix_mismatch_behavior' => 'drop_block']],
                         'output_config' => ['effort' => 'medium'],
                     ];
                     if ($last) {
@@ -172,6 +174,26 @@ final class Copilot
             $out[array_key_last($out)]['proposals'] = array_values(array_filter($proposals, static fn ($p) => ($p['status'] ?? '') === 'pending'));
         }
         return $out;
+    }
+
+    /**
+     * Το ιστορικό όπως το επέστρεψε το API. Το json_decode σε πίνακες κάνει το κενό αντικείμενο {} σε [],
+     * οπότε το input ενός tool_use χωρίς παραμέτρους πρέπει να ξαναγίνει αντικείμενο, αλλιώς το API
+     * βλέπει αλλαγμένο ιστορικό και απορρίπτει τα μπλοκ σκέψης που ακολουθούν.
+     */
+    private static function wire(array $messages): array
+    {
+        foreach ($messages as $i => $m) {
+            if (!is_array($m['content'] ?? null)) {
+                continue;
+            }
+            foreach ($m['content'] as $j => $b) {
+                if (is_array($b) && in_array($b['type'] ?? '', ['tool_use', 'server_tool_use'], true) && (($b['input'] ?? []) === [])) {
+                    $messages[$i]['content'][$j]['input'] = new \stdClass();
+                }
+            }
+        }
+        return $messages;
     }
 
     // ------------------------------------------------------------------
