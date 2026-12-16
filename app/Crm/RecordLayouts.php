@@ -33,7 +33,7 @@ final class RecordLayouts
     public const OPS = ['eq' => '=', 'ne' => '≠', 'contains' => 'περιέχει', 'empty' => 'είναι κενό', 'filled' => 'δεν είναι κενό', 'gt' => '>', 'lt' => '<'];
     public const RATIOS = [2 => ['1-1', '2-1', '1-2', '3-1', '1-3'], 3 => ['1-1-1', '2-1-1', '1-2-1', '1-1-2']];
     public const ACCENTS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#64748b'];
-    public const TAB_ICONS = ['grid', 'list', 'star', 'building', 'users', 'user', 'target', 'check-square', 'file', 'receipt', 'paperclip', 'clock', 'map-pin', 'calendar', 'dollar', 'layers', 'sparkles', 'flag', 'zap', 'eye', 'briefcase', 'activity', 'settings', 'image', 'mail', 'call', 'note', 'pin', 'link', 'alert'];
+    public const TAB_ICONS = ['grid', 'list', 'star', 'building', 'users', 'user', 'target', 'check-square', 'file', 'receipt', 'paperclip', 'clock', 'map-pin', 'calendar', 'dollar', 'layers', 'sparkles', 'flag', 'zap', 'eye', 'briefcase', 'activity', 'settings', 'image', 'mail', 'call', 'note', 'pin', 'link', 'alert', 'code'];
 
     private static array $cache = [];
 
@@ -250,11 +250,13 @@ final class RecordLayouts
         $fields = [];
         $values = [];
         $raw = [];
+        $texts = [];
         if ($level) {
             foreach (FieldCatalog::fields($level) as $k => $f) {
                 $fields[] = ['key' => $k, 'label' => $f['label'], 'cf' => $f['cf'] !== null];
                 $values[$k] = FieldCatalog::display($f, $row, $cfValues);
                 $raw[$k] = FieldCatalog::raw($f, $row, $cfValues);
+                $texts[$k] = $values[$k] === '<span class="muted">—</span>' ? '' : trim(html_entity_decode(strip_tags($values[$k]), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
             }
         }
         $choice = SavedViews::prefs($entity, 'layout')['choice'] ?? 'auto';
@@ -289,6 +291,8 @@ final class RecordLayouts
             'fields'    => $fields,
             'values'    => $values,
             'raw'       => $raw,
+            'texts'     => $texts,
+            'vars'      => ['user.name' => (string) (\App\Core\Auth::user()['name'] ?? ''), 'today' => date('d/m/Y'), 'record.url' => (string) strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?')],
             'accents'   => self::ACCENTS,
             'icons'     => self::TAB_ICONS,
             'ops'       => self::OPS,
@@ -376,7 +380,7 @@ final class RecordLayouts
             if (!empty($c['when']) && ($w = self::sanitizeRules($c['when'], $level))) {
                 $card['when'] = $w;
             }
-            if (isset($c['type']) && in_array($c['type'], ['fields', 'text', 'links', 'related'], true)) {
+            if (isset($c['type']) && in_array($c['type'], ['fields', 'text', 'links', 'related', 'html'], true)) {
                 $card['type'] = $c['type'];
                 if ($c['type'] === 'fields') {
                     $card['fields'] = array_values(array_unique(array_filter(array_map(static fn ($f) => is_string($f) && FieldCatalog::get($f) ? $f : null, array_slice((array) ($c['fields'] ?? []), 0, 60)))));
@@ -393,6 +397,11 @@ final class RecordLayouts
                     $card['rel'] = $c['rel'];
                     $card['filter'] = isset($rel[2][$c['filter'] ?? '']) ? $c['filter'] : array_key_first($rel[2]);
                     $card['limit'] = max(3, min(50, (int) ($c['limit'] ?? 10)));
+                } elseif ($c['type'] === 'html') {
+                    $card['html'] = HtmlSanitizer::clean((string) ($c['html'] ?? ''));
+                    if (!empty($c['bare'])) {
+                        $card['bare'] = true;
+                    }
                 } elseif ($c['type'] === 'links') {
                     $links = [];
                     foreach (array_slice((array) ($c['links'] ?? []), 0, 20) as $ln) {

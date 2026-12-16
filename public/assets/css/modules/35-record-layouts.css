@@ -342,3 +342,31 @@
     .rl-panel[data-rl-ratio] { grid-template-columns: 1fr; }
     .rl-tm-acts button { width: 28px; height: 28px; }
 }
+
+/* ---- ενότητα HTML */
+.rl-html { overflow-wrap: anywhere; }
+.rl-html > :first-child { margin-top: 0; }
+.rl-html > :last-child { margin-bottom: 0; }
+.rl-html img { max-width: 100%; height: auto; }
+.rl-html table { max-width: 100%; }
+.rl-html a:not(.btn) { color: var(--primary); }
+.rl-html pre { overflow: auto; }
+.rl-bare { background: none !important; border: 0 !important; box-shadow: none !important; }
+.rl-bare > .card-header { display: none; }
+.rl-bare > .card-body { padding: 0; }
+.rl-editing .rl-bare { outline: 1px dashed var(--border); outline-offset: 4px; border-radius: 12px; }
+.rl-editing .rl-bare > .card-header { display: flex; }
+.rl-modal .modal-box.rl-wide { max-width: 1120px; width: calc(100vw - 32px); }
+.rl-html-ed { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 10px; }
+.rl-html-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+.rl-html-tools select { width: auto; max-width: 220px; }
+.rl-html-fmt { font-size: 12.5px; color: var(--text-2); }
+.rl-code { font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; font-size: 12.5px; line-height: 1.55; tab-size: 2; resize: vertical; min-height: 300px; white-space: pre; }
+.rl-html-src .help code, .rl-html-prev .help code { font-size: 11.5px; }
+.rl-html-prev .label { display: block; margin-bottom: 8px; }
+.rl-html-prev-box { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 16px; min-height: 300px; max-height: 60vh; overflow: auto; }
+.rl-html-prev [data-stripped] { color: var(--warning, #b45309); }
+@media (max-width: 860px) {
+    .rl-html-ed { grid-template-columns: 1fr; }
+    .rl-code, .rl-html-prev-box { min-height: 180px; }
+}

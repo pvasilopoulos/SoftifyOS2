@@ -187,7 +187,7 @@
         fillCard(el, c);
         return el;
     }
-    const TYPE_META = { fields: ['Πεδία', 'list'], text: ['Σημείωση', 'file'], links: ['Σύνδεσμοι', 'paperclip'], related: ['Σχετικές εγγραφές', 'layers'] };
+    const TYPE_META = { fields: ['Πεδία', 'list'], text: ['Σημείωση', 'file'], links: ['Σύνδεσμοι', 'paperclip'], related: ['Σχετικές εγγραφές', 'layers'], html: ['HTML', 'code'] };
     const relOf = (k) => (B.rels || []).find((r) => r.key === k);
     const relCache = {};
     function loadRelated(el, c) {
@@ -225,6 +225,114 @@
         });
         return out.map((x) => (Array.isArray(x) ? `<ul>${x.map((li) => `<li>${li}</li>`).join('')}</ul>` : (x ? `<p>${x}</p>` : ''))).join('');
     }
+    // ---- ενότητα HTML: μεταβλητές {{πεδίο}} (κείμενο) / {{{πεδίο}}} (με μορφοποίηση) και καθάρισμα (ίδιοι κανόνες με το App\Crm\HtmlSanitizer)
+    const H_TAGS = {
+        div: [], span: [], p: [], br: [], hr: [], strong: [], b: [], em: [], i: [], u: [], s: [], small: [], mark: [], sub: [], sup: [], abbr: [], time: ['datetime'],
+        h1: [], h2: [], h3: [], h4: [], h5: [], h6: [], ul: [], ol: ['start'], li: [], dl: [], dt: [], dd: [],
+        table: [], thead: [], tbody: [], tfoot: [], tr: [], caption: [], th: ['colspan', 'rowspan', 'align', 'width'], td: ['colspan', 'rowspan', 'align', 'width'],
+        a: ['href', 'target'], img: ['src', 'alt', 'width', 'height'], blockquote: [], pre: [], code: [], figure: [], figcaption: [],
+        section: [], header: [], footer: [], article: [], details: ['open'], summary: [],
+    };
+    const H_DROP = new Set(['script', 'style', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'form', 'input', 'button', 'textarea', 'select', 'option',
+        'svg', 'math', 'template', 'noscript', 'link', 'meta', 'base', 'head', 'title', 'audio', 'video', 'source', 'canvas', 'dialog']);
+    function htmlUrl(u, img) {
+        u = String(u || '').trim();
+        if (!u) return false;
+        if (/^tel:[0-9+()\-\s]+$/i.test(u)) return !img;
+        if (/[\x00-\x20<>"'\\]/.test(u)) return false;
+        if (/^(https?:\/\/|\/(?!\/))/i.test(u)) return true;
+        if (img) return /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=]+$/i.test(u);
+        return /^(mailto:\S+|#[\w-]*)$/i.test(u);
+    }
+    function htmlStyle(css) {
+        return String(css || '').split(';').map((d) => {
+            const i = d.indexOf(':');
+            if (i < 0) return '';
+            const p = d.slice(0, i).trim().toLowerCase();
+            const v = d.slice(i + 1).trim();
+            if (!/^-?[a-z][a-z-]{0,40}$/.test(p) || !v || v.length > 300) return '';
+            if (/(url\s*\(|expression|javascript|vbscript|@import|behavior|binding|\\|<|>|\/\*)/i.test(v)) return '';
+            if (p === 'position' && !['relative', 'static', 'sticky'].includes(v.toLowerCase())) return '';
+            if (['behavior', '-moz-binding', 'content'].includes(p)) return '';
+            return `${p}: ${v}`;
+        }).filter(Boolean).join('; ');
+    }
+    function htmlWalk(node) {
+        Array.from(node.childNodes).forEach((ch) => {
+            if (ch.nodeType === 3) return;
+            if (ch.nodeType !== 1) { ch.remove(); return; }
+            const tag = ch.localName;
+            if (H_DROP.has(tag) || ch.namespaceURI !== 'http://www.w3.org/1999/xhtml') { ch.remove(); return; }
+            if (!Object.prototype.hasOwnProperty.call(H_TAGS, tag)) { htmlWalk(ch); ch.replaceWith(...ch.childNodes); return; }
+            const allowed = ['class', 'style', 'title', ...H_TAGS[tag]];
+            Array.from(ch.attributes).forEach((a) => {
+                const n = a.name.toLowerCase();
+                let v = a.value;
+                let keep = allowed.includes(n);
+                if (keep && n === 'style') { v = htmlStyle(v); keep = !!v; }
+                else if (keep && n === 'href') keep = htmlUrl(v, false);
+                else if (keep && n === 'src') keep = htmlUrl(v, true);
+                else if (keep && n === 'target') v = '_blank';
+                else if (keep && ['colspan', 'rowspan', 'start', 'width', 'height'].includes(n)) keep = /^\d{1,4}%?$/.test(v.trim());
+                else if (keep && n === 'align') keep = ['left', 'right', 'center'].includes(v.toLowerCase());
+                else if (keep && n === 'class') { v = v.replace(/[^\w\- ]/g, '').trim(); keep = !!v; }
+                ch.removeAttribute(a.name);
+                if (keep) ch.setAttribute(n, v.slice(0, 2000));
+            });
+            if (tag === 'a' && ch.getAttribute('target') === '_blank') ch.setAttribute('rel', 'noopener noreferrer');
+            htmlWalk(ch);
+        });
+    }
+    function cleanHtml(html) {
+        const t = document.createElement('template');
+        t.innerHTML = String(html || '').slice(0, 20000);
+        htmlWalk(t.content);
+        const d = document.createElement('div');
+        d.appendChild(t.content);
+        return d.innerHTML;
+    }
+    const varText = (k) => {
+        if (B.texts && Object.prototype.hasOwnProperty.call(B.texts, k)) return B.texts[k];
+        if (B.vars && Object.prototype.hasOwnProperty.call(B.vars, k)) return B.vars[k];
+        return '';
+    };
+    function fillVars(html) {
+        return String(html || '')
+            .replace(/\{\{\{\s*([a-z0-9_.]+)\s*\}\}\}/gi, (m, k) => (B.values && Object.prototype.hasOwnProperty.call(B.values, k) && !isEmptyVal(B.values[k]) ? B.values[k] : esc(varText(k))))
+            .replace(/\{\{\s*([a-z0-9_.]+)\s*\}\}/gi, (m, k) => esc(varText(k)));
+    }
+    const renderHtml = (src) => cleanHtml(fillVars(src));
+    function htmlTemplates() {
+        const fs = B.fields.slice(0, 6);
+        const f1 = fs[0] ? fs[0].key : 'user.name';
+        const f2 = fs[1] ? fs[1].key : 'today';
+        return [
+            ['Κάρτα με επικεφαλίδα', `<div style="display: flex; gap: 14px; align-items: center">
+  <div style="width: 46px; height: 46px; border-radius: 12px; background: #eef2ff; color: #4f46e5; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700">★</div>
+  <div>
+    <h3 style="margin: 0">{{${f1}}}</h3>
+    <p class="muted" style="margin: 2px 0 0">{{${f2}}}</p>
+  </div>
+</div>`],
+            ['Πίνακας στοιχείων', `<table style="width: 100%; border-collapse: collapse">
+${(fs.length ? fs : [{ key: 'user.name', label: 'Χρήστης' }, { key: 'today', label: 'Σήμερα' }]).map((x) => `  <tr><th align="left" style="padding: 6px 8px; border-bottom: 1px solid #e5e7eb; color: #64748b; font-weight: 500">${esc(x.label)}</th><td style="padding: 6px 8px; border-bottom: 1px solid #e5e7eb">{{{${x.key}}}}</td></tr>`).join('\n')}
+</table>`],
+            ['Banner ειδοποίησης', `<div style="padding: 14px 16px; border-radius: 12px; background: linear-gradient(90deg, #fef3c7, #fde68a); color: #78350f">
+  <strong>Προσοχή:</strong> ελέγξτε τα στοιχεία πριν από κάθε νέα προσφορά.
+  <small style="display: block; margin-top: 4px; opacity: .8">Ενημερώθηκε από {{user.name}} · {{today}}</small>
+</div>`],
+            ['Κουμπιά ενεργειών', `<p style="margin: 0 0 10px">Γρήγορες ενέργειες για <strong>{{${f1}}}</strong>:</p>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+  <a class="btn btn-primary btn-sm" href="/crm/deals">Ευκαιρίες</a>
+  <a class="btn btn-ghost btn-sm" href="/crm/activities">Δραστηριότητες</a>
+  <a class="btn btn-ghost btn-sm" href="/crm/quotes">Προσφορές</a>
+</div>`],
+            ['Δύο στήλες', `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px">
+  <div><h4 style="margin: 0 0 6px">Αριστερά</h4><p style="margin: 0">Κείμενο…</p></div>
+  <div><h4 style="margin: 0 0 6px">Δεξιά</h4><p style="margin: 0">Κείμενο…</p></div>
+</div>`],
+        ];
+    }
     function fillCard(el, c) {
         el._def = c;
         const title = c.title || (TYPE_META[c.type] || TYPE_META.text)[0];
@@ -242,6 +350,8 @@
             body = items ? `<dl class="rl-fields rl-fields-${c.columns || 2} rl-fs-${style}">${items}</dl>` : `<p class="muted small">${(c.fields || []).length ? 'Όλα τα πεδία είναι κενά.' : 'Δεν επιλέχθηκαν πεδία.'}</p>`;
         } else if (c.type === 'related') {
             body = '';
+        } else if (c.type === 'html') {
+            body = `<div class="rl-html">${renderHtml(c.html) || '<p class="muted small">Κενή ενότητα HTML.</p>'}</div>`;
         } else if (c.type === 'links') {
             const ls = (c.links || []).filter((l) => safeUrl(l.url));
             body = ls.length ? `<ul class="rl-links">${ls.map((l) => `<li><a href="${esc(l.url)}"${/^https?:/i.test(l.url) ? ' target="_blank" rel="noopener"' : ''}>${icon(/^https?:/i.test(l.url) ? 'paperclip' : 'layers')}<span>${esc(l.label || l.url)}</span></a></li>`).join('')}</ul>` : '<p class="muted small">Δεν υπάρχουν σύνδεσμοι.</p>';
@@ -250,6 +360,7 @@
         }
         const ric = c.type === 'related' && relOf(c.rel) ? relOf(c.rel).icon : null;
         el.innerHTML = `<div class="card-header"><h3>${icon(c.icon || ric || (TYPE_META[c.type] || TYPE_META.text)[1])} ${esc(title)}${c.type === 'related' ? ' <span class="count rl-rel-count"></span>' : ''}</h3></div><div class="card-body">${body}</div>`;
+        el.classList.toggle('rl-bare', c.type === 'html' && !!c.bare);
         if (c.type === 'related') loadRelated(el, c);
     }
     // χρώμα και συνθήκη εμφάνισης (για όλες τις ενότητες)
@@ -1208,7 +1319,7 @@ ${commonHtml(c._meta || {})}
         const type = card ? card.dataset.rlType : (hasFields ? 'fields' : 'text');
         const hidden = cards().filter((c) => c.classList.contains('rl-is-hidden'));
         const rels = B.rels || [];
-        const types = [...(hasFields ? [['fields', 'list', 'Πεδία']] : []), ...(rels.length ? [['related', 'layers', 'Σχετικές']] : []), ['text', 'file', 'Κείμενο'], ['links', 'paperclip', 'Σύνδεσμοι']];
+        const types = [...(hasFields ? [['fields', 'list', 'Πεδία']] : []), ...(rels.length ? [['related', 'layers', 'Σχετικές']] : []), ['text', 'file', 'Κείμενο'], ['links', 'paperclip', 'Σύνδεσμοι'], ['html', 'code', 'HTML']];
         const sel = (def.fields || []).filter((k) => B.fields.some((x) => x.key === k));
         const lab = (k) => (B.fields.find((x) => x.key === k) || {}).label || k;
         const seg = (name, opts, cur) => `<div class="rl-seg">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}"${String(cur) === String(v) ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
@@ -1240,6 +1351,21 @@ ${card ? '' : `<div class="rl-seg rl-seg-lg rl-types">${types.map(([k, ic, l]) =
   <div class="field"><span class="label">Πόσες γραμμές</span>${seg('limit', [[5, '5'], [10, '10'], [20, '20'], [50, '50']], def.limit || 10)}</div>
   <p class="help">Η λίστα ακολουθεί τα δικαιώματα του κάθε χρήστη: βλέπει μόνο ό,τι θα έβλεπε και στις λίστες.</p>
 </div>
+<div data-pane="html" hidden>
+  <div class="rl-html-ed">
+    <div class="rl-html-src">
+      <div class="rl-html-tools">
+        <select class="input input-sm" data-tpl><option value="">Πρότυπα…</option>${htmlTemplates().map(([l], i) => `<option value="${i}">${esc(l)}</option>`).join('')}</select>
+        <select class="input input-sm" data-var><option value="">+ Μεταβλητή…</option>${B.fields.length ? `<optgroup label="Πεδία εγγραφής">${B.fields.map((x) => `<option value="${esc(x.key)}">${esc(x.label)}</option>`).join('')}</optgroup>` : ''}<optgroup label="Γενικά"><option value="user.name">Όνομα χρήστη</option><option value="today">Σημερινή ημερομηνία</option><option value="record.url">Διεύθυνση εγγραφής</option></optgroup></select>
+        <label class="check rl-html-fmt" title="Με μορφοποίηση: π.χ. χρωματιστές ετικέτες, συνδέσμους email/τηλεφώνου"><input type="checkbox" data-fmt> <span>μορφοποιημένη</span></label>
+      </div>
+      <textarea class="input rl-code" name="html" rows="16" maxlength="20000" spellcheck="false" placeholder="<h3>{{…}}</h3>">${esc(def.html || '')}</textarea>
+      <p class="help"><code>{{πεδίο}}</code> = η τιμή ως κείμενο · <code>{{{πεδίο}}}</code> = με μορφοποίηση. Scripts, iframes, φόρμες και <code>on…=</code> αφαιρούνται αυτόματα.</p>
+    </div>
+    <div class="rl-html-prev"><span class="label">Προεπισκόπηση <small class="muted">με τα στοιχεία αυτής της εγγραφής</small></span><div class="rl-html-prev-box"><div class="rl-html" data-prev></div></div><p class="help" data-stripped hidden></p></div>
+  </div>
+  <label class="check"><input type="checkbox" name="bare"${def.bare ? ' checked' : ''}> <span><strong>Χωρίς πλαίσιο και τίτλο</strong>, π.χ. για banner</span></label>
+</div>
 <div data-pane="links" hidden>
   <div data-links>${(def.links && def.links.length ? def.links : [{}]).map(linkRow).join('')}</div>
   <button type="button" class="btn btn-ghost btn-sm" data-ladd>${I.plus} Σύνδεσμος</button>
@@ -1268,6 +1394,40 @@ ${card ? '' : `<div class="rl-seg rl-seg-lg rl-types">${types.map(([k, ic, l]) =
                 fs0.innerHTML = Object.entries(r.filters).map(([k, l]) => `<option value="${k}"${def.rel === r.key && def.filter === k ? ' selected' : ''}>${esc(l)}</option>`).join('');
             };
             if (relSel) { fillFilters(); relSel.addEventListener('change', fillFilters); }
+            const code = f.elements.namedItem('html');
+            const prev = f.querySelector('[data-prev]');
+            const stripped = f.querySelector('[data-stripped]');
+            let pt = 0;
+            const drawPrev = () => {
+                prev.innerHTML = renderHtml(code.value) || '<p class="muted small">Γράψτε HTML ή διαλέξτε πρότυπο.</p>';
+                // πόσα στοιχεία αφαιρέθηκαν (για να ξέρει ο χρήστης γιατί κάτι δεν φαίνεται)
+                const t = document.createElement('template'); t.innerHTML = code.value;
+                const before = t.content.querySelectorAll('*').length;
+                const t2 = document.createElement('template'); t2.innerHTML = cleanHtml(code.value);
+                const lost = before - t2.content.querySelectorAll('*').length;
+                stripped.hidden = lost <= 0;
+                stripped.textContent = lost > 0 ? `${lost} στοιχεία δεν επιτρέπονται και δεν θα εμφανιστούν (π.χ. script, iframe, φόρμες).` : '';
+            };
+            code.addEventListener('input', () => { clearTimeout(pt); pt = setTimeout(drawPrev, 120); });
+            code.addEventListener('keydown', (e) => {
+                if (e.key !== 'Tab' || e.shiftKey) return;
+                e.preventDefault();
+                code.setRangeText('  ', code.selectionStart, code.selectionEnd, 'end');
+                drawPrev();
+            });
+            const insertAtCursor = (txt) => { code.focus(); code.setRangeText(txt, code.selectionStart, code.selectionEnd, 'end'); drawPrev(); };
+            f.querySelector('[data-var]').addEventListener('change', (e) => {
+                const k = e.target.value; e.target.value = '';
+                if (k) insertAtCursor(f.querySelector('[data-fmt]').checked && B.fields.some((x) => x.key === k) ? `{{{${k}}}}` : `{{${k}}}`);
+            });
+            f.querySelector('[data-tpl]').addEventListener('change', (e) => {
+                const i = e.target.value; e.target.value = '';
+                if (i === '') return;
+                if (code.value.trim() && !window.confirm('Να αντικατασταθεί το τρέχον HTML με το πρότυπο;')) return;
+                code.value = htmlTemplates()[Number(i)][1];
+                drawPrev();
+            });
+            drawPrev();
             f.addEventListener('click', (e) => {
                 const b = e.target.closest('button');
                 if (!b) return;
@@ -1282,6 +1442,7 @@ ${card ? '' : `<div class="rl-seg rl-seg-lg rl-types">${types.map(([k, ic, l]) =
                 const t = card ? type : ((f.querySelector('input[name=type]:checked') || {}).value || type);
                 f.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== t; });
                 f.querySelectorAll('[data-not-restore]').forEach((p) => { p.hidden = t === 'restore'; });
+                f.classList.toggle('rl-wide', t === 'html');
                 return t;
             };
             f.addEventListener('change', (e) => { if (e.target.name === 'type') panes(); });
@@ -1306,6 +1467,11 @@ ${card ? '' : `<div class="rl-seg rl-seg-lg rl-types">${types.map(([k, ic, l]) =
                 } else if (t === 'fields') {
                     if (!sel.length) { err(f, 'Επιλέξτε τουλάχιστον ένα πεδίο.'); return; }
                     d = { type: 'fields', title, fields: sel.slice(), columns: Number(radio('columns', 2)), style: radio('style', 'grid'), hide_empty: f.elements.namedItem('hide_empty').checked };
+                } else if (t === 'html') {
+                    const src = f.elements.namedItem('html').value;
+                    if (!src.trim()) { err(f, 'Γράψτε HTML ή διαλέξτε πρότυπο.'); return; }
+                    if (src.length > 20000) { err(f, 'Το HTML ξεπερνά τους 20.000 χαρακτήρες.'); return; }
+                    d = { type: 'html', title, html: src, bare: f.elements.namedItem('bare').checked };
                 } else if (t === 'links') {
                     const links = Array.from(f.querySelectorAll('.rl-link-row')).map((r) => ({ label: r.querySelector('[name=ll]').value.trim(), url: r.querySelector('[name=lu]').value.trim() })).filter((l) => l.url);
                     const bad = links.find((l) => !safeUrl(l.url));
