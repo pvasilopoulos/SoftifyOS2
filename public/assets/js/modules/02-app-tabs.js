@@ -9,7 +9,8 @@
 (function () {
     'use strict';
     var P = (window.APP && APP.navPrefs) || null;
-    if (!P) return;
+    // προεπισκόπηση μέσα σε iframe (π.χ. διάταξη σε κινητό): δεν αγγίζει τις καρτέλες του χρήστη
+    if (!P || window.self !== window.top) return;
 
     var RECORD_RE = /\/(crm\/(contacts|companies|branches|deals|quotes|invoices|products|activities)|users|roles|tenants)\/\d+(?:[/?#]|$)/;
     var NOT_RECORD_RE = /\/(edit|print|pdf|export|delete)(?:[/?#]|$)/;

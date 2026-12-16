@@ -3,6 +3,7 @@ $name = trim($c['first_name'] . ' ' . $c['last_name']);
 $openDeals = array_filter($deals, static fn ($d) => $d['status'] === 'open');
 $wonTotal = array_sum(array_map(static fn ($d) => $d['status'] === 'won' ? (float) $d['amount'] : 0, $deals));
 ?>
+<?= partial('crm/record_layouts/_boot', ['entity' => 'contact', 'row' => $c + ['name' => $name, 'company_name' => $company['name'] ?? null], 'cfValues' => $cfValues ?? []]) ?>
 <div class="page-header">
     <div>
         <a class="back-link" href="<?= url('/crm/contacts') ?>"><?= icon('back', 14) ?> Επαφές</a>
@@ -61,7 +62,7 @@ $wonTotal = array_sum(array_map(static fn ($d) => $d['status'] === 'won' ? (floa
 </div>
 
 <div class="grid grid-1-2">
-    <div class="stack">
+    <div class="stack" data-rl-zone="info" data-rl-zone-label="Αριστερή στήλη">
         <div class="card">
             <div class="card-header"><h3>Στοιχεία</h3></div>
             <div class="card-body">

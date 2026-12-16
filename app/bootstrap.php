@@ -24,7 +24,8 @@ if (!is_file($configFile)) {
 App\Core\App::boot(require $configFile);
 
 if (PHP_SAPI !== 'cli') {
-    header('X-Frame-Options: DENY');
+    // Μόνο η προεπισκόπηση κινητού του επεξεργαστή διατάξεων ενσωματώνεται, και μόνο από την ίδια εφαρμογή
+    header('X-Frame-Options: ' . (isset($_GET['rl_frame']) ? 'SAMEORIGIN' : 'DENY'));
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: camera=(), microphone=(), geolocation=()');

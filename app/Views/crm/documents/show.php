@@ -42,6 +42,7 @@ $dateGr = static fn (?string $x) => $x ? format_date($x, 'd/m/Y') : '—';
 $orgInitial = mb_strtoupper(mb_substr($org['company_name'] ?: 'S', 0, 1));
 $overdueDays = (!$isQuote && $st === 'overdue' && $d['due_date']) ? (int) floor((strtotime(date('Y-m-d')) - strtotime($d['due_date'])) / 86400) : 0;
 ?>
+<?= partial('crm/record_layouts/_boot', ['entity' => $type, 'row' => $d]) ?>
 <div class="page-header no-print">
     <div>
         <a class="back-link" href="<?= url($base) ?>"><?= icon('back', 14) ?> <?= $isQuote ? 'Προσφορές' : 'Τιμολόγια' ?></a>
@@ -232,7 +233,7 @@ $overdueDays = (!$isQuote && $st === 'overdue' && $d['due_date']) ? (int) floor(
     </div>
 
     <!-- ============================================================ Πλαϊνό panel -->
-    <aside class="doc-side no-print">
+    <aside class="doc-side no-print" data-rl-zone="side" data-rl-zone-label="Πλαϊνή στήλη">
         <div class="card doc-status-card">
             <div class="card-body">
                 <div class="doc-status-top">

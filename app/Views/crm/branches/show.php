@@ -4,6 +4,7 @@ $address = trim(implode(', ', array_filter([$b['address'], trim(($b['postal_code
 $branchOps = ops_effective($b);
 $hasBranchOps = (bool) array_filter($branchOps, static fn ($o) => $o['value'] !== null && $o['value'] !== '');
 ?>
+<?= partial('crm/record_layouts/_boot', ['entity' => 'branch', 'row' => $b, 'cfValues' => $cfValues ?? []]) ?>
 <div class="page-header">
     <div class="breadcrumbs">
         <a class="back-link" href="<?= url('/crm/companies') ?>"><?= icon('back', 14) ?> Πελάτες</a>
@@ -76,7 +77,7 @@ $fmtArea = static fn ($a) => $a !== null ? e(number_el($a, (float) $a == floor((
 </div>
 
 <div class="grid grid-3-1 mt">
-    <div class="stack">
+    <div class="stack" data-rl-zone="main" data-rl-zone-label="Κύρια στήλη">
     <div class="card" id="spaces">
         <div class="card-header">
             <h3><?= icon('layers', 16) ?> Χώροι <span class="count"><?= count($spaces) ?></span></h3>
@@ -188,7 +189,7 @@ $fmtArea = static fn ($a) => $a !== null ? e(number_el($a, (float) $a == floor((
     <?php endif; ?>
     </div>
 
-    <div class="stack">
+    <div class="stack" data-rl-zone="side" data-rl-zone-label="Πλαϊνή στήλη">
         <div class="card">
             <div class="card-header"><h3>Στοιχεία</h3></div>
             <dl class="kv card-body">

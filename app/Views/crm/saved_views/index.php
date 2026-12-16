@@ -19,6 +19,7 @@ $titles = ['tenant' => ['Οργανισμού', 'Τις βλέπουν όλοι 
         <p class="subtitle">Αποθηκευμένες προβολές (στήλες, φίλτρα, ταξινόμηση) ανά οργανισμό, ρόλο και χρήστη</p>
     </div>
     <div class="actions">
+        <a class="btn btn-ghost" href="<?= url('/crm/record-layouts') ?>"><?= icon('layout', 16) ?> Διατάξεις σελίδας</a>
         <a class="btn btn-ghost" href="<?= url('/crm/list-views', ['entity' => $entity]) ?>"><?= icon('columns', 16) ?> Ρυθμίσεις ευρετηρίων</a>
         <a class="btn btn-primary" href="<?= url($def['url'], ['sv' => 0]) ?>"><?= icon($def['icon'], 16) ?> Άνοιγμα λίστας</a>
     </div>

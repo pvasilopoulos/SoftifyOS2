@@ -28,6 +28,7 @@ $vatLine = implode(' · ', array_filter([$co['vat_number'] ? 'ΑΦΜ ' . $co['va
     </div>
 </div>
 
+<?= partial('crm/record_layouts/_boot', ['entity' => 'company', 'row' => $co, 'cfValues' => $cfValues ?? []]) ?>
 <section class="co-hero card">
     <div class="co-hero-top">
         <span class="company-avatar xl" style="--c:<?= e(avatar_color($co['name'])) ?>"><?= e(initials($co['name'])) ?></span>
@@ -47,7 +48,7 @@ $vatLine = implode(' · ', array_filter([$co['vat_number'] ? 'ΑΦΜ ' . $co['va
                 <?php if ($owner): ?><span class="owner-chip" title="Υπεύθυνος"><?= avatar($owner, 'avatar-xs') ?><?= e($owner['name']) ?></span><?php endif; ?>
             </p>
         </div>
-        <div class="co-hero-actions">
+        <div class="co-hero-actions" data-rl-actions>
             <?php if (can('crm.deals.create')): ?>
                 <a class="btn btn-primary" href="<?= url('/crm/deals/create', ['company_id' => $cid]) ?>"><?= icon('target', 16) ?> <span>Νέα ευκαιρία</span></a>
             <?php endif; ?>
@@ -85,7 +86,7 @@ $vatLine = implode(' · ', array_filter([$co['vat_number'] ? 'ΑΦΜ ' . $co['va
         </div>
     <?php endif; ?>
 
-    <div class="co-kpis">
+    <div class="co-kpis" data-rl-kpis>
         <?php if (can('crm.deals.view')): ?>
             <button type="button" class="co-kpi" data-co-go="deals"><span>Ανοιχτές ευκαιρίες</span><strong><?= e(money_short($openValue)) ?></strong><small><?= count($openDeals) ?> ευκαιρίες</small></button>
             <button type="button" class="co-kpi" data-co-go="deals"><span>Κερδισμένα</span><strong class="text-success"><?= e(money_short($wonTotal)) ?></strong><small><?= count(array_filter($deals, static fn ($d) => $d['status'] === 'won')) ?> ευκαιρίες</small></button>
@@ -101,8 +102,9 @@ $vatLine = implode(' · ', array_filter([$co['vat_number'] ? 'ΑΦΜ ' . $co['va
     </div>
 </section>
 
+<div data-rl-zone="top" data-rl-zone-label="Επάνω μέρος (κάτω από την κεφαλίδα)" class="stack rl-top">
 <?php if (App\Integrations\Claude::available()): ?>
-    <div class="card ai-card" data-ai-company="<?= (int) $cid ?>" data-ai-url="<?= e(url('/ai/company/' . (int) $cid)) ?>" data-ai-activity="<?= e(url('/crm/activities')) ?>">
+    <div class="card ai-card" data-rl-card="softiai" data-rl-name="SoftiAI" data-ai-company="<?= (int) $cid ?>" data-ai-url="<?= e(url('/ai/company/' . (int) $cid)) ?>" data-ai-activity="<?= e(url('/crm/activities')) ?>">
         <div class="ai-card-head">
             <span class="ai-badge"><?= icon('sparkles', 15) ?> SoftiAI</span>
             <div class="ai-card-actions">
@@ -113,6 +115,7 @@ $vatLine = implode(' · ', array_filter([$co['vat_number'] ? 'ΑΦΜ ' . $co['va
         <div class="ai-card-out" data-ai-out hidden aria-live="polite"></div>
     </div>
 <?php endif; ?>
+</div>
 
 <div class="co-body">
     <div class="tabs co-tabs" data-tabs>
@@ -127,7 +130,7 @@ $vatLine = implode(' · ', array_filter([$co['vat_number'] ? 'ΑΦΜ ' . $co['va
     </div>
 
     <div data-panel="overview" class="co-overview">
-        <div class="co-col">
+        <div class="co-col" data-rl-zone="overview.main">
             <div class="card">
                 <div class="card-header"><h3><?= icon('building', 16) ?> Στοιχεία επιχείρησης</h3><?php if ($canEdit): ?><a class="btn btn-ghost btn-sm" href="<?= url("/crm/companies/{$cid}/edit") ?>"><?= icon('edit', 14) ?> Αλλαγή</a><?php endif; ?></div>
                 <div class="card-body">
@@ -198,7 +201,7 @@ $vatLine = implode(' · ', array_filter([$co['vat_number'] ? 'ΑΦΜ ' . $co['va
             <?php endif; ?>
         </div>
 
-        <div class="co-col co-side">
+        <div class="co-col co-side" data-rl-zone="overview.side">
             <?php if ($acts !== null): ?>
                 <div class="card">
                     <div class="card-header"><h3><?= icon('check-square', 16) ?> Επόμενα βήματα</h3><button type="button" class="link-btn" data-co-go="activity">Όλες →</button></div>

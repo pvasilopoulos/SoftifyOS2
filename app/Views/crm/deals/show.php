@@ -15,6 +15,7 @@ $contactName = $contact ? trim($contact['first_name'] . ' ' . $contact['last_nam
 $overdue = $status === 'open' && $d['expected_close'] && $d['expected_close'] < date('Y-m-d');
 $links = ['deal_id' => $did, 'contact_id' => $d['contact_id'], 'company_id' => $d['company_id']];
 ?>
+<?= partial('crm/record_layouts/_boot', ['entity' => 'deal', 'row' => $d, 'cfValues' => $cfValues ?? []]) ?>
 <div class="page-header">
     <div>
         <a class="back-link" href="<?= url('/crm/deals', ['pipeline' => $d['pipeline_id']]) ?>"><?= icon('back', 14) ?> Ευκαιρίες<?= $pipeline ? ' · ' . e($pipeline['name']) : '' ?></a>
@@ -122,7 +123,7 @@ $links = ['deal_id' => $did, 'contact_id' => $d['contact_id'], 'company_id' => $
 </div>
 
 <div class="grid grid-1-2">
-    <div class="stack">
+    <div class="stack" data-rl-zone="info" data-rl-zone-label="Αριστερή στήλη">
         <div class="card">
             <div class="card-header"><h3>Στοιχεία</h3></div>
             <div class="card-body">
