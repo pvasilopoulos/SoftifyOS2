@@ -46,16 +46,20 @@ $directory = [
         ['/crm/billing/settings#fields', 'columns', 'Πεδία προσφορών & τιμολογίων', 'Δικά σας πεδία στα έγγραφα.', 'crm.billing.customize', 'custom fields πεδία'],
         ['/crm/billing/settings#permissions', 'key', 'Δικαιώματα τιμολόγησης', 'Τι μπορεί να κάνει κάθε ρόλος σε προσφορές και τιμολόγια.', 'crm.billing.customize', 'ρόλοι δικαιώματα έκδοση ακύρωση'],
     ] : [],
+    // Designer: ό,τι αλλάζει την εμφάνιση και τη συμπεριφορά των σελίδων
+    'Designer' => $hasTenant ? [
+        ['/crm/settings#fields', 'list', 'Δικά σας πεδία', 'Επιπλέον πεδία για πελάτες, υποκαταστήματα, χώρους, επαφές και ευκαιρίες.', 'crm.customize', 'custom fields πεδία φόρμες'],
+        ['/crm/record-layouts', 'layout', 'Διατάξεις σελίδας', 'Καρτέλες, ενότητες και πεδία της σελίδας κάθε εγγραφής ανά οργανισμό, ρόλο, χρήστη· κανόνες αυτόματης επιλογής.', 'crm.customize', 'layouts διάταξη καρτέλες tabs ενότητες σελίδα εγγραφής πελάτη'],
+        ['/crm/action-buttons', 'zap', 'Κουμπιά ενεργειών', 'Δικά σας κουμπιά στις εγγραφές: σύνδεσμοι, εργασίες, αλλαγή πεδίων, webhooks, αυτοματισμοί, ενέργειες PHP από το repository.', 'crm.customize', 'buttons κουμπιά ενέργειες actions webhook php javascript custom'],
+        ['/crm/saved-views', 'layers', 'Προβολές λίστας', 'Αποθηκευμένες προβολές (στήλες, φίλτρα, ταξινόμηση) ανά οργανισμό, ρόλο, χρήστη· κλείδωμα και προεπιλογές.', 'crm.customize', 'saved views προβολές λίστες φίλτρα κοινές'],
+        ['/crm/navigation', 'external', 'Πλοήγηση & καρτέλες', 'Καρτέλες εφαρμογής και πώς ανοίγουν οι εγγραφές.', 'crm.customize', 'tabs νέα καρτέλα σύνδεσμοι'],
+    ] : [],
     'CRM' => $hasTenant ? [
         ['/crm/settings#pipelines', 'columns', 'Pipelines & στάδια', 'Στάδια πωλήσεων, πιθανότητες και προεπιλεγμένο pipeline.', 'crm.customize', 'ευκαιρίες πωλήσεις kanban'],
-        ['/crm/settings#fields', 'list', 'Δικά σας πεδία', 'Επιπλέον πεδία για πελάτες, υποκαταστήματα, χώρους, επαφές και ευκαιρίες.', 'crm.customize', 'custom fields πεδία φόρμες'],
         ['/crm/settings#lists', 'filter', 'Λίστες τιμών', 'Πηγές, κλάδοι, λόγοι απώλειας, τύποι χώρων, νομοί, αμοιβολόγια, status on going και εξορμήσεις.', 'crm.customize', 'dropdown επιλογές κλάδος πηγή νομός αμοιβολόγιο status εξόρμηση'],
         ['/crm/settings#tags', 'tag', 'Ετικέτες', 'Χρώματα, μετονομασία και συγχώνευση ετικετών.', 'crm.customize', 'tags'],
         ['/crm/settings#teams', 'users', 'Ομάδες πωλήσεων', 'Ομάδες και μέλη για ορατότητα και αναφορές.', 'crm.customize', 'teams'],
         ['/crm/search-settings', 'search', 'Αναζήτηση πελάτη', 'Πού και πώς ψάχνει το πεδίο «Πελάτης»: πελάτες, υποκαταστήματα, χώροι, πεδία, Greeklish.', 'crm.customize', 'αναζήτηση lookup διακριτικός τίτλος υποκατάστημα χώρος greeklish'],
-        ['/crm/saved-views', 'layers', 'Προβολές λίστας', 'Αποθηκευμένες προβολές (στήλες, φίλτρα, ταξινόμηση) ανά οργανισμό, ρόλο, χρήστη· κλείδωμα και προεπιλογές.', 'crm.customize', 'saved views προβολές λίστες φίλτρα κοινές'],
-        ['/crm/record-layouts', 'layout', 'Διατάξεις σελίδας', 'Καρτέλες, ενότητες και πεδία της σελίδας κάθε εγγραφής ανά οργανισμό, ρόλο, χρήστη· κανόνες αυτόματης επιλογής.', 'crm.customize', 'layouts διάταξη καρτέλες tabs ενότητες σελίδα εγγραφής πελάτη'],
-        ['/crm/navigation', 'external', 'Πλοήγηση & καρτέλες', 'Καρτέλες εφαρμογής και πώς ανοίγουν οι εγγραφές.', 'crm.customize', 'tabs νέα καρτέλα σύνδεσμοι'],
         ['/crm/automations', 'zap', 'Αυτοματισμοί', 'Κανόνες που εκτελούνται σε γεγονότα του CRM.', 'crm.automations.manage', 'workflow κανόνες'],
     ] : [],
     // Ευρετήρια & φίλτρα: δικό τους μενού, μία σελίδα ανά λίστα
@@ -90,7 +94,7 @@ $directory = [
         ['/profile#api', 'key', 'API tokens', 'Προσωπικά tokens για το REST API.', 'api.access', 'token'],
     ],
 ];
-$dirIcons = ['Οργανισμός' => 'briefcase', 'Τιμολόγηση' => 'receipt', 'CRM' => 'trending', 'Ευρετήρια & φίλτρα' => 'columns', 'Πλατφόρμα' => 'globe', 'Ενσωματώσεις' => 'link', 'Ο λογαριασμός μου' => 'user'];
+$dirIcons = ['Οργανισμός' => 'briefcase', 'Τιμολόγηση' => 'receipt', 'Designer' => 'layout', 'CRM' => 'trending', 'Ευρετήρια & φίλτρα' => 'columns', 'Πλατφόρμα' => 'globe', 'Ενσωματώσεις' => 'link', 'Ο λογαριασμός μου' => 'user'];
 $allowed = static fn ($perm) => !$perm || (is_array($perm) ? can_any($perm) : can($perm));
 foreach ($directory as $g => $items) {
     $directory[$g] = array_values(array_filter($items, static fn ($i) => $allowed($i[4])));
@@ -130,20 +134,43 @@ $modCount = count(array_filter(array_keys($defaults), static fn ($k) => (string)
 
 <div class="st-layout">
     <nav class="st-nav" aria-label="Ενότητες ρυθμίσεων" data-st-nav>
+        <div class="st-nav-tools" data-st-navtools>
+            <div class="st-nav-filter"><?= icon('filter', 14) ?><input type="search" placeholder="Φίλτρο μενού…" aria-label="Φίλτρο μενού" data-st-navq autocomplete="off"></div>
+            <button type="button" class="st-nav-tool" data-st-all="collapse" title="Σύμπτυξη όλων"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m7 20 5-5 5 5M7 4l5 5 5-5"/></svg></button>
+            <button type="button" class="st-nav-tool" data-st-all="expand" title="Ανάπτυξη όλων"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg></button>
+        </div>
+        <div class="st-nav-group st-nav-extra" data-st-favs hidden>
+            <span class="st-nav-title"><?= icon('star', 12) ?> Αγαπημένα</span>
+            <div class="st-nav-subs" data-st-favlist></div>
+        </div>
+        <div class="st-nav-group st-nav-extra" data-st-recent hidden>
+            <span class="st-nav-title"><?= icon('clock', 12) ?> Πρόσφατα</span>
+            <div class="st-nav-subs" data-st-recentlist></div>
+        </div>
         <?php foreach ($directory as $g => $items): ?>
-            <div class="st-nav-group">
-                <a href="#<?= $slug($g) ?>" class="st-nav-head" data-st-link="<?= $slug($g) ?>"><?= icon($dirIcons[$g] ?? 'grid', 16) ?><span><?= e($g) ?></span><b class="st-nav-count"><?= count($items) ?></b></a>
-                <?php foreach ($items as [$href, $ic, $t]): ?>
-                    <a href="<?= url($href) ?>" class="st-nav-sub" data-st-page title="<?= e($t) ?>"><span><?= e($t) ?></span></a>
-                <?php endforeach; ?>
+            <div class="st-nav-group" data-st-group="<?= $slug($g) ?>">
+                <div class="st-nav-row">
+                    <a href="#<?= $slug($g) ?>" class="st-nav-head" data-st-link="<?= $slug($g) ?>"><?= icon($dirIcons[$g] ?? 'grid', 16) ?><span><?= e($g) ?></span><b class="st-nav-count"><?= count($items) ?></b></a>
+                    <button type="button" class="st-nav-tog" data-st-tog aria-expanded="true" aria-label="Σύμπτυξη/ανάπτυξη «<?= e($g) ?>»"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>
+                </div>
+                <div class="st-nav-subs" data-st-subs>
+                    <?php foreach ($items as [$href, $ic, $t]): ?>
+                        <a href="<?= url($href) ?>" class="st-nav-sub" data-st-page data-st-key="<?= e($href) ?>" data-st-icon="<?= e($ic) ?>" title="<?= e($t) ?>"><span class="st-nav-ic"><?= icon($ic, 14) ?></span><span><?= e($t) ?></span><span class="st-nav-star" data-st-star role="button" title="Αγαπημένο"><?= icon('star', 13) ?></span></a>
+                    <?php endforeach; ?>
+                </div>
             </div>
         <?php endforeach; ?>
         <?php if ($sections): ?>
-            <div class="st-nav-group">
-                <span class="st-nav-title">Σύστημα</span>
+            <div class="st-nav-group" data-st-group="system">
+                <div class="st-nav-row">
+                    <span class="st-nav-title">Σύστημα</span>
+                    <button type="button" class="st-nav-tog" data-st-tog aria-expanded="true" aria-label="Σύμπτυξη/ανάπτυξη «Σύστημα»"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button>
+                </div>
+                <div class="st-nav-subs" data-st-subs>
                 <?php foreach ($sections as $id => [$ic, $label]): ?>
                     <a href="#<?= $id ?>" data-st-link="<?= $id ?>"><?= icon($ic, 16) ?><span><?= e($label) ?></span><?php if ($id === 'overview'): ?><b class="st-nav-score st-score-<?= $score >= 85 ? 'ok' : ($score >= 60 ? 'warn' : 'bad') ?>"><?= $score ?></b><?php endif; ?></a>
                 <?php endforeach; ?>
+                </div>
             </div>
         <?php endif; ?>
     </nav>

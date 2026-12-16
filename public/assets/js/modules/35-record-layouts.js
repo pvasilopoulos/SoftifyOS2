@@ -354,7 +354,7 @@
         fillCard(el, c);
         return el;
     }
-    const TYPE_META = { fields: ['Πεδία', 'list'], text: ['Σημείωση', 'file'], links: ['Σύνδεσμοι', 'paperclip'], related: ['Σχετικές εγγραφές', 'layers'], html: ['HTML', 'code'] };
+    const TYPE_META = { fields: ['Πεδία', 'list'], text: ['Σημείωση', 'file'], links: ['Σύνδεσμοι', 'paperclip'], related: ['Σχετικές εγγραφές', 'layers'], html: ['HTML', 'code'], actions: ['Κουμπιά ενεργειών', 'zap'] };
     const relOf = (k) => (B.rels || []).find((r) => r.key === k);
     const relCache = {};
     function loadRelated(el, c) {
@@ -519,6 +519,8 @@ ${(fs.length ? fs : [{ key: 'user.name', label: 'Χρήστης' }, { key: 'toda
             body = '';
         } else if (c.type === 'html') {
             body = `<div class="rl-html">${renderHtml(c.html) || '<p class="muted small">Κενή ενότητα HTML.</p>'}</div>`;
+        } else if (c.type === 'actions') {
+            body = `<div class="ab-slot ab-slot-${c.layout === 'stack' ? 'stack' : 'row'}" data-ab-slot="${esc((c.buttons || []).join(','))}"></div>`;
         } else if (c.type === 'links') {
             const ls = (c.links || []).filter((l) => safeUrl(l.url));
             body = ls.length ? `<ul class="rl-links">${ls.map((l) => `<li><a href="${esc(l.url)}"${/^https?:/i.test(l.url) ? ' target="_blank" rel="noopener"' : ''}>${icon(/^https?:/i.test(l.url) ? 'paperclip' : 'layers')}<span>${esc(l.label || l.url)}</span></a></li>`).join('')}</ul>` : '<p class="muted small">Δεν υπάρχουν σύνδεσμοι.</p>';
@@ -529,6 +531,7 @@ ${(fs.length ? fs : [{ key: 'user.name', label: 'Χρήστης' }, { key: 'toda
         el.innerHTML = `<div class="card-header"><h3>${icon(c.icon || ric || (TYPE_META[c.type] || TYPE_META.text)[1])} ${esc(title)}${c.type === 'related' ? ' <span class="count rl-rel-count"></span>' : ''}</h3></div><div class="card-body">${body}</div>`;
         el.classList.toggle('rl-bare', c.type === 'html' && !!c.bare);
         if (c.type === 'related') loadRelated(el, c);
+        if (c.type === 'actions') document.dispatchEvent(new CustomEvent('ab:fill', { detail: el }));
     }
     // χρώμα και συνθήκη εμφάνισης (για όλες τις ενότητες)
     function setMeta(el, m) {
@@ -1407,7 +1410,7 @@ ${B.fields.length ? `<details class="rl-rules"${w ? ' open' : ''}><summary><stro
     function libraryDialog(targetZone) {
         const zs = liveZones();
         const def = targetZone || zonesOfTab(current).find((z) => zs.includes(z)) || zs[0];
-        const types = [...(B.fields.length ? [['fields', 'list', 'Πεδία', 'επιλεγμένα πεδία της εγγραφής']] : []), ...((B.rels || []).length ? [['related', 'layers', 'Σχετικές εγγραφές', 'επαφές, ευκαιρίες, τιμολόγια…']] : []), ['text', 'file', 'Κείμενο', 'σημείωση ή οδηγίες'], ['links', 'paperclip', 'Σύνδεσμοι', 'χρήσιμοι σύνδεσμοι'], ['html', 'code', 'HTML', 'δικό σας σχέδιο']];
+        const types = [...(B.fields.length ? [['fields', 'list', 'Πεδία', 'επιλεγμένα πεδία της εγγραφής']] : []), ...((B.rels || []).length ? [['related', 'layers', 'Σχετικές εγγραφές', 'επαφές, ευκαιρίες, τιμολόγια…']] : []), ['text', 'file', 'Κείμενο', 'σημείωση ή οδηγίες'], ['links', 'paperclip', 'Σύνδεσμοι', 'χρήσιμοι σύνδεσμοι'], ['html', 'code', 'HTML', 'δικό σας σχέδιο'], ['actions', 'zap', 'Κουμπιά', 'κουμπιά ενεργειών']];
         modal(`<h3>${I.layers || I.layout} Βιβλιοθήκη</h3>
 <div class="field"><label>Προσθήκη σε</label><select class="input" name="target">${zs.map((z, i) => `<option value="${i}"${z === def ? ' selected' : ''}>${esc(zoneLabel(z))}</option>`).join('')}</select></div>
 <div class="rl-lib-sec"><span class="label">Νέα ενότητα</span><div class="rl-lib-types">${types.map(([k, ic, l, d]) => `<button type="button" data-lnew="${k}">${icon(ic)}<strong>${l}</strong><small>${d}</small></button>`).join('')}</div></div>
@@ -1595,7 +1598,7 @@ ${commonHtml(c._meta || {})}
         const type = card ? card.dataset.rlType : (preType || (hasFields ? 'fields' : 'text'));
         const hidden = cards().filter((c) => c.classList.contains('rl-is-hidden'));
         const rels = B.rels || [];
-        const types = [...(hasFields ? [['fields', 'list', 'Πεδία']] : []), ...(rels.length ? [['related', 'layers', 'Σχετικές']] : []), ['text', 'file', 'Κείμενο'], ['links', 'paperclip', 'Σύνδεσμοι'], ['html', 'code', 'HTML']];
+        const types = [...(hasFields ? [['fields', 'list', 'Πεδία']] : []), ...(rels.length ? [['related', 'layers', 'Σχετικές']] : []), ['text', 'file', 'Κείμενο'], ['links', 'paperclip', 'Σύνδεσμοι'], ['html', 'code', 'HTML'], ['actions', 'zap', 'Κουμπιά']];
         const sel = (def.fields || []).filter((k) => B.fields.some((x) => x.key === k));
         const lab = (k) => (B.fields.find((x) => x.key === k) || {}).label || k;
         const seg = (name, opts, cur) => `<div class="rl-seg">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}"${String(cur) === String(v) ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
@@ -1641,6 +1644,11 @@ ${card ? '' : `<div class="rl-seg rl-seg-lg rl-types">${types.map(([k, ic, l]) =
     <div class="rl-html-prev"><span class="label">Προεπισκόπηση <small class="muted">με τα στοιχεία αυτής της εγγραφής</small></span><div class="rl-html-prev-box"><div class="rl-html" data-prev></div></div><p class="help" data-stripped hidden></p></div>
   </div>
   <label class="check"><input type="checkbox" name="bare"${def.bare ? ' checked' : ''}> <span><strong>Χωρίς πλαίσιο και τίτλο</strong>, π.χ. για banner</span></label>
+</div>
+<div data-pane="actions" hidden>
+  ${(B.actions || []).length ? `<span class="label">Ποια κουμπιά <small class="muted">(κανένα επιλεγμένο = όλα)</small></span><div class="rl-field-list">${B.actions.map((a) => `<label class="check"><input type="checkbox" name="ab" value="${a.id}"${(def.buttons || []).includes(a.id) ? ' checked' : ''}> <span>${esc(a.name)}</span></label>`).join('')}</div>` : '<p class="muted small">Δεν υπάρχουν ακόμη κουμπιά για αυτόν τον τύπο εγγραφής.</p>'}
+  <div class="field"><span class="label">Διάταξη</span>${seg('ablayout', [['row', 'Σε σειρά'], ['stack', 'Το ένα κάτω από το άλλο']], def.layout || 'row')}</div>
+  <p class="help">Τα κουμπιά φτιάχνονται στις <a href="${esc((window.APP && APP.base) || '')}/crm/action-buttons?entity=${esc(B.entity)}" target="_blank" rel="noopener">Ρυθμίσεις → Κουμπιά ενεργειών</a>. Κάθε χρήστης βλέπει μόνο όσα του επιτρέπονται.</p>
 </div>
 <div data-pane="links" hidden>
   <div data-links>${(def.links && def.links.length ? def.links : [{}]).map(linkRow).join('')}</div>
@@ -1748,6 +1756,8 @@ ${card ? '' : `<div class="rl-seg rl-seg-lg rl-types">${types.map(([k, ic, l]) =
                     if (!src.trim()) { err(f, 'Γράψτε HTML ή διαλέξτε πρότυπο.'); return; }
                     if (src.length > 20000) { err(f, 'Το HTML ξεπερνά τους 20.000 χαρακτήρες.'); return; }
                     d = { type: 'html', title, html: src, bare: f.elements.namedItem('bare').checked };
+                } else if (t === 'actions') {
+                    d = { type: 'actions', title, buttons: Array.from(f.querySelectorAll('input[name=ab]:checked')).map((i) => Number(i.value)), layout: radio('ablayout', 'row') };
                 } else if (t === 'links') {
                     const links = Array.from(f.querySelectorAll('.rl-link-row')).map((r) => ({ label: r.querySelector('[name=ll]').value.trim(), url: r.querySelector('[name=lu]').value.trim() })).filter((l) => l.url);
                     const bad = links.find((l) => !safeUrl(l.url));

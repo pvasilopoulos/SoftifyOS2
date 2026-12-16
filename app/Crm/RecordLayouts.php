@@ -293,6 +293,7 @@ final class RecordLayouts
             'raw'       => $raw,
             'texts'     => $texts,
             'vars'      => ['user.name' => (string) (\App\Core\Auth::user()['name'] ?? ''), 'today' => date('d/m/Y'), 'record.url' => (string) strtok((string) ($_SERVER['REQUEST_URI'] ?? '/'), '?')],
+            'actions'   => ActionButtons::forRecord($entity, $row, $cfValues),
             'accents'   => self::ACCENTS,
             'icons'     => self::TAB_ICONS,
             'ops'       => self::OPS,
@@ -408,7 +409,7 @@ final class RecordLayouts
             if (!empty($c['when']) && ($w = self::sanitizeRules($c['when'], $level))) {
                 $card['when'] = $w;
             }
-            if (isset($c['type']) && in_array($c['type'], ['fields', 'text', 'links', 'related', 'html'], true)) {
+            if (isset($c['type']) && in_array($c['type'], ['fields', 'text', 'links', 'related', 'html', 'actions'], true)) {
                 $card['type'] = $c['type'];
                 if ($c['type'] === 'fields') {
                     $card['fields'] = array_values(array_unique(array_filter(array_map(static fn ($f) => is_string($f) && FieldCatalog::get($f) ? $f : null, array_slice((array) ($c['fields'] ?? []), 0, 60)))));
@@ -430,6 +431,9 @@ final class RecordLayouts
                     if (!empty($c['bare'])) {
                         $card['bare'] = true;
                     }
+                } elseif ($c['type'] === 'actions') {
+                    $card['buttons'] = array_values(array_unique(array_filter(array_map('intval', array_slice((array) ($c['buttons'] ?? []), 0, 30)))));
+                    $card['layout'] = ($c['layout'] ?? '') === 'stack' ? 'stack' : 'row';
                 } elseif ($c['type'] === 'links') {
                     $links = [];
                     foreach (array_slice((array) ($c['links'] ?? []), 0, 20) as $ln) {
