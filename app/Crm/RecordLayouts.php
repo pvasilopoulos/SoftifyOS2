@@ -333,11 +333,39 @@ final class RecordLayouts
             if (!empty($t['hidden'])) {
                 $tab['hidden'] = true;
             }
+            if (!empty($t['removed'])) {
+                $tab['removed'] = true;
+            }
             if (!empty($t['custom'])) {
                 $tab['custom'] = true;
                 $tab['columns'] = in_array((int) ($t['columns'] ?? 1), [1, 2, 3], true) ? (int) $t['columns'] : 1;
                 if (in_array($t['ratio'] ?? '', self::RATIOS[$tab['columns']] ?? [], true)) {
                     $tab['ratio'] = $t['ratio'];
+                }
+                // περιοχές (γραμμές) της καρτέλας, η καθεμία με δικές της στήλες
+                $rows = [];
+                $seenRows = [];
+                foreach (array_slice((array) ($t['rows'] ?? []), 0, 12) as $r) {
+                    if (!is_array($r)) {
+                        continue;
+                    }
+                    $rid = (string) ($r['id'] ?? '');
+                    if (($rid !== '' && !preg_match('/^r[a-z0-9]{1,12}$/', $rid)) || isset($seenRows[$rid])) {
+                        continue;
+                    }
+                    $seenRows[$rid] = true;
+                    $cols = in_array((int) ($r['columns'] ?? 1), [1, 2, 3, 4], true) ? (int) $r['columns'] : 1;
+                    $row = ['id' => $rid, 'columns' => $cols];
+                    if (in_array($r['ratio'] ?? '', self::RATIOS[$cols] ?? [], true)) {
+                        $row['ratio'] = $r['ratio'];
+                    }
+                    if (!empty($r['title'])) {
+                        $row['title'] = $str($r['title'], 80);
+                    }
+                    $rows[] = $row;
+                }
+                if ($rows) {
+                    $tab['rows'] = $rows;
                 }
             }
             if (!empty($t['when']) && ($w = self::sanitizeRules($t['when'], $level))) {
@@ -369,7 +397,7 @@ final class RecordLayouts
             if (!empty($c['title'])) {
                 $card['title'] = $str($c['title'], 80);
             }
-            foreach (['hidden', 'collapsed'] as $flag) {
+            foreach (['hidden', 'collapsed', 'removed'] as $flag) {
                 if (!empty($c[$flag])) {
                     $card[$flag] = true;
                 }

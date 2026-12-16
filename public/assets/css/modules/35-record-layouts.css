@@ -370,3 +370,57 @@
     .rl-html-ed { grid-template-columns: 1fr; }
     .rl-code, .rl-html-prev-box { min-height: 180px; }
 }
+
+/* ---- αφαιρεμένα στοιχεία (επαναφορά από τη Βιβλιοθήκη) */
+.rl-removed { display: none !important; }
+
+/* ---- περιοχές μέσα στις δικές μας καρτέλες */
+.rl-tabbody { display: flex; flex-direction: column; gap: 20px; }
+.rl-tabbody[hidden] { display: none; }
+.rl-region { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.rl-region-title { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+.rl-region-title[hidden] { display: none; }
+.rl-panel.rl-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rl-editing .rl-region { border: 1px dashed var(--border); border-radius: 14px; padding: 10px; background: color-mix(in srgb, var(--surface-2) 40%, transparent); }
+.rl-region-bar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.rl-region-bar > button { width: 28px; height: 28px; border: 0; background: none; border-radius: 7px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.rl-region-bar > button:hover:not(:disabled) { background: var(--surface); color: var(--text); }
+.rl-region-bar > button:disabled { opacity: .35; cursor: default; }
+.rl-region-bar > button.rl-danger:hover:not(:disabled) { color: var(--danger); }
+.rl-region-name { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-size: 13px; color: var(--text-2); }
+.rl-region-name svg { color: var(--muted); }
+.rl-region-name small { color: var(--muted); font-size: 12px; }
+.rl-region-cols { margin-right: 4px; }
+.rl-region-cols button { min-width: 34px !important; padding: 0 6px !important; }
+.rl-mini { display: inline-flex; gap: 2px; width: 22px; height: 12px; }
+.rl-mini i { display: block; border-radius: 2px; background: currentColor; opacity: .55; }
+.rl-region-cols button.is-on .rl-mini i, .rl-add-region button:hover .rl-mini i { opacity: 1; }
+.rl-add-region { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 12px; border: 1px dashed var(--border); border-radius: 14px; color: var(--muted); font-size: 13px; }
+.rl-add-region > span { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
+.rl-add-region button { height: 30px; min-width: 42px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-2); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.rl-add-region button:hover { border-color: var(--primary); color: var(--primary); }
+.rl-add-region button .rl-mini { width: 26px; height: 14px; }
+
+/* ---- Βιβλιοθήκη */
+.rl-lib-sec { margin: 14px 0 0; }
+.rl-lib-sec > .label { display: block; margin-bottom: 8px; }
+.rl-lib-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.rl-lib-types button { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); cursor: pointer; color: var(--text); font: inherit; }
+.rl-lib-types button svg { grid-row: span 2; width: 18px; height: 18px; color: var(--primary); }
+.rl-lib-types button strong { font-size: 13.5px; }
+.rl-lib-types button small { font-size: 11.5px; color: var(--muted); }
+.rl-lib-types button:hover { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.rl-lib-list { display: flex; flex-direction: column; gap: 4px; max-height: 34vh; overflow: auto; }
+.rl-lib-row { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.rl-lib-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rl-lib-row strong { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-lib-row small { font-size: 12px; color: var(--muted); }
+.rl-tm-gone { margin-top: 6px; padding: 8px 10px; border: 1px dashed var(--border); border-radius: 10px; background: none; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.rl-tm-gone:hover { color: var(--primary); border-color: var(--primary); }
+.rl-tm-gone svg { width: 14px; height: 14px; }
+
+@media (max-width: 1100px) { .rl-panel.rl-cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+    .rl-panel.rl-cols-4 { grid-template-columns: 1fr; }
+    .rl-region-cols { display: none; }
+}
