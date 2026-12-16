@@ -1,0 +1,109 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Ai;
+
+/**
+ * Ψεύτικες απαντήσεις του βοηθού για τοπική ανάπτυξη (ai.fake). Μιμείται το Messages API:
+ * στην ερώτηση ζητά ένα εργαλείο με βάση λέξεις-κλειδιά και στο αποτέλεσμα γράφει απάντηση από τα πραγματικά δεδομένα.
+ */
+final class CopilotFake
+{
+    public static function respond(array $messages, array $context): array
+    {
+        $last = end($messages);
+        if (is_string($last['content'])) {
+            $q = mb_strtolower((string) preg_replace('#^<context>.*?</context>\s*#su', '', $last['content']));
+            [$tool, $input] = self::pick($q, $context);
+            return [
+                'stop_reason' => 'tool_use',
+                'usage'       => ['input_tokens' => 0, 'output_tokens' => 0],
+                'content'     => [
+                    ['type' => 'text', 'text' => 'Ψάχνω στα δεδομένα…'],
+                    ['type' => 'tool_use', 'id' => 'toolu_fake_' . bin2hex(random_bytes(4)), 'name' => $tool, 'input' => $input],
+                ],
+            ];
+        }
+        // Αποτέλεσμα εργαλείου → απάντηση
+        $result = $last['content'][0] ?? [];
+        $prev = $messages[count($messages) - 2]['content'] ?? [];
+        $use = array_values(array_filter((array) $prev, static fn ($b) => ($b['type'] ?? '') === 'tool_use'))[0] ?? [];
+        $data = json_decode((string) ($result['content'] ?? ''), true);
+        return [
+            'stop_reason' => 'end_turn',
+            'usage'       => ['input_tokens' => 0, 'output_tokens' => 0],
+            'content'     => [['type' => 'text', 'text' => self::write((string) ($use['name'] ?? ''), is_array($data) ? $data : [], !empty($result['is_error']) ? (string) $result['content'] : null)]],
+        ];
+    }
+
+    private static function pick(string $q, array $ctx): array
+    {
+        $has = static fn (string ...$w) => (bool) array_filter($w, static fn ($x) => str_contains($q, $x));
+        return match (true) {
+            $has('υπενθύμ', 'θύμισέ', 'θυμισε', 'φτιάξε εργασία', 'σημείωσ') => ['propose_activity', [
+                'type' => $has('σημείωσ') ? 'note' : 'task', 'subject' => 'Επικοινωνία για την προσφορά (ψεύτικη πρόταση)',
+                'due_at' => date('Y-m-d', strtotime('+1 day')) . 'T10:00', 'priority' => 'normal',
+            ] + (($ctx['entity_type'] ?? '') === 'company' ? ['company_id' => (int) $ctx['entity_id']] : [])],
+            $has('καταγραφ', 'ποιος άλλαξε', 'ποιος αλλαξε', 'ποιος έκανε', 'συνδέθηκ', 'ιστορικ') => ['search_audit_log', ['days' => 7, 'limit' => 10]
+                + (($ctx['entity_type'] ?? '') && ($ctx['entity_id'] ?? '') ? ['entity_type' => $ctx['entity_type'], 'entity_id' => (string) $ctx['entity_id']] : [])],
+            $has('τιμολόγ', 'τιμολογ', 'ληξιπρόθεσμ', 'απλήρωτ') => ['search_documents', ['type' => 'invoice', 'overdue_only' => $has('ληξιπρ', 'απλήρωτ'), 'limit' => 10]],
+            $has('προσφορ') => ['search_documents', ['type' => 'quote', 'limit' => 10]],
+            $has('πωλήσ', 'πωλησ', 'νούμερ', 'μήνα', 'τζίρο', 'pipeline') => ['sales_overview', ['period' => 'month']],
+            $has('ευκαιρ', 'deal') => ['search_deals', ['status' => 'open', 'sort' => 'amount', 'limit' => 10]],
+            $has('δραστηρ', 'σήμερα', 'εκκρεμ', 'καθυστερ') => ['list_activities', ['when' => $has('καθυστερ') ? 'overdue' : 'all_open', 'mine' => true, 'limit' => 10]],
+            $has('επαφ') => ['search_contacts', ['limit' => 10]],
+            ($ctx['entity_type'] ?? '') === 'company' && !empty($ctx['entity_id']) => ['get_company', ['id' => (int) $ctx['entity_id']]],
+            ($ctx['entity_type'] ?? '') === 'deal' && !empty($ctx['entity_id']) => ['get_deal', ['id' => (int) $ctx['entity_id']]],
+            default => ['search_companies', ['sort' => 'open_value', 'limit' => 8]],
+        };
+    }
+
+    private static function write(string $tool, array $d, ?string $error): string
+    {
+        if ($error !== null || isset($d['error'])) {
+            return 'Δεν μπόρεσα να βρω τα στοιχεία: ' . ($d['error'] ?? $error);
+        }
+        $eur = static fn ($v) => number_format((float) $v, 2, ',', '.') . ' €';
+        $lines = ['*(Δοκιμαστική απάντηση — ψεύτικη λειτουργία AI)*', ''];
+        switch ($tool) {
+            case 'propose_activity':
+                return "Ετοίμασα την εργασία. Πατήστε **Δημιουργία** στην κάρτα για να αποθηκευτεί.";
+            case 'get_company':
+                $c = $d['company'] ?? [];
+                $lines[] = "**[{$c['name']}]({$c['url']})** · " . ($c['city'] ?? '—');
+                $lines[] = '- Επαφές: ' . count($d['contacts'] ?? []);
+                $lines[] = '- Ευκαιρίες: ' . count($d['deals'] ?? []);
+                $lines[] = '- Πρόσφατες δραστηριότητες: ' . count($d['activities'] ?? []);
+                break;
+            case 'get_deal':
+                $x = $d['deal'] ?? [];
+                $lines[] = "**[{$x['title']}]({$x['url']})** — " . ($x['stage'] ?? '') . ', ' . $eur($x['amount'] ?? 0);
+                break;
+            case 'sales_overview':
+                $lines[] = '**Ανοιχτό pipeline ανά στάδιο:**';
+                foreach ($d['open_pipeline_by_stage'] ?? [] as $s) {
+                    $lines[] = "- {$s['stage']}: {$s['deals']} ευκαιρίες, " . $eur($s['amount']);
+                }
+                if (isset($d['invoices'])) {
+                    $lines[] = '';
+                    $lines[] = 'Τιμολογήθηκαν ' . $eur($d['invoices']['invoiced']) . ', εισπράχθηκαν ' . $eur($d['invoices']['collected']) . '.';
+                }
+                break;
+            case 'search_audit_log':
+                $lines[] = "Βρήκα **{$d['total']}** ενέργειες. Οι πιο πρόσφατες:";
+                foreach (array_slice($d['events'] ?? [], 0, 6) as $e) {
+                    $lines[] = '- ' . date('d/m H:i', strtotime($e['created_at'])) . ' · ' . ($e['user'] ?? 'σύστημα') . ' · ' . ($e['description'] ?? $e['action']);
+                }
+                break;
+            default:
+                $list = $d['companies'] ?? $d['deals'] ?? $d['contacts'] ?? $d['activities'] ?? $d['documents'] ?? [];
+                $lines[] = 'Βρήκα **' . ($d['total'] ?? count($list)) . '** αποτελέσματα:';
+                foreach (array_slice($list, 0, 8) as $r) {
+                    $name = $r['name'] ?? $r['title'] ?? $r['subject'] ?? $r['number'] ?? trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''));
+                    $extra = isset($r['amount']) ? ' — ' . $eur($r['amount']) : (isset($r['open_value']) ? ' — ανοιχτά ' . $eur($r['open_value']) : (isset($r['total']) ? ' — ' . $eur($r['total']) : ''));
+                    $lines[] = "- [{$name}]({$r['url']}){$extra}";
+                }
+        }
+        return implode("\n", $lines);
+    }
+}

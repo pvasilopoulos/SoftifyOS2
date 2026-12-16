@@ -60,6 +60,7 @@ $router->post('/permissions/{id}/delete', [PermissionController::class, 'destroy
 
 // ---------------------------------------------------------------- Audit
 $router->get('/audit', [AuditController::class, 'index'], ['auth', 'can:audit.view']);
+$router->post('/audit/ai/analyze', [AuditController::class, 'aiAnalyze'], ['auth', 'can:audit.view', 'can:ai.use']);
 $router->get('/audit/export', [AuditController::class, 'export'], ['auth', 'can:audit.export']);
 
 // ---------------------------------------------------------------- Profile

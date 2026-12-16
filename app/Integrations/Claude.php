@@ -84,11 +84,7 @@ final class Claude
     /** @return array{0: array, 1: array, 2: string} */
     private static function call(string $model, string $system, string $user, array $schema, string $effort): array
     {
-        $key = self::apiKey();
-        if ($key === '') {
-            throw new RuntimeException('Δεν έχει οριστεί κλειδί API για τον AI βοηθό.');
-        }
-        $body = [
+        $res = self::request([
             'model'         => $model,
             'max_tokens'    => 16000,
             'system'        => $system,
@@ -97,48 +93,8 @@ final class Claude
                 'effort' => $effort,
                 'format' => ['type' => 'json_schema', 'schema' => $schema],
             ],
-        ];
-        $headers = [
-            'Content-Type: application/json',
-            'x-api-key: ' . $key,
-            'anthropic-version: ' . self::VERSION,
-        ];
-        // Αν οι φίλτρα ασφαλείας αρνηθούν το αίτημα, ο server το ξανατρέχει σε άλλο μοντέλο (όχι για Haiku)
-        if ($model !== 'claude-haiku-5-5') {
-            $body['fallbacks'] = 'default';
-            $headers[] = 'anthropic-beta: ' . self::FALLBACK_BETA;
-        }
-
-        $ch = curl_init(self::API);
-        curl_setopt_array($ch, [
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => json_encode($body, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            CURLOPT_HTTPHEADER     => $headers,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_TIMEOUT        => 120,
         ]);
-        $raw = curl_exec($ch);
-        $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        $err = curl_error($ch);
-        curl_close($ch);
-        if ($raw === false) {
-            throw new RuntimeException('Δεν υπάρχει σύνδεση με την υπηρεσία AI: ' . $err);
-        }
-        $res = json_decode((string) $raw, true);
-        if ($status >= 400 || !is_array($res)) {
-            $msg = (string) ($res['error']['message'] ?? ('HTTP ' . $status));
-            throw new RuntimeException(match (true) {
-                $status === 401 => 'Το κλειδί API δεν είναι έγκυρο.',
-                $status === 429 => 'Πολλά αιτήματα AI αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο.',
-                $status === 529 || $status >= 500 => 'Η υπηρεσία AI δεν είναι διαθέσιμη προσωρινά.',
-                default => 'Σφάλμα υπηρεσίας AI: ' . mb_substr($msg, 0, 200),
-            });
-        }
-        $usage = [
-            'input_tokens'  => (int) ($res['usage']['input_tokens'] ?? 0),
-            'output_tokens' => (int) ($res['usage']['output_tokens'] ?? 0),
-        ];
+        $usage = self::usage($res);
         $stop = (string) ($res['stop_reason'] ?? '');
         if ($stop === 'refusal') {
             throw new RuntimeException('Το AI αρνήθηκε να απαντήσει σε αυτό το αίτημα.');
@@ -159,7 +115,67 @@ final class Claude
         return [$out, $usage, (string) ($res['model'] ?? $model)];
     }
 
-    private static function log(string $feature, string $model, string $status, array $usage, float $started, ?string $error, ?array $entity): void
+    /** @return array{input_tokens: int, output_tokens: int} */
+    public static function usage(array $res): array
+    {
+        return [
+            'input_tokens'  => (int) ($res['usage']['input_tokens'] ?? 0) + (int) ($res['usage']['cache_read_input_tokens'] ?? 0) + (int) ($res['usage']['cache_creation_input_tokens'] ?? 0),
+            'output_tokens' => (int) ($res['usage']['output_tokens'] ?? 0),
+        ];
+    }
+
+    /**
+     * Ένα αίτημα στο Messages API (χωρίς επεξεργασία της απάντησης). Χρησιμοποιείται και από τον βοηθό με εργαλεία.
+     * Προσθέτει την εφεδρεία μοντέλου σε περίπτωση άρνησης (όχι για Haiku).
+     */
+    public static function request(array $body, int $timeout = 120): array
+    {
+        $key = self::apiKey();
+        if ($key === '') {
+            throw new RuntimeException('Δεν έχει οριστεί κλειδί API για τον AI βοηθό.');
+        }
+        $model = (string) $body['model'];
+        $headers = [
+            'Content-Type: application/json',
+            'x-api-key: ' . $key,
+            'anthropic-version: ' . self::VERSION,
+        ];
+        // Αν οι φίλτρα ασφαλείας αρνηθούν το αίτημα, ο server το ξανατρέχει σε άλλο μοντέλο (όχι για Haiku)
+        if ($model !== 'claude-haiku-5-5') {
+            $body['fallbacks'] = 'default';
+            $headers[] = 'anthropic-beta: ' . self::FALLBACK_BETA;
+        }
+
+        $ch = curl_init(self::API);
+        curl_setopt_array($ch, [
+            CURLOPT_POST           => true,
+            CURLOPT_POSTFIELDS     => json_encode($body, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            CURLOPT_HTTPHEADER     => $headers,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT        => $timeout,
+        ]);
+        $raw = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        if ($raw === false) {
+            throw new RuntimeException('Δεν υπάρχει σύνδεση με την υπηρεσία AI: ' . $err);
+        }
+        $res = json_decode((string) $raw, true);
+        if ($status >= 400 || !is_array($res)) {
+            $msg = (string) ($res['error']['message'] ?? ('HTTP ' . $status));
+            throw new RuntimeException(match (true) {
+                $status === 401 => 'Το κλειδί API δεν είναι έγκυρο.',
+                $status === 429 => 'Πολλά αιτήματα AI αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο.',
+                $status === 529 || $status >= 500 => 'Η υπηρεσία AI δεν είναι διαθέσιμη προσωρινά.',
+                default => 'Σφάλμα υπηρεσίας AI: ' . mb_substr($msg, 0, 200),
+            });
+        }
+        return $res;
+    }
+
+    public static function log(string $feature, string $model, string $status, array $usage, float $started, ?string $error, ?array $entity): void
     {
         try {
             db()->insert('ai_requests', [

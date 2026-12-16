@@ -151,6 +151,12 @@ $toasts = Session::getFlash('_toasts', []);
                 <kbd>Ctrl K</kbd>
             </button>
             <div class="topbar-actions">
+                <?php $__copilot = App\Integrations\Claude::available() && App\Core\Tenant::id(); ?>
+                <?php if ($__copilot): ?>
+                <button class="cp-trigger" data-copilot-open title="Ρώτα το AI (Ctrl J)" aria-label="Ρώτα το AI">
+                    <?= icon('sparkles', 16) ?><span>Ρώτα το AI</span>
+                </button>
+                <?php endif; ?>
                 <button class="btn-icon" data-theme-toggle title="Εναλλαγή θέματος" aria-label="Εναλλαγή θέματος">
                     <span class="theme-light"><?= icon('moon') ?></span>
                     <span class="theme-dark"><?= icon('sun') ?></span>
@@ -265,6 +271,8 @@ $toasts = Session::getFlash('_toasts', []);
 </div>
 
 <div class="toasts" id="toasts"></div>
+
+<?php if (!empty($__copilot)) { require BASE_PATH . '/app/Views/partials/copilot.php'; } ?>
 
 <script>
     window.APP = <?= json_encode([

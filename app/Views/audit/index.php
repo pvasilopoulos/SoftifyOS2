@@ -29,6 +29,20 @@ foreach (['ip' => 'IP', 'request' => 'Αίτημα', 'session' => 'Συνεδρ�
     </div>
 </div>
 
+<?php if (App\Integrations\Claude::available() && App\Core\Tenant::id()): ?>
+<div class="card au-ai" data-au-ai data-url="<?= e(url('/audit/ai/analyze', $g)) ?>">
+    <div class="au-ai-bar">
+        <span class="au-ai-logo"><?= icon('sparkles', 16) ?></span>
+        <form class="au-ai-ask" data-au-ai-ask>
+            <input class="input" name="q" maxlength="500" placeholder="Ρώτα την καταγραφή, π.χ. «ποιος άλλαξε τιμές προϊόντων αυτή την εβδομάδα;»" aria-label="Ερώτηση στην καταγραφή με AI">
+            <button class="btn btn-ghost" type="submit">Ρώτα</button>
+        </form>
+        <button type="button" class="btn ai-btn au-ai-analyze" data-au-ai-analyze><?= icon('sparkles', 15) ?> <?= $hasFilters ? 'Ανάλυση αποτελεσμάτων' : 'Ανάλυση 7 ημερών' ?></button>
+    </div>
+    <div class="au-ai-out" data-au-ai-out hidden></div>
+</div>
+<?php endif; ?>
+
 <?php if ($entityName): ?>
     <div class="au-entity card">
         <?= icon('activity', 18) ?>
