@@ -46,6 +46,7 @@ $address = trim(implode(', ', array_filter([$co['address'], trim(($co['postal_co
                 <?php if (can('crm.contacts.create')): ?><a href="<?= url('/crm/contacts/create', ['company_id' => $cid]) ?>"><?= icon('user', 16) ?> Νέα επαφή</a><?php endif; ?>
                 <?php if (can('crm.quotes.create')): ?><a href="<?= url('/crm/quotes/create', ['company_id' => $cid]) ?>"><?= icon('file', 16) ?> Νέα προσφορά</a><?php endif; ?>
                 <?php if (can('crm.invoices.create')): ?><a href="<?= url('/crm/invoices/create', ['company_id' => $cid]) ?>"><?= icon('receipt', 16) ?> Νέο τιμολόγιο</a><?php endif; ?>
+                <?php if (can('audit.view')): ?><a href="<?= url('/audit', ['entity' => 'company', 'entity_id' => $cid]) ?>"><?= icon('activity', 16) ?> Ιστορικό αλλαγών</a><?php endif; ?>
                 <?php if (can('crm.companies.delete')): ?>
                     <hr>
                     <form method="post" action="<?= url("/crm/companies/{$cid}/delete") ?>">

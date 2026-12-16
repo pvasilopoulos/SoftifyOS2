@@ -202,6 +202,7 @@ final class ContactController extends CrmController
     public function show(string $id): void
     {
         $c = $this->findScoped('crm_contacts', (int) $id);
+        Audit::view('contact', (int) $c['id'], trim($c['first_name'] . ' ' . $c['last_name']));
         $tid = $this->tid();
         $company = $c['company_id'] ? db()->first('SELECT * FROM crm_companies WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL', [$c['company_id'], $tid]) : null;
         $owner = $c['owner_id'] ? db()->first('SELECT id, name, email FROM users WHERE id = ?', [$c['owner_id']]) : null;

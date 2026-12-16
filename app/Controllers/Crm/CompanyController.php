@@ -391,6 +391,7 @@ final class CompanyController extends CrmController
     public function show(string $id): void
     {
         $co = $this->findScoped('crm_companies', (int) $id);
+        Audit::view('company', (int) $co['id'], (string) $co['name']);
         $tid = $this->tid();
         $cid = (int) $co['id'];
         $owner = $co['owner_id'] ? db()->first('SELECT id, name, email FROM users WHERE id = ?', [$co['owner_id']]) : null;

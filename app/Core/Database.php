@@ -63,18 +63,42 @@ final class Database
             implode(', ', array_fill(0, count($data), '?'))
         );
         $this->query($sql, array_values($data));
-        return (int) $this->pdo->lastInsertId();
+        $id = (int) $this->pdo->lastInsertId();
+        if (Audit::watches($table) && ($id || isset($data['id']))) {
+            Audit::captured('insert', $table, [], $data, $id ?: null);
+        }
+        return $id;
     }
 
     public function update(string $table, array $data, string $where, array $params = []): int
     {
+        // Για την καταγραφή ενεργειών: οι τιμές πριν την αλλαγή
+        $before = Audit::watches($table) ? $this->beforeRows($table, $where, $params) : null;
         $set = implode(', ', array_map(static fn ($c) => "`{$c}` = ?", array_keys($data)));
-        return $this->query("UPDATE `{$table}` SET {$set} WHERE {$where}", [...array_values($data), ...$params])->rowCount();
+        $n = $this->query("UPDATE `{$table}` SET {$set} WHERE {$where}", [...array_values($data), ...$params])->rowCount();
+        if ($before) {
+            Audit::captured('update', $table, $before, $data);
+        }
+        return $n;
     }
 
     public function delete(string $table, string $where, array $params = []): int
     {
-        return $this->query("DELETE FROM `{$table}` WHERE {$where}", $params)->rowCount();
+        $before = Audit::watches($table) ? $this->beforeRows($table, $where, $params) : null;
+        $n = $this->query("DELETE FROM `{$table}` WHERE {$where}", $params)->rowCount();
+        if ($before && $n) {
+            Audit::captured('delete', $table, $before);
+        }
+        return $n;
+    }
+
+    private function beforeRows(string $table, string $where, array $params): ?array
+    {
+        try {
+            return $this->all("SELECT * FROM `{$table}` WHERE {$where} LIMIT 301", $params);
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /** Placeholders για IN (...) */
@@ -85,6 +109,7 @@ final class Database
 
     public function transaction(callable $fn): mixed
     {
+        $auditSnapshot = Audit::snapshot();
         $this->pdo->beginTransaction();
         try {
             $result = $fn($this);
@@ -92,6 +117,7 @@ final class Database
             return $result;
         } catch (Throwable $e) {
             $this->pdo->rollBack();
+            Audit::restore($auditSnapshot); // αλλαγές που αναιρέθηκαν δεν καταγράφονται
             throw $e;
         }
     }

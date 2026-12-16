@@ -66,6 +66,7 @@ $links = ['deal_id' => $did, 'contact_id' => $d['contact_id'], 'company_id' => $
             <div class="dropdown-menu">
                 <?php if (can('crm.quotes.create')): ?><a href="<?= url('/crm/quotes/create', ['deal_id' => $did]) ?>"><?= icon('file', 16) ?> Νέα προσφορά</a><?php endif; ?>
                 <?php if (can('crm.invoices.create')): ?><a href="<?= url('/crm/invoices/create', ['deal_id' => $did]) ?>"><?= icon('receipt', 16) ?> Νέο τιμολόγιο</a><?php endif; ?>
+                <?php if (can('audit.view')): ?><a href="<?= url('/audit', ['entity' => 'deal', 'entity_id' => $did]) ?>"><?= icon('activity', 16) ?> Ιστορικό αλλαγών</a><?php endif; ?>
                 <a href="<?= url('/crm/deals', ['pipeline' => $d['pipeline_id']]) ?>"><?= icon('columns', 16) ?> Προβολή στον πίνακα</a>
                 <?php if (can('crm.deals.delete')): ?>
                     <hr>

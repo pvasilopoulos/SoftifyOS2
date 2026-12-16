@@ -39,6 +39,7 @@ $wonTotal = array_sum(array_map(static fn ($d) => $d['status'] === 'won' ? (floa
             <div class="dropdown-menu">
                 <?php if (can('crm.quotes.create')): ?><a href="<?= url('/crm/quotes/create', ['contact_id' => $c['id'], 'company_id' => $c['company_id']]) ?>"><?= icon('file', 16) ?> Νέα προσφορά</a><?php endif; ?>
                 <?php if (can('crm.invoices.create')): ?><a href="<?= url('/crm/invoices/create', ['contact_id' => $c['id'], 'company_id' => $c['company_id']]) ?>"><?= icon('receipt', 16) ?> Νέο τιμολόγιο</a><?php endif; ?>
+                <?php if (can('audit.view')): ?><a href="<?= url('/audit', ['entity' => 'contact', 'entity_id' => $c['id']]) ?>"><?= icon('activity', 16) ?> Ιστορικό αλλαγών</a><?php endif; ?>
                 <?php if (can('crm.contacts.delete')): ?>
                     <hr>
                     <form method="post" action="<?= url("/crm/contacts/{$c['id']}/delete") ?>">

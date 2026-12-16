@@ -418,6 +418,7 @@ final class DealController extends CrmController
     public function show(string $id): void
     {
         $d = $this->findScoped('crm_deals', (int) $id);
+        Audit::view('deal', (int) $d['id'], (string) $d['title']);
         $tid = $this->tid();
         $did = (int) $d['id'];
         $pipeline = db()->first('SELECT * FROM crm_pipelines WHERE id = ? AND tenant_id = ?', [$d['pipeline_id'], $tid]);

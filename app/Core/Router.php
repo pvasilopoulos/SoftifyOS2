@@ -143,6 +143,7 @@ final class Router
                     // can:a,b → αρκεί ένα από τα δικαιώματα
                     $user = Auth::user();
                     if (!$user || !Gate::any((int) $user['id'], explode(',', (string) $arg))) {
+                        Audit::log('security.forbidden', 'Άρνηση πρόσβασης: ' . $path, null, null, ['required' => explode(',', (string) $arg)]);
                         abort(403);
                     }
                     break;

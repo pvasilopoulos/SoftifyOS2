@@ -282,6 +282,7 @@ final class M365Controller extends Controller
             header("Content-Disposition: attachment; filename=\"" . preg_replace('/[^\x20-\x7E]/', '_', $name) . "\"; filename*=UTF-8''" . rawurlencode($name));
             header('Content-Length: ' . strlen($bytes));
             header('Cache-Control: private, no-store');
+            Audit::log('m365.attachment_downloaded', 'Λήψη συνημμένου email: ' . $name, null, null, ['size' => strlen($bytes), 'message' => $id]);
             echo $bytes;
             exit;
         });
