@@ -204,6 +204,8 @@ final class Tenant
     public static function setSetting(string $key, ?string $value, ?int $tenantId = null): void
     {
         $tid = $tenantId ?? self::id();
+        $old = db()->value('SELECT value FROM tenant_settings WHERE tenant_id = ? AND `key` = ?', [$tid, $key]);
+        Audit::setting('tenant_settings', $key, $old === null || $old === false ? null : (string) $old, $value);
         db()->query(
             'INSERT INTO tenant_settings (tenant_id, `key`, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
             [$tid, $key, $value]

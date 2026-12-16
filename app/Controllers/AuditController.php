@@ -199,12 +199,25 @@ final class AuditController extends Controller
             'companies' => ['company_id'],
             'contacts'  => ['contact_id'],
             'pipelines' => ['pipeline_id'],
+            'roles'     => ['role_id'],
+            'perms'     => ['permission_id'],
         ];
         $want = array_fill_keys(array_keys($groups), []);
         foreach ($items as $a) {
             $meta = $a['meta'] ? json_decode($a['meta'], true) : null;
-            foreach (['changes', 'fields'] as $k) {
-                foreach ((array) ($meta[$k] ?? []) as $field => $c) {
+            $sets = [(array) ($meta['changes'] ?? []), (array) ($meta['fields'] ?? [])];
+            foreach ((array) ($meta['related'] ?? []) as $r) {
+                $sets[] = (array) ($r['changes'] ?? []);
+                // σύνθετη ταυτότητα, π.χ. role_id=3,permission_id=12
+                foreach (explode(',', (string) ($r['id'] ?? '')) as $part) {
+                    if (str_contains($part, '=')) {
+                        [$f, $v] = explode('=', $part, 2);
+                        $sets[] = [$f => $v];
+                    }
+                }
+            }
+            foreach ($sets as $set) {
+                foreach ($set as $field => $c) {
                     foreach ($groups as $g => $fields) {
                         if (in_array($field, $fields, true)) {
                             foreach (is_array($c) && array_key_exists('from', $c) ? [$c['from'], $c['to']] : [$c] as $v) {
@@ -224,6 +237,8 @@ final class AuditController extends Controller
             'companies' => 'SELECT id, name FROM crm_companies WHERE id IN (%s)',
             'contacts'  => "SELECT id, TRIM(CONCAT(first_name, ' ', last_name)) AS name FROM crm_contacts WHERE id IN (%s)",
             'pipelines' => 'SELECT id, name FROM crm_pipelines WHERE id IN (%s)',
+            'roles'     => 'SELECT id, COALESCE(NULLIF(label, \'\'), name) AS name FROM roles WHERE id IN (%s)',
+            'perms'     => "SELECT id, CONCAT(label, ' (', name, ')') AS name FROM permissions WHERE id IN (%s)",
         ];
         $out = ['map' => []];
         foreach ($groups as $g => $fields) {

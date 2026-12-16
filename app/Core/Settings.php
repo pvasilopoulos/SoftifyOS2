@@ -32,6 +32,8 @@ final class Settings
 
     public static function set(string $key, ?string $value): void
     {
+        $old = db()->value('SELECT value FROM settings WHERE `key` = ?', [$key]);
+        Audit::setting('settings', $key, $old === null || $old === false ? null : (string) $old, $value);
         db()->query(
             'INSERT INTO settings (`key`, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)',
             [$key, $value]

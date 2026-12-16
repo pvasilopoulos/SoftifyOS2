@@ -64,7 +64,7 @@ final class Database
         );
         $this->query($sql, array_values($data));
         $id = (int) $this->pdo->lastInsertId();
-        if (Audit::watches($table) && ($id || isset($data['id']))) {
+        if (Audit::watches($table)) {
             Audit::captured('insert', $table, [], $data, $id ?: null);
         }
         return $id;

@@ -41,9 +41,30 @@ final class PermissionController extends Controller
             }
         }
 
-        $grouped = [];
+        // Ομαδοποίηση: ενότητα → πόρος → δικαιώματα (το «όλα» πρώτο, μετά προβολή, δημιουργία…)
+        $order = array_flip(self::MODULE_ORDER);
+        $actionOrder = array_flip(array_keys(self::ACTIONS));
+        $tree = [];
         foreach ($permissions as $p) {
-            $grouped[$p['module']][] = $p;
+            $p['action'] = self::actionOf($p['name']);
+            $tree[$p['module']][self::resourceOf($p['name'])][] = $p;
+        }
+        uksort($tree, static fn ($a, $b) => [($order[$a] ?? 99), $a] <=> [($order[$b] ?? 99), $b]);
+        $grouped = [];
+        foreach ($tree as $module => $resources) {
+            // Πόροι με ένα μόνο δικαίωμα πάνε στα «Γενικά» της ενότητας
+            $merged = [];
+            foreach ($resources as $res => $list) {
+                $key = count($resources) > 1 && count($list) === 1 ? '_general' : $res;
+                $merged[$key] = array_merge($merged[$key] ?? [], $list);
+            }
+            uksort($merged, static fn ($a, $b) => [$a === '_general', $a] <=> [$b === '_general', $b]);
+            foreach ($merged as $res => $list) {
+                usort($list, static fn ($x, $y) => [$actionOrder[$x['action']], $x['name']] <=> [$actionOrder[$y['action']], $y['name']]);
+                $wild = array_values(array_filter($list, static fn ($p) => $p['action'] === 'all'));
+                $label = self::RESOURCES[$res] ?? ($wild ? trim(explode(':', $wild[0]['label'])[0]) : module_label((string) $module));
+                $grouped[$module][$res] = ['label' => $label, 'perms' => $list];
+            }
         }
 
         $actor = $this->userId();
@@ -51,6 +72,9 @@ final class PermissionController extends Controller
             'title'     => 'Δικαιώματα',
             'roles'     => $roles,
             'grouped'   => $grouped,
+            'actions'   => self::ACTIONS,
+            'total'     => count($permissions),
+            'overrides' => (int) db()->value('SELECT COUNT(DISTINCT user_id) FROM user_permissions'),
             'grid'      => $grid,
             'effective' => $effective,
             'canManage' => can('permissions.manage'),
@@ -60,6 +84,55 @@ final class PermissionController extends Controller
                 && Gate::allows($actor, $perm),
             'modules'   => array_keys($grouped),
         ]);
+    }
+
+    /** Σειρά ενοτήτων στη σελίδα */
+    private const MODULE_ORDER = ['system', 'dashboard', 'crm', 'billing', 'm365', 'ai', 'org', 'users', 'roles', 'permissions', 'audit', 'settings', 'security', 'api', 'tenants'];
+
+    /** Τύποι ενέργειας (για φίλτρο και σειρά) */
+    public const ACTIONS = [
+        'all'    => 'Πλήρης πρόσβαση (*)',
+        'view'   => 'Προβολή',
+        'create' => 'Δημιουργία',
+        'edit'   => 'Επεξεργασία',
+        'delete' => 'Διαγραφή',
+        'export' => 'Εξαγωγή / εισαγωγή',
+        'manage' => 'Διαχείριση / ρυθμίσεις',
+        'other'  => 'Ειδικές ενέργειες',
+    ];
+
+    private const RESOURCES = [
+        '_general'   => 'Γενικά',
+        'companies'  => 'Πελάτες (εταιρείες)',
+        'contacts'   => 'Επαφές',
+        'deals'      => 'Ευκαιρίες',
+        'activities' => 'Δραστηριότητες',
+        'products'   => 'Προϊόντα',
+        'quotes'     => 'Προσφορές',
+        'invoices'   => 'Τιμολόγια',
+        'billing'    => 'Τιμολόγηση (γενικά)',
+        'scope'      => 'Ορατότητα δεδομένων',
+    ];
+
+    private static function resourceOf(string $name): string
+    {
+        $parts = explode('.', $name);
+        return $parts[0] === 'crm' && count($parts) >= 3 ? $parts[1] : $parts[0];
+    }
+
+    private static function actionOf(string $name): string
+    {
+        $last = substr(strrchr('.' . $name, '.'), 1);
+        return match (true) {
+            $last === '*'                                         => 'all',
+            in_array($last, ['view', 'dashboard'], true)          => 'view',
+            $last === 'create'                                    => 'create',
+            in_array($last, ['edit', 'assign_roles'], true)       => 'edit',
+            in_array($last, ['delete', 'cancel'], true)           => 'delete',
+            in_array($last, ['export', 'import'], true)           => 'export',
+            in_array($last, ['manage', 'customize', 'settings', 'manage_permissions', 'menu', 'members'], true) => 'manage',
+            default                                               => 'other',
+        };
     }
 
     /** AJAX: εναλλαγή δικαιώματος σε ρόλο */

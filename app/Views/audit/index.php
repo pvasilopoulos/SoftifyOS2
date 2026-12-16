@@ -133,7 +133,9 @@ foreach (['ip' => 'IP', 'request' => 'Αίτημα', 'session' => 'Συνεδρ�
             $meta = $a['meta'] ? (json_decode((string) $a['meta'], true) ?: []) : [];
             $changes = is_array($meta['changes'] ?? null) ? $meta['changes'] : [];
             $fields = is_array($meta['fields'] ?? null) ? $meta['fields'] : [];
-            $other = array_diff_key($meta, ['changes' => 1, 'fields' => 1]);
+            $related = is_array($meta['related'] ?? null) ? $meta['related'] : [];
+            $other = array_diff_key($meta, ['changes' => 1, 'fields' => 1, 'related' => 1]);
+            $nChanges = count($changes) + array_sum(array_map(static fn ($r) => $r['op'] === 'update' ? count((array) ($r['changes'] ?? [])) : 1, $related));
             $eLabel = AC::ENTITY_LABELS[$a['entity_type'] ?? ''] ?? $a['entity_type'];
             $eUrl = isset(AC::ENTITY_URLS[$a['entity_type'] ?? '']) && ctype_digit((string) $a['entity_id']) && $a['action'] !== 'data.deleted' && !str_ends_with((string) $a['action'], '_deleted')
                 ? url(sprintf(AC::ENTITY_URLS[$a['entity_type']], $a['entity_id'])) : null;
@@ -144,7 +146,7 @@ foreach (['ip' => 'IP', 'request' => 'Αίτημα', 'session' => 'Συνεδρ�
                     <span class="au-ic cat-<?= e($c) ?>" title="<?= e($catLabel) ?>"><?= icon($catIcon, 15) ?></span>
                     <div class="au-main">
                         <div class="au-desc"><?= e($a['description'] ?: $a['action']) ?>
-                            <?php if ($changes): ?><span class="au-badge"><?= count($changes) ?> <?= count($changes) === 1 ? 'αλλαγή' : 'αλλαγές' ?></span><?php endif; ?>
+                            <?php if ($nChanges): ?><span class="au-badge"><?= $nChanges ?> <?= $nChanges === 1 ? 'αλλαγή' : 'αλλαγές' ?></span><?php endif; ?>
                             <?php if (($a['severity'] ?? 'info') !== 'info'): ?><span class="au-sev-tag"><?= e(AC::SEVERITIES[$a['severity']] ?? $a['severity']) ?></span><?php endif; ?>
                         </div>
                         <div class="au-sub">
@@ -168,23 +170,7 @@ foreach (['ip' => 'IP', 'request' => 'Αίτημα', 'session' => 'Συνεδρ�
                 </summary>
 
                 <div class="au-detail">
-                    <?php if ($changes): ?>
-                        <table class="au-diff">
-                            <thead><tr><th>Πεδίο</th><th>Πριν</th><th></th><th>Μετά</th></tr></thead>
-                            <tbody>
-                            <?php foreach ($changes as $f => $ch):
-                                $from = is_array($ch) && array_key_exists('from', $ch) ? $ch['from'] : null;
-                                $to = is_array($ch) && array_key_exists('to', $ch) ? $ch['to'] : $ch; ?>
-                                <tr>
-                                    <th><?= e(au_field_label((string) $f)) ?></th>
-                                    <td class="au-old"><?= au_value((string) $f, $from, $resolved) ?></td>
-                                    <td class="au-arrow">→</td>
-                                    <td class="au-new"><?= au_value((string) $f, $to, $resolved) ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    <?php endif; ?>
+                    <?php if ($changes): ?><?= au_diff_table($changes, $resolved) ?><?php endif; ?>
 
                     <?php if ($fields): ?>
                         <h4><?= str_contains((string) $a['action'], 'delet') ? 'Στοιχεία πριν τη διαγραφή' : 'Στοιχεία εγγραφής' ?></h4>
@@ -193,6 +179,28 @@ foreach (['ip' => 'IP', 'request' => 'Αίτημα', 'session' => 'Συνεδρ�
                                 <dt><?= e(au_field_label((string) $f)) ?></dt><dd><?= au_value((string) $f, $v, $resolved) ?></dd>
                             <?php endforeach; ?>
                         </dl>
+                    <?php endif; ?>
+
+                    <?php if ($related): ?>
+                        <h4>Αλλαγές δεδομένων σε αυτή την ενέργεια</h4>
+                        <?php foreach ($related as $r): ?>
+                            <div class="au-rel">
+                                <div class="au-rel-head">
+                                    <span class="au-op op-<?= e($r['op']) ?>"><?= e(['insert' => 'Νέα', 'update' => 'Αλλαγή', 'delete' => 'Διαγραφή'][$r['op']] ?? $r['op']) ?></span>
+                                    <strong><?= e(au_table_label((string) $r['table'])) ?></strong>
+                                    <?php if (!empty($r['label'])): ?><span>«<?= e((string) $r['label']) ?>»</span><?php elseif (!empty($r['id'])): ?><span class="au-id"><?= e(au_composite_label((string) $r['id'], $resolved)) ?></span><?php endif; ?>
+                                </div>
+                                <?php if ($r['op'] === 'update'): ?>
+                                    <?= au_diff_table((array) $r['changes'], $resolved) ?>
+                                <?php elseif (!empty($r['changes'])): ?>
+                                    <dl class="au-kv">
+                                        <?php foreach ((array) $r['changes'] as $f => $v): ?>
+                                            <dt><?= e(au_field_label((string) $f)) ?></dt><dd><?= au_value((string) $f, $v, $resolved) ?></dd>
+                                        <?php endforeach; ?>
+                                    </dl>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
                     <?php endif; ?>
 
                     <?php if ($other): ?>

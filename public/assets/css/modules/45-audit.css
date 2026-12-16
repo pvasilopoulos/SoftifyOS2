@@ -112,3 +112,12 @@ a.au-kpi:hover { border-color: var(--border-strong); }
     .au-diff tbody th { width: auto; }
     .au-count { margin-left: 0; }
 }
+
+/* Αλλαγές σε σχετικές εγγραφές της ίδιας ενέργειας */
+.au-rel { display: grid; gap: 6px; max-width: 900px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.au-rel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.au-rel .au-diff { border: 0; border-radius: 0; }
+.au-op { padding: 1px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+.au-op.op-insert { background: color-mix(in srgb, #16a34a 14%, transparent); color: #15803d; }
+.au-op.op-update { background: color-mix(in srgb, #0284c7 14%, transparent); color: #0369a1; }
+.au-op.op-delete { background: color-mix(in srgb, #dc2626 14%, transparent); color: #b91c1c; }

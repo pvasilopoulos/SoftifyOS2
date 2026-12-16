@@ -44,7 +44,7 @@ final class Audit
     /** Πίνακες χωρίς αυτόματη καταγραφή (θόρυβος, εσωτερική λειτουργία) */
     private const SKIP_TABLES = [
         'audit_logs', 'ai_requests', 'sessions', 'user_sessions', 'settings', 'oauth_accounts', 'api_tokens', 'password_resets', 'login_attempts',
-        'crm_registry_jobs', 'crm_registry_job_items', 'crm_webhook_deliveries', 'crm_nav_prefs', 'crm_list_views', 'crm_recent', 'crm_search_index',
+        'crm_registry_jobs', 'crm_registry_job_items', 'crm_webhook_deliveries', 'crm_nav_prefs', 'crm_recent', 'crm_search_index',
     ];
 
     /** Πεδία που δεν θεωρούνται αλλαγή */
@@ -53,6 +53,8 @@ final class Audit
     private const SECRET = '/pass(word)?|secret|token|api_?key|totp|recovery|signature_path|_hash$/i';
 
     private static ?string $requestId = null;
+    /** Η τελευταία ενέργεια του αιτήματος: εκεί προσαρτώνται οι υπόλοιπες αλλαγές δεδομένων */
+    private static ?int $lastLogId = null;
     /** @var array<string, array{op: string, table: string, id: string, label: ?string, changes: array}> */
     private static array $pending = [];
     private static bool $booted = false;
@@ -87,10 +89,40 @@ final class Audit
                 }
                 $label ??= self::labelFor(self::ENTITIES[$entityType], (string) $entityId);
             }
-            self::write($action, $description, $entityType, $entityId, $label, $meta, $actorId, $tenantId, $severity);
+            self::boot();
+            self::$lastLogId = self::write($action, $description, $entityType, $entityId, $label, $meta, $actorId, $tenantId, $severity) ?: self::$lastLogId;
         } catch (Throwable) {
             // σιωπηλά
         }
+    }
+
+    /**
+     * Αλλαγή ρύθμισης (πίνακες κλειδιού/τιμής: settings, tenant_settings).
+     * Τιμές JSON συγκρίνονται ανά υπο-κλειδί, ώστε να φαίνεται ακριβώς τι άλλαξε.
+     */
+    public static function setting(string $scope, string $key, ?string $old, ?string $new): void
+    {
+        if ($old === $new || PHP_SAPI === 'cli') {
+            return;
+        }
+        $a = $old !== null && $old !== '' ? json_decode($old, true) : null;
+        $b = $new !== null && $new !== '' ? json_decode($new, true) : null;
+        $before = ['id' => $scope];
+        $after = [];
+        if (is_array($a) || is_array($b)) {
+            $a = is_array($a) ? $a : [];
+            $b = is_array($b) ? $b : [];
+            foreach (array_unique(array_merge(array_keys($a), array_keys($b))) as $k) {
+                $va = $a[$k] ?? null;
+                $vb = $b[$k] ?? null;
+                $before["{$key}.{$k}"] = is_array($va) ? json_encode($va, JSON_UNESCAPED_UNICODE) : $va;
+                $after["{$key}.{$k}"] = is_array($vb) ? json_encode($vb, JSON_UNESCAPED_UNICODE) : $vb;
+            }
+        } else {
+            $before[$key] = $old;
+            $after[$key] = $new;
+        }
+        self::captured('update', $scope, [$before], $after);
     }
 
     /** Προβολή εγγραφής (μία φορά ανά χρήστη / εγγραφή / 30 λεπτά) */
@@ -153,7 +185,7 @@ final class Audit
                 return; // μαζικές αλλαγές: αρκεί η ενέργεια του controller
             }
             if ($op === 'insert') {
-                $id = (string) ($insertId ?: ($data['id'] ?? ''));
+                $id = (string) ($insertId ?: ($data['id'] ?? self::compositeId($data)));
                 $fields = [];
                 foreach ($data as $k => $v) {
                     if ($v !== null && $v !== '' && !in_array($k, ['tenant_id', 'created_at', 'updated_at', 'created_by'], true)) {
@@ -164,7 +196,7 @@ final class Audit
                 return;
             }
             foreach ($before as $row) {
-                $id = (string) ($row['id'] ?? '');
+                $id = (string) ($row['id'] ?? self::compositeId($row));
                 if ($id === '') {
                     continue;
                 }
@@ -217,12 +249,65 @@ final class Audit
         self::$pending = $snapshot;
     }
 
-    /** Στο τέλος του αιτήματος: ό,τι δεν συνδέθηκε με ενέργεια καταγράφεται ως αλλαγή δεδομένων */
+    /** Ταυτότητα γραμμής χωρίς id (π.χ. role_permissions): οι στήλες *_id και key */
+    private static function compositeId(array $row): string
+    {
+        $parts = [];
+        foreach ($row as $k => $v) {
+            if (($k === 'key' || str_ends_with((string) $k, '_id')) && $k !== 'tenant_id' && is_scalar($v)) {
+                $parts[] = "{$k}={$v}";
+            }
+        }
+        return implode(',', $parts);
+    }
+
+    /**
+     * Στο τέλος του αιτήματος. Οι αλλαγές που δεν συνδέθηκαν με ενέργεια:
+     * - αν το αίτημα κατέγραψε ενέργεια, προσαρτώνται σε αυτήν (meta.related)
+     * - αλλιώς καταγράφονται ως αυτόνομες αλλαγές δεδομένων (data.*)
+     */
     public static function flush(): void
     {
-        $pending = self::$pending;
+        $pending = array_filter(self::$pending, static fn ($p) => $p['op'] !== 'update' || $p['changes']);
         self::$pending = [];
+        if (!$pending) {
+            return;
+        }
         $types = array_flip(self::ENTITIES);
+        if (self::$lastLogId) {
+            $related = [];
+            foreach (array_slice($pending, 0, 100) as $p) {
+                $related[] = ['op' => $p['op'], 'table' => $p['table'], 'type' => $types[$p['table']] ?? null, 'id' => $p['id'], 'label' => $p['label'], 'changes' => $p['changes']];
+            }
+            self::$writing = true;
+            try {
+                $meta = json_decode((string) db()->value('SELECT meta FROM audit_logs WHERE id = ?', [self::$lastLogId]), true) ?: [];
+                // Παράλειψη όσων έχει ήδη καταγράψει ρητά ο controller (ίδιο πεδίο, ίδια νέα τιμή)
+                $known = $meta + (array) ($meta['changes'] ?? []) + (array) ($meta['fields'] ?? []);
+                $related = array_values(array_filter($related, static function ($r) use ($known) {
+                    if ($r['op'] !== 'update' || !$r['changes']) {
+                        return true;
+                    }
+                    foreach ($r['changes'] as $k => $c) {
+                        $kc = $known[$k] ?? null;
+                        if (!is_array($kc) || (string) ($kc['to'] ?? '') !== (string) ($c['to'] ?? '')) {
+                            return true;
+                        }
+                    }
+                    return false;
+                }));
+                if (!$related) {
+                    return;
+                }
+                $meta['related'] = array_merge($meta['related'] ?? [], $related);
+                db()->query('UPDATE audit_logs SET meta = ? WHERE id = ?', [json_encode($meta, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), self::$lastLogId]);
+                return;
+            } catch (Throwable) {
+                // συνέχεια με αυτόνομες εγγραφές
+            } finally {
+                self::$writing = false;
+            }
+        }
         $verbs = ['insert' => ['data.created', 'Νέα εγγραφή'], 'update' => ['data.updated', 'Αλλαγή'], 'delete' => ['data.deleted', 'Διαγραφή']];
         foreach (array_slice($pending, 0, 100) as $p) {
             if ($p['op'] === 'update' && !$p['changes']) {
@@ -248,7 +333,7 @@ final class Audit
 
     // ------------------------------------------------------------------
 
-    private static function write(string $action, string $description, ?string $entityType, int|string|null $entityId, ?string $label, array $meta, ?int $actorId, ?int $tenantId, ?string $severity): void
+    private static function write(string $action, string $description, ?string $entityType, int|string|null $entityId, ?string $label, array $meta, ?int $actorId, ?int $tenantId, ?string $severity): int
     {
         $actorId ??= Auth::id();
         $uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
@@ -256,7 +341,7 @@ final class Audit
         $sid = session_status() === PHP_SESSION_ACTIVE ? session_id() : '';
         self::$writing = true;
         try {
-            db()->insert('audit_logs', [
+            return (int) db()->insert('audit_logs', [
                 'user_id'         => $actorId,
                 'tenant_id'       => $tenantId ?? ($actorId ? Tenant::id() : null),
                 'impersonator_id' => Session::get('impersonator_id'),

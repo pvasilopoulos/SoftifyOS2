@@ -326,6 +326,7 @@ function module_label(string $module): string
         'crm'         => 'CRM',
         'billing'     => 'Τιμολόγηση',
         'm365'        => 'Microsoft 365',
+        'ai'          => 'Τεχνητή νοημοσύνη (AI)',
     ][$module] ?? ucfirst($module);
 }
 

@@ -24,7 +24,19 @@ if (!function_exists('au_field_label')) {
             'check_in_at' => 'Check-in', 'check_out_at' => 'Check-out', 'signer_name' => 'Υπογράφων', 'lat' => 'Γεωγρ. πλάτος', 'lng' => 'Γεωγρ. μήκος',
             'from' => 'Από', 'to' => 'Προς', 'required' => 'Απαιτούμενο δικαίωμα', 'message' => 'Μήνυμα', 'size' => 'Μέγεθος', 'table' => 'Πίνακας',
             'filters' => 'Φίλτρα', 'results' => 'Αποτελέσματα', 'mode' => 'Τρόπος', 'hint' => 'Με οδηγία',
+            'role_id' => 'Ρόλος', 'permission_id' => 'Δικαίωμα', 'user_id' => 'Χρήστης', 'key' => 'Κλειδί', 'value' => 'Τιμή',
+            'ai_enabled' => 'AI ενεργό', 'ai_model' => 'Μοντέλο AI', 'ai_api_key' => 'Κλειδί API AI', 'app_name' => 'Όνομα εφαρμογής',
+            'columns' => 'Στήλες', 'sort' => 'Ταξινόμηση', 'scope' => 'Εμβέλεια', 'scope_id' => 'Αφορά', 'entity' => 'Οντότητα', 'list' => 'Λίστα',
+            'field_key' => 'Κλειδί πεδίου', 'options' => 'Επιλογές', 'show_in_list' => 'Στη λίστα', 'help' => 'Βοήθεια', 'code' => 'Κωδικός',
+            'floor' => 'Όροφος', 'area_m2' => 'Εμβαδόν m²', 'capacity' => 'Χωρητικότητα', 'season_months' => 'Μήνες λειτουργίας',
+            'start_year' => 'Έτος έναρξης', 'end_year' => 'Έτος λήξης', 'is_headquarters' => 'Έδρα', 'opening_hours' => 'Ωράριο',
+            'number' => 'Αριθμός', 'issue_date' => 'Ημ. έκδοσης', 'due_date' => 'Λήξη', 'total' => 'Σύνολο', 'subtotal' => 'Καθαρή αξία',
+            'vat_total' => 'ΦΠΑ', 'amount_paid' => 'Εξοφλημένο', 'quantity' => 'Ποσότητα', 'unit_price' => 'Τιμή μονάδας', 'vat_rate' => 'ΦΠΑ %',
         ];
+        if (!isset($map[$k]) && str_contains($k, '.')) {
+            [$a, $b] = explode('.', $k, 2);
+            return au_field_label($a) . ' › ' . au_field_label($b);
+        }
         return $map[$k] ?? str_replace('_', ' ', $k);
     }
 
@@ -58,6 +70,49 @@ if (!function_exists('au_field_label')) {
             return e(number_format((float) $s, 2, ',', '.')) . ' €';
         }
         return e(mb_strimwidth($s, 0, 400, '…'));
+    }
+
+    /** Πίνακας Πεδίο / Πριν → Μετά */
+    function au_diff_table(array $changes, array $resolved): string
+    {
+        $h = '<table class="au-diff"><thead><tr><th>Πεδίο</th><th>Πριν</th><th></th><th>Μετά</th></tr></thead><tbody>';
+        foreach ($changes as $f => $ch) {
+            $from = is_array($ch) && array_key_exists('from', $ch) ? $ch['from'] : null;
+            $to = is_array($ch) && array_key_exists('to', $ch) ? $ch['to'] : $ch;
+            $h .= '<tr><th>' . e(au_field_label((string) $f)) . '</th><td class="au-old">' . au_value((string) $f, $from, $resolved)
+                . '</td><td class="au-arrow">→</td><td class="au-new">' . au_value((string) $f, $to, $resolved) . '</td></tr>';
+        }
+        return $h . '</tbody></table>';
+    }
+
+    function au_table_label(string $t): string
+    {
+        static $map = [
+            'settings' => 'Ρυθμίσεις εφαρμογής', 'tenant_settings' => 'Ρυθμίσεις οργανισμού', 'users' => 'Χρήστης', 'roles' => 'Ρόλος',
+            'role_permissions' => 'Δικαίωμα ρόλου', 'user_roles' => 'Ρόλος χρήστη', 'user_permissions' => 'Δικαίωμα χρήστη', 'permissions' => 'Δικαίωμα',
+            'tenants' => 'Οργανισμός', 'tenant_users' => 'Μέλος οργανισμού', 'crm_companies' => 'Πελάτης', 'crm_contacts' => 'Επαφή', 'crm_deals' => 'Ευκαιρία',
+            'crm_activities' => 'Δραστηριότητα', 'crm_branches' => 'Υποκατάστημα', 'crm_spaces' => 'Χώρος', 'crm_products' => 'Προϊόν',
+            'crm_documents' => 'Παραστατικό', 'crm_document_items' => 'Γραμμή παραστατικού', 'crm_lists' => 'Τιμή λίστας', 'crm_tags' => 'Ετικέτα',
+            'crm_taggables' => 'Ετικέτα εγγραφής', 'crm_custom_fields' => 'Πεδίο', 'crm_custom_values' => 'Τιμή πεδίου', 'crm_stages' => 'Στάδιο',
+            'crm_pipelines' => 'Pipeline', 'crm_list_views' => 'Προβολή λίστας', 'crm_nav_menus' => 'Μενού', 'crm_teams' => 'Ομάδα',
+            'crm_team_members' => 'Μέλος ομάδας', 'crm_visits' => 'Επίσκεψη', 'crm_visit_photos' => 'Φωτογραφία επίσκεψης', 'crm_webhooks' => 'Webhook',
+            'crm_automations' => 'Αυτοματισμός', 'crm_sequences' => 'Αρίθμηση',
+        ];
+        return $map[$t] ?? $t;
+    }
+
+    /** «role_id=3,permission_id=12» → «Ρόλος: Πωλητής · Δικαίωμα: crm.deals.edit» */
+    function au_composite_label(string $id, array $resolved): string
+    {
+        if (!str_contains($id, '=')) {
+            return '#' . $id;
+        }
+        $out = [];
+        foreach (explode(',', $id) as $part) {
+            [$k, $v] = array_pad(explode('=', $part, 2), 2, '');
+            $out[] = au_field_label($k) . ': ' . ($resolved[$k][$v] ?? ('#' . $v));
+        }
+        return implode(' · ', $out);
     }
 
     function au_day_label(string $date): string
