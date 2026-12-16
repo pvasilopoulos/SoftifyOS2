@@ -1,0 +1,191 @@
+/* =====================================================================
+   Κέντρο ρυθμίσεων (/settings)
+   ===================================================================== */
+.st-header .actions { flex-wrap: nowrap; }
+.st-search { position: relative; width: min(340px, 42vw); }
+.st-search .input { padding-right: 34px; }
+.st-kbd {
+    position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+    font: 11px var(--mono, monospace); color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; background: var(--surface-2);
+    pointer-events: none;
+}
+.st-search .input:focus ~ .st-kbd, .st-search .input:not(:placeholder-shown) ~ .st-kbd { display: none; }
+
+.st-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 24px; align-items: start; }
+.st-main { display: flex; flex-direction: column; gap: 18px; min-width: 0; max-width: 980px; }
+
+/* ---------- Πλοήγηση ενοτήτων */
+.st-nav { position: sticky; top: calc(var(--chrome-h, 64px) + 16px); display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - var(--chrome-h, 64px) - 32px); overflow-y: auto; scrollbar-width: thin; }
+.st-nav-group { display: flex; flex-direction: column; gap: 1px; }
+.st-nav-title { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 0 10px 6px; }
+.st-nav a {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-sm);
+    color: var(--text-2); text-decoration: none; font-size: 13.5px; font-weight: 500; position: relative;
+}
+.st-nav a span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-nav a:hover { background: var(--surface-3); color: var(--text); }
+.st-nav a.active { background: var(--primary-soft); color: var(--primary); }
+.st-nav a.active::before { content: ""; position: absolute; left: -8px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: var(--primary); }
+.st-nav a.st-hidden { display: none; }
+.st-nav-count { font-size: 11px; font-weight: 600; color: var(--muted); background: var(--surface-3); border-radius: 8px; padding: 1px 7px; }
+.st-nav-score { font-size: 11px; font-weight: 700; border-radius: 8px; padding: 1px 7px; }
+.st-score-ok { --sc: var(--success); --sc-soft: var(--success-soft); }
+.st-score-warn { --sc: var(--warning); --sc-soft: var(--warning-soft); }
+.st-score-bad { --sc: var(--danger); --sc-soft: var(--danger-soft); }
+.st-nav-score { color: var(--sc); background: var(--sc-soft); }
+
+/* ---------- Ενότητες */
+.st-section { scroll-margin-top: calc(var(--chrome-h, 64px) + 16px); }
+.st-section[hidden] { display: none !important; }
+.st-section.card { padding: 0; overflow: hidden; }
+.st-section-head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
+.st-section-head.is-plain { border: 0; padding: 4px 2px 10px; }
+.st-section-head h2 { font-size: 16px; margin: 0; line-height: 1.3; }
+.st-section-head p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.st-section-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--primary-soft); color: var(--primary); flex: none; }
+@keyframes st-flash { 0%, 60% { box-shadow: 0 0 0 3px var(--ring, var(--primary-soft)); } 100% { box-shadow: none; } }
+.st-flash { animation: st-flash 1.6s ease; }
+
+/* ---------- Γραμμές ρυθμίσεων */
+.st-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 300px); gap: 10px 28px; align-items: center;
+    padding: 16px 20px; border-top: 1px solid var(--border); position: relative; transition: background .15s;
+}
+.st-section-head + .st-row { border-top: 0; }
+.st-row-text label { display: block; font-weight: 600; font-size: 14px; color: var(--text); cursor: pointer; }
+.st-row-text p { margin: 3px 0 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.st-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.st-row-meta:empty { display: none; }
+.st-row-control { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.st-row-control > .input, .st-row-control > select { width: 100%; }
+.st-row .field-error { align-self: stretch; text-align: right; }
+.st-num { display: flex; align-items: stretch; width: 100%; max-width: 210px; }
+.st-num .input { border-top-right-radius: 0; border-bottom-right-radius: 0; text-align: right; font-variant-numeric: tabular-nums; min-width: 0; }
+.st-unit { display: grid; place-items: center; padding: 0 12px; border: 1px solid var(--border); border-left: 0; border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--surface-2); color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.st-mod { font-size: 11px; font-weight: 600; color: var(--info); background: var(--info-soft); padding: 1px 8px; border-radius: 10px; }
+.st-reset { font-size: 12px; }
+.st-row.is-dirty { background: color-mix(in srgb, var(--warning-soft) 55%, transparent); }
+.st-row.is-dirty::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--warning); }
+.st-row.st-hit, .st-dir-item.st-hit, .st-check.st-hit { box-shadow: inset 0 0 0 2px var(--primary-soft); }
+.st-hidden { display: none !important; }
+.st-pw { display: inline-block; margin-left: 4px; font-weight: 600; letter-spacing: .04em; }
+.st-pw.is-ok { color: var(--success); } .st-pw.is-warn { color: var(--warning); } .st-pw.is-bad { color: var(--danger); }
+
+/* ---------- Επισκόπηση */
+.st-overview { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; }
+.st-health { display: flex; gap: 20px; padding: 20px; align-items: flex-start; }
+.st-health-score { position: relative; width: 92px; height: 92px; flex: none; }
+.st-health-score svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.st-health-score circle { fill: none; stroke-width: 3.2; }
+.st-health-score .trk { stroke: var(--surface-3); }
+.st-health-score .val { stroke: var(--sc); stroke-linecap: round; transition: stroke-dasharray .6s ease; }
+.st-health-score > div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1; }
+.st-health-score strong { font-size: 26px; color: var(--text); }
+.st-health-score small { font-size: 11px; color: var(--muted); }
+.st-health-body { flex: 1; min-width: 0; }
+.st-health-body h3 { margin: 2px 0 10px; font-size: 15px; }
+.st-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.st-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.45; border-radius: 8px; }
+.st-check > span:nth-child(2) { flex: 1; min-width: 0; }
+.st-check a { white-space: nowrap; font-size: 12.5px; }
+.st-check-dot { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; flex: none; margin-top: 1px; }
+.st-check.is-ok .st-check-dot { background: var(--success-soft); color: var(--success); }
+.st-check.is-warn .st-check-dot { background: var(--warning-soft); color: var(--warning); }
+.st-check.is-bad .st-check-dot { background: var(--danger-soft); color: var(--danger); }
+.st-kpis { display: flex; flex-direction: column; gap: 12px; }
+.st-kpi { padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.st-kpi > span { font-size: 12px; color: var(--muted); font-weight: 500; }
+.st-kpi strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.st-kpi strong small { font-size: 13px; color: var(--muted); font-weight: 500; }
+
+/* ---------- Περιβάλλον */
+.st-env { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 1px; background: var(--border); }
+.st-env-item { background: var(--surface); padding: 14px 20px; display: flex; flex-direction: column; gap: 2px; }
+.st-env-item span { font-size: 12px; color: var(--muted); }
+.st-env-item strong { font-size: 14px; font-family: var(--mono, monospace); }
+
+/* ---------- Κατάλογος */
+.st-dir-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.st-dir-item {
+    display: flex; align-items: center; gap: 12px; padding: 14px; text-decoration: none; color: var(--text);
+    text-align: left; font: inherit; cursor: pointer; transition: border-color .15s, transform .15s, box-shadow .15s; width: 100%;
+}
+.st-dir-item:hover, .st-dir-item:focus-visible { border-color: var(--primary); box-shadow: var(--shadow); transform: translateY(-1px); }
+.st-dir-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--surface-3); color: var(--text-2); flex: none; }
+.st-dir-item:hover .st-dir-icon { background: var(--primary-soft); color: var(--primary); }
+.st-dir-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.st-dir-text strong { font-size: 14px; }
+.st-dir-text small { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.st-dir-go { color: var(--muted); transform: rotate(-90deg); display: inline-grid; }
+
+.st-empty { text-align: center; padding: 40px 20px; color: var(--muted); }
+.st-empty h3 { margin: 10px 0 4px; color: var(--text); }
+
+/* ---------- Μπάρα αποθήκευσης */
+.st-savebar {
+    position: sticky; bottom: 16px; z-index: 25; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 12px 10px 16px; border-radius: 14px; background: var(--text); color: var(--surface); box-shadow: var(--shadow-lg);
+    animation: st-up .2s ease;
+}
+.st-savebar[hidden] { display: none; }
+.st-savebar-text { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 13.5px; }
+.st-savebar-actions { display: flex; gap: 8px; }
+.st-savebar .btn-ghost { color: var(--surface); border-color: color-mix(in srgb, var(--surface) 30%, transparent); background: transparent; }
+@keyframes st-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .st-savebar, .st-flash { animation: none; } .st-dir-item { transition: none; } }
+
+/* ---------- Tablet / mobile */
+@media (max-width: 1279px) {
+    .st-savebar { bottom: calc(var(--bottom-nav-h, 64px) + 12px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 1100px) {
+    .st-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .st-main { max-width: none; }
+    .st-nav {
+        position: sticky; top: var(--chrome-h, 64px); z-index: 20; flex-direction: row; gap: 4px; max-height: none;
+        overflow-x: auto; overflow-y: hidden; margin: 0 -22px; padding: 8px 22px; scrollbar-width: none;
+        background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border);
+    }
+    .st-nav::-webkit-scrollbar { display: none; }
+    .st-nav-group { flex-direction: row; gap: 4px; }
+    .st-nav-group + .st-nav-group { padding-left: 8px; border-left: 1px solid var(--border); }
+    .st-nav-title { display: none; }
+    .st-nav a { white-space: nowrap; padding: 6px 12px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); font-size: 13px; }
+    .st-nav a span { overflow: visible; }
+    .st-nav a.active::before { display: none; }
+    .st-nav a.active { border-color: var(--primary); }
+    .st-section { scroll-margin-top: calc(var(--chrome-h, 64px) + 64px); }
+    .st-overview { grid-template-columns: minmax(0, 1fr); }
+    .st-kpis { flex-direction: row; }
+    .st-kpis .st-kpi { flex: 1; min-width: 0; }
+}
+@media (max-width: 640px) {
+    .st-header { flex-direction: column; align-items: stretch; }
+    .st-header .actions { width: 100%; }
+    .st-search { width: auto; flex: 1; }
+    .st-kbd { display: none; }
+    .st-nav { margin: 0 -14px; padding: 8px 14px; }
+    .st-nav a svg { display: none; }
+    .st-row { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
+    .st-row-control { align-items: stretch; }
+    .st-row:has(.switch) { grid-template-columns: minmax(0, 1fr) auto; }
+    .st-row:has(.switch) .st-row-control { align-items: flex-end; }
+    .st-num { max-width: none; }
+    .st-section-head { padding: 16px 16px 12px; }
+    .st-health { flex-direction: column; align-items: center; text-align: left; }
+    .st-health-body { width: 100%; }
+    .st-kpis { flex-direction: column; }
+    .st-savebar { flex-direction: column; align-items: stretch; }
+    .st-savebar-actions .btn { flex: 1; }
+    .st-dir-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Πλοήγηση: ομάδες ρυθμίσεων εφαρμογής με κάθε σελίδα ονομαστικά */
+.st-nav a.st-nav-head { font-weight: 600; color: var(--text); }
+.st-nav a.st-nav-sub { padding: 5px 10px 5px 36px; font-size: 13px; font-weight: 400; color: var(--text-2); }
+.st-nav a.st-nav-sub:hover { color: var(--primary); }
+.st-nav a.st-nav-sub::after { content: "→"; opacity: 0; color: var(--muted); font-size: 12px; transition: opacity .15s; }
+.st-nav a.st-nav-sub:hover::after { opacity: 1; }
+.st-nav .st-nav-head.st-hidden ~ .st-nav-sub { display: none; }
+@media (max-width: 1100px) { .st-nav a.st-nav-sub { display: none; } }

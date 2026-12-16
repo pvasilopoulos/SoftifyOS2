@@ -1,0 +1,223 @@
+/* =====================================================================
+   Responsive προβολές: desktop (≥1280) · tablet (641–1279) · mobile (≤640)
+   Η προβολή ορίζεται στο <html data-view> πριν το πρώτο paint.
+   - tablet: κάτω μπάρα πλοήγησης + πλήρες μενού ως overlay (από «Μενού»)
+   - desktop: πλήρης μπάρα, προαιρετικά rail (κουμπί μενού, αποθηκεύεται)
+   - mobile: off-canvas μενού, κάτω μπάρα πλοήγησης, πίνακες → κάρτες,
+             modals → bottom sheets, φίλτρα σε αναδιπλούμενο πάνελ
+   ===================================================================== */
+:root { --rail-w: 72px; --bottom-nav-h: 64px; }
+
+/* ---------- Κουμπί μενού: πάντα ορατό */
+.nav-toggle { display: inline-grid; }
+
+/* ---------- Rail (tablet ή συμπτυγμένο desktop) */
+@media (min-width: 641px) {
+    html.nav-rail .sidebar { width: var(--rail-w); transform: none; box-shadow: none; overflow: visible; }
+    html.nav-rail .main { margin-left: var(--rail-w); }
+    html.nav-rail .sidebar .brand { justify-content: center; padding: 18px 0 12px; }
+    html.nav-rail .sidebar .brand-name,
+    html.nav-rail .sidebar .tenant-name,
+    html.nav-rail .sidebar .tenant-button > .icon,
+    html.nav-rail .sidebar .sidebar-user-info,
+    html.nav-rail .sidebar .nav-link span { display: none; }
+    html.nav-rail .sidebar .tenant-switcher { margin: 0 10px 8px; }
+    html.nav-rail .sidebar .tenant-button { justify-content: center; padding: 6px; }
+    html.nav-rail .sidebar .tenant-switcher .dropdown-menu { left: 0; right: auto; min-width: 260px; }
+    html.nav-rail .sidebar .nav { padding-left: 10px; padding-right: 10px; overflow-x: hidden; }
+    html.nav-rail .sidebar .nav-section { font-size: 0; height: 1px; padding: 0; margin: 12px 8px; background: var(--border); }
+    html.nav-rail .sidebar .nav-link { justify-content: center; padding: 11px 0; position: relative; }
+    html.nav-rail .sidebar .sidebar-footer { padding: 10px 0; display: flex; justify-content: center; }
+    html.nav-rail .sidebar .sidebar-user { padding: 4px; }
+
+    /* Ετικέτα δίπλα στο εικονίδιο στο hover (μόνο συσκευές με ποντίκι) */
+    @media (hover: hover) {
+        html.nav-rail .sidebar .nav-link:hover::after {
+            content: attr(data-nav-label); position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%);
+            white-space: nowrap; padding: 6px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 500;
+            background: var(--text); color: var(--surface); box-shadow: var(--shadow-lg); z-index: 60; pointer-events: none;
+        }
+    }
+
+    /* Rail ανοιχτό ως overlay (tablet) */
+    html.nav-rail body.sidebar-open .sidebar { width: var(--sidebar-w); box-shadow: var(--shadow-lg); overflow-y: auto; }
+    html.nav-rail body.sidebar-open .sidebar .brand { justify-content: flex-start; padding: 20px 20px 12px; }
+    html.nav-rail body.sidebar-open .sidebar .brand-name,
+    html.nav-rail body.sidebar-open .sidebar .tenant-name,
+    html.nav-rail body.sidebar-open .sidebar .sidebar-user-info,
+    html.nav-rail body.sidebar-open .sidebar .nav-link span { display: initial; }
+    html.nav-rail body.sidebar-open .sidebar .tenant-name { display: flex; }
+    html.nav-rail body.sidebar-open .sidebar .tenant-button > .icon { display: inline-block; }
+    html.nav-rail body.sidebar-open .sidebar .tenant-button { justify-content: flex-start; padding: 8px 10px; }
+    html.nav-rail body.sidebar-open .sidebar .nav-section { font-size: 11px; height: auto; padding: 16px 10px 6px; margin: 0; background: none; }
+    html.nav-rail body.sidebar-open .sidebar .nav-link { justify-content: flex-start; padding: 9px 10px; }
+    html.nav-rail body.sidebar-open .sidebar .nav-link::after { content: none; }
+    html.nav-rail body.sidebar-open .sidebar .sidebar-footer { padding: 12px; display: block; }
+    html.nav-rail body.sidebar-open .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 35; background: rgba(15, 23, 42, .35); }
+}
+
+/* ---------- Tablet: η μπάρα δεν κρύβεται (υπερισχύει του παλιού off-canvas ≤860) */
+@media (min-width: 641px) and (max-width: 860px) {
+    html.nav-rail .sidebar { transform: none; }
+    .content { padding: 20px; }
+}
+@media (min-width: 641px) and (max-width: 1279px) {
+    .content { padding: 22px; }
+    .page-header { margin-bottom: 18px; }
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- Κάτω μπάρα πλοήγησης (μόνο mobile) */
+@media (min-width: 1280px) { .bottom-nav { display: none; } }
+@media (max-width: 640px) {
+    .bottom-nav {
+        display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+        height: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom));
+        padding-bottom: env(safe-area-inset-bottom);
+        background: color-mix(in srgb, var(--surface) 92%, transparent);
+        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+        border-top: 1px solid var(--border);
+    }
+    .bottom-nav a, .bottom-nav button {
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+        background: none; border: 0; font: inherit; font-size: 10.5px; font-weight: 500; color: var(--muted);
+        text-decoration: none; min-width: 0; padding: 6px 2px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .bottom-nav span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bottom-nav a.active { color: var(--primary); }
+    .bottom-nav a.active .icon { stroke-width: 2.4; }
+    .bottom-nav a:active, .bottom-nav button:active { transform: scale(.94); }
+    .content { padding: 16px 14px calc(var(--bottom-nav-h) + 24px + env(safe-area-inset-bottom)); }
+    .toast-container, .toasts { bottom: calc(var(--bottom-nav-h) + 12px + env(safe-area-inset-bottom)) !important; }
+    body.sidebar-open .sidebar { z-index: 50; }
+    body.sidebar-open .sidebar-backdrop { z-index: 45; }
+}
+
+/* ---------- Mobile: γενικά */
+@media (max-width: 640px) {
+    .topbar { gap: 8px; padding: 0 10px; }
+    .search-trigger span { display: none; }
+    .search-trigger { flex: 0 0 auto; width: 40px; justify-content: center; padding: 0; }
+    .page-header { align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+    .page-header > div:first-child { min-width: 0; }
+    .page-header .actions { width: 100%; flex-wrap: wrap; }
+    .page-header .actions > .btn, .page-header .actions > a.btn, .page-header .actions > form, .page-header .actions > .dropdown { flex: 1 1 auto; }
+    .page-header .actions .btn { justify-content: center; }
+    .btn-icon { min-width: 40px; min-height: 40px; }
+    /* Αποφυγή zoom στο iOS όταν εστιάζει σε πεδίο */
+    input.input, select.input, textarea.input, .search-box .input { font-size: 16px; }
+    .card-header { flex-wrap: wrap; gap: 8px; }
+    .record-hero { flex-direction: column; align-items: stretch; gap: 14px; }
+    .record-hero-main { align-items: flex-start; }
+    .record-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .record-hero-actions > .btn { flex: 1 1 auto; justify-content: center; }
+    .record-quick { flex-wrap: wrap; }
+    .mini-stats.card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pagination { flex-wrap: wrap; justify-content: center; gap: 8px; }
+}
+
+/* ---------- Tabs: οριζόντια κύλιση με snap, χωρίς μπάρα, το ενεργό στο κέντρο */
+.tabs, .composer-tabs, .stage-track { scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.tabs::-webkit-scrollbar, .composer-tabs::-webkit-scrollbar, .stage-track::-webkit-scrollbar { display: none; }
+.tabs > *, .composer-tabs > *, .stage-track > * { scroll-snap-align: center; flex-shrink: 0; }
+.tabs.is-scrollable { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); }
+
+/* ---------- Kanban: swipe ανά στήλη */
+@media (max-width: 1279px) {
+    .kanban { scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scroll-padding: 0 14px; }
+    .kanban > .kanban-col { scroll-snap-align: start; }
+}
+@media (max-width: 640px) {
+    .kanban > .kanban-col { flex: 0 0 84vw !important; width: 84vw !important; max-width: 84vw !important; }
+}
+
+/* ---------- Modals → bottom sheets στο κινητό */
+@media (max-width: 640px) {
+    .modal { place-items: end stretch; padding: 0; }
+    .modal .modal-box, .modal .modal-box.modal-wide {
+        max-width: none; width: 100%; max-height: 92vh; overflow-y: auto;
+        border-radius: 18px 18px 0 0; border-bottom: 0;
+        padding: 22px 16px calc(16px + env(safe-area-inset-bottom));
+        animation: sheetUp .22s cubic-bezier(.2, .8, .2, 1);
+    }
+    .modal .modal-box::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 4px; background: var(--border-strong); margin: -10px auto 12px; }
+    .modal .modal-actions { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom)); background: var(--surface); margin: 8px -16px calc(-16px - env(safe-area-inset-bottom)); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); }
+    .modal .modal-actions .btn { flex: 1; justify-content: center; }
+    .palette { padding: 12px; place-items: start stretch; }
+}
+@keyframes sheetUp { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
+
+/* ---------- Φίλτρα: αναδιπλούμενο πάνελ στο κινητό */
+.filters-toggle { display: none; }
+@media (max-width: 640px) {
+    .toolbar.has-filters { gap: 8px; }
+    .toolbar.has-filters .search-box { flex: 1 1 0; min-width: 0; }
+    .toolbar.has-filters .filters-toggle { display: inline-flex; flex: none; }
+    .toolbar.has-filters.filters-collapsed > :not(.search-box):not(.filters-toggle):not([type="hidden"]) { display: none !important; }
+    .toolbar.has-filters:not(.filters-collapsed) > :not(.search-box):not(.filters-toggle) { flex: 1 1 100%; width: 100%; }
+    .filters-toggle .filters-count { min-width: 18px; height: 18px; border-radius: 9px; background: var(--primary); color: #fff; font-size: 11px; display: inline-grid; place-items: center; padding: 0 5px; }
+}
+
+/* ---------- Πίνακες → κάρτες (όταν δεν χωράνε σε οθόνη < 1024px) */
+.table-wrap.as-cards { overflow: visible; }
+.as-cards > table, .as-cards > table > tbody { display: block; width: 100%; }
+.as-cards > table > thead, .as-cards > table > tfoot { display: none; }
+.as-cards > table > tbody > tr {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px;
+    padding: 14px 16px; border-bottom: 1px solid var(--border); position: relative;
+}
+.as-cards > table > tbody > tr:last-child { border-bottom: 0; }
+.as-cards > table > tbody > tr:hover { background: transparent; }
+.as-cards > table > tbody > tr > td {
+    grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 0 !important; border: 0 !important; min-width: 0; text-align: right; font-size: 13.5px;
+}
+.as-cards > table > tbody > tr > td.cell-detail { justify-content: flex-end; gap: 6px; flex-wrap: wrap; order: 2; }
+.as-cards > table > tbody > tr > td::before { content: attr(data-label); flex: none; color: var(--muted); font-size: 12px; text-align: left; margin-right: auto; padding-right: 12px; }
+.as-cards > table > tbody > tr > td[data-label=""]::before { content: none; }
+.as-cards > table > tbody > tr > td.cell-check { grid-column: 1; grid-row: 1; align-self: start; padding-top: 2px !important; }
+.as-cards > table > tbody > tr > td.cell-primary { grid-column: 2; grid-row: 1; display: block; text-align: left; font-size: 15px; }
+.as-cards > table > tbody > tr:not(:has(> .cell-check)) > td.cell-primary { grid-column: 1 / 3; }
+.as-cards > table > tbody > tr > td.cell-actions { grid-column: 3; grid-row: 1; align-self: start; justify-content: flex-end; }
+.as-cards > table > tbody > tr > td.cell-check::before,
+.as-cards > table > tbody > tr > td.cell-primary::before,
+.as-cards > table > tbody > tr > td.cell-actions::before { content: none; }
+.as-cards > table > tbody > tr > td.cell-empty { display: none; }
+.as-cards > table > tbody > tr > td > * { min-width: 0; }
+.as-cards > table > tbody > tr.row-full { display: block; }
+.as-cards > table > tbody > tr.row-full > td { display: block; text-align: center; }
+.as-cards > table > tbody > tr.row-full > td::before { content: none; }
+.as-cards .user-cell { justify-content: flex-start; }
+
+/* ---------- Μείωση κίνησης */
+@media (prefers-reduced-motion: reduce) {
+    .modal .modal-box { animation: none; }
+}
+@media (max-width: 640px) { .kanban-dropzones { bottom: calc(var(--bottom-nav-h) + 12px + env(safe-area-inset-bottom)); } }
+
+/* ---------- Κάρτες πινάκων: κουμπί expand πάνω από τα πεδία */
+td.cell-toggle, .cards-bar { display: none; }
+.as-cards > .cards-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 16px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted);
+}
+.as-cards > .cards-bar .btn .icon, .card-expand .icon { transition: transform .2s ease; }
+.as-cards > .cards-bar .btn.is-open .icon { transform: rotate(180deg); }
+.as-cards > table > tbody > tr > td.cell-toggle { display: block; grid-column: 1 / -1; order: 1; text-align: left; }
+.as-cards > table > tbody > tr > td.cell-toggle::before { content: none; }
+.card-expand {
+    width: 100%; display: flex; align-items: center; gap: 8px; margin: 4px 0 0; padding: 8px 10px;
+    font: inherit; font-size: 12.5px; font-weight: 600; color: var(--text-2); cursor: pointer;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    -webkit-tap-highlight-color: transparent;
+}
+.card-expand small { margin-left: auto; font-weight: 500; color: var(--muted); font-size: 11.5px; }
+.card-expand:hover { color: var(--text); border-color: var(--border-strong); }
+.card-expand:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.card-expand[aria-expanded="true"] { color: var(--primary); border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); background: var(--primary-soft); }
+.card-expand[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.as-cards > table > tbody > tr:not(.is-expanded) > td.cell-detail { display: none; }
+.as-cards > table > tbody > tr.is-expanded > td.cell-detail { animation: cardField .16s ease; }
+@keyframes cardField { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .as-cards > table > tbody > tr.is-expanded > td.cell-detail { animation: none; } }@media (max-width: 640px) { .card-header > .flex, .card-header > .actions { flex-wrap: wrap; min-width: 0; } .card-header > .flex > .btn { flex: 1 1 auto; justify-content: center; } }

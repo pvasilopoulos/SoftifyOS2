@@ -1,0 +1,33 @@
+/* Ρυθμίσεις → Αναζήτηση πελάτη */
+.ss-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.ss-form { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.ss-side { position: sticky; top: 76px; }
+.ss-lead { margin: 0 0 14px; }
+.ss-levels { display: flex; flex-direction: column; gap: 12px; }
+.ss-level { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: var(--surface); transition: opacity .15s; }
+.ss-level.is-off { opacity: .55; }
+.ss-level.is-off .ss-cols { display: none; }
+.ss-level header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ss-level .switch-row { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.ss-level-title { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; }
+.ss-pos { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.ss-pos .input { width: 64px; height: 30px; padding: 0 8px; }
+.ss-help { margin: 4px 0 10px 28px; font-size: 12.5px; }
+.ss-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.ss-cols h4 { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+.ss-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ss-chip { position: relative; cursor: pointer; }
+.ss-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.ss-chip span { display: inline-flex; align-items: center; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12.5px; background: var(--surface); transition: background .15s, border-color .15s, color .15s; }
+.ss-chip input:checked + span { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
+.ss-chip input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+.ss-chip.ss-new span::after { content: "νέο"; margin-left: 6px; font-size: 10px; font-weight: 700; color: var(--success, #10b981); }
+.ss-chip input:disabled + span { opacity: .45; cursor: not-allowed; }
+.ss-picked { min-height: 18px; margin: 8px 0 0; font-size: 12.5px; }
+.ss-tips { margin: 12px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); display: grid; gap: 4px; }
+.segmented label { cursor: pointer; }
+@media (max-width: 1100px) {
+  .ss-layout { grid-template-columns: minmax(0, 1fr); }
+  .ss-side { position: static; order: -1; }
+}
+@media (max-width: 640px) { .ss-cols { grid-template-columns: 1fr; } }

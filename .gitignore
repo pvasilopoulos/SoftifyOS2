@@ -1,0 +1,14 @@
+/config/config.php
+/storage/logs/*.log
+
+# Τοπική βάση ανάπτυξης (δεν ανεβαίνει στον server)
+/.localdb/
+/database/export-*.sql
+
+# Κλειδί κρυπτογράφησης (tokens Microsoft, client secret): ΔΕΝ ανεβαίνει, κρατήστε αντίγραφο ασφαλείας
+/storage/app.key
+
+# Τοπικές ρυθμίσεις εργαλείων
+/.claude/settings.local.json
+Thumbs.db
+.DS_Store

@@ -1,0 +1,6 @@
+/* «Πίσω» σε κάθε σελίδα (04-back-nav.js) */
+.back-link { width: fit-content; max-width: 100%; text-decoration: none; transition: color .15s; }
+.back-link:hover { color: var(--primary); text-decoration: none; }
+.back-link svg { flex: none; transition: transform .15s; }
+.back-link:hover svg { transform: translateX(-2px); }
+.back-link-auto { display: flex; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

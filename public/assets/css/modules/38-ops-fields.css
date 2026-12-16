@@ -1,0 +1,14 @@
+/* «Λειτουργία & σύμβαση» σε υποκαταστήματα / χώρους */
+.form-subhead {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--border);
+    font-weight: 600; font-size: 13px;
+}
+.form-subhead .muted { font-weight: 400; }
+.ops-kv .inherited { font-size: 11px; color: var(--muted); margin-left: 4px; white-space: nowrap; }
+.ops-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.ops-chip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px;
+    background: var(--surface-2, rgba(127,127,127,.1)); font-size: 11.5px; color: var(--text-2, inherit); white-space: nowrap;
+}
+.ops-chip.is-inherited { opacity: .75; font-style: italic; }

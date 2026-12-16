@@ -1,0 +1,136 @@
+/* =====================================================================
+   Πλευρικό μενού χωρίς κύλιση: ομάδες που συμπτύσσονται (έξυπνο accordion)
+   + κάτω μενού για tablet & mobile με «Νέο» (γρήγορη δημιουργία)
+   ===================================================================== */
+
+/* ---------- Πυκνότερο πλευρικό μενού */
+.sidebar .brand { padding: 16px 20px 10px; }
+.sidebar .tenant-switcher { margin-bottom: 4px; }
+.nav { padding: 4px 12px 8px; scrollbar-width: thin; }
+.nav-link { padding: 7px 10px; margin-bottom: 1px; font-size: 13.5px; }
+.nav-link .icon { width: 17px; height: 17px; flex: none; }
+.sidebar-footer { padding: 8px 12px; }
+
+/* ---------- Ομάδες */
+.nav-group + .nav-group { margin-top: 2px; }
+button.nav-section {
+    display: flex; align-items: center; gap: 6px; width: 100%;
+    padding: 10px 10px 4px; border: 0; background: none; cursor: pointer; text-align: left;
+    font: inherit; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+    border-radius: var(--radius-sm);
+}
+button.nav-section:hover { color: var(--text); }
+button.nav-section:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.nav-group-icon { display: none; }
+.nav-section-label { flex: 1; min-width: 0; }
+.nav-group-count {
+    display: none; min-width: 18px; height: 16px; padding: 0 5px; border-radius: 8px;
+    background: var(--surface-3); color: var(--text-2); font-size: 10px; letter-spacing: 0; place-items: center;
+}
+.nav-chevron { display: inline-grid; transition: transform .2s ease; }
+.nav-group.is-collapsed .nav-chevron { transform: rotate(-90deg); }
+.nav-group.is-collapsed .nav-group-count { display: inline-grid; }
+.nav-group-items { overflow: hidden; }
+.nav-group.is-collapsed .nav-group-items { display: none; }
+/* Συμπτυγμένη ομάδα με την τρέχουσα σελίδα: δείχνει μόνο τη σελίδα αυτή */
+.nav-group.is-collapsed.has-active .nav-group-items { display: block; }
+.nav-group.is-collapsed.has-active .nav-link:not(.active) { display: none; }
+.nav-group.has-active > .nav-section { color: var(--text-2); }
+
+/* ---------- Στενή μπάρα (rail, desktop κατ' επιλογή): η ομάδα γίνεται εικονίδιο */
+@media (min-width: 641px) {
+    html.nav-rail .sidebar button.nav-section { font-size: 0; justify-content: center; padding: 8px 0; margin: 6px 0 2px; border-top: 1px solid var(--border); border-radius: 0; height: auto; background: none; }
+    html.nav-rail .sidebar .nav-group:first-child button.nav-section { border-top: 0; margin-top: 0; }
+    html.nav-rail .sidebar .nav-section-label,
+    html.nav-rail .sidebar .nav-chevron,
+    html.nav-rail .sidebar .nav-group-count { display: none !important; }
+    html.nav-rail .sidebar .nav-group:not(.is-collapsed) button.nav-section { padding: 0; height: 1px; margin: 8px 8px; background: var(--border); border: 0; }
+    html.nav-rail .sidebar .nav-group:not(.is-collapsed) .nav-group-icon { display: none; }
+    html.nav-rail .sidebar .nav-group.is-collapsed .nav-group-icon { display: inline-grid; color: var(--text-2); padding: 6px; border-radius: var(--radius-sm); }
+    html.nav-rail .sidebar .nav-group.is-collapsed button.nav-section:hover .nav-group-icon { background: var(--surface-3); color: var(--text); }
+    @media (hover: hover) {
+        html.nav-rail .sidebar .nav-group.is-collapsed button.nav-section { position: relative; }
+        html.nav-rail .sidebar .nav-group.is-collapsed button.nav-section:hover::after {
+            content: attr(data-nav-label); position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%);
+            white-space: nowrap; padding: 6px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 500; letter-spacing: 0; text-transform: none;
+            background: var(--text); color: var(--surface); box-shadow: var(--shadow-lg); z-index: 60; pointer-events: none;
+        }
+    }
+    html.nav-rail body.sidebar-open .sidebar button.nav-section { font-size: 11px; justify-content: flex-start; padding: 10px 10px 4px; height: auto; margin: 0; background: none; border: 0; }
+    html.nav-rail body.sidebar-open .sidebar .nav-section-label,
+    html.nav-rail body.sidebar-open .sidebar .nav-chevron { display: inline-grid !important; }
+    html.nav-rail body.sidebar-open .sidebar .nav-group-icon { display: none !important; }
+}
+
+/* ---------- Tablet: πλήρες μενού ως overlay (όχι rail), περιεχόμενο σε όλο το πλάτος */
+@media (min-width: 641px) and (max-width: 1279px) {
+    html:not(.nav-rail) .sidebar { transform: translateX(-100%); box-shadow: var(--shadow-lg); }
+    html:not(.nav-rail) body.sidebar-open .sidebar { transform: none; z-index: 50; }
+    html:not(.nav-rail) body.sidebar-open .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 45; background: rgba(15, 23, 42, .4); }
+    html:not(.nav-rail) .main { margin-left: 0; }
+}
+
+/* ---------- Κάτω μενού: tablet & mobile */
+.bottom-nav .bn-tablet { display: none !important; }
+@media (max-width: 1279px) {
+    .bottom-nav {
+        display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+        height: calc(var(--bottom-nav-h, 64px) + env(safe-area-inset-bottom));
+        padding: 0 max(8px, env(safe-area-inset-left)) env(safe-area-inset-bottom);
+        background: color-mix(in srgb, var(--surface) 92%, transparent);
+        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+        border-top: 1px solid var(--border);
+    }
+    .bottom-nav a, .bottom-nav button {
+        position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+        background: none; border: 0; font: inherit; font-size: 10.5px; font-weight: 500; color: var(--muted);
+        text-decoration: none; min-width: 0; padding: 6px 2px; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .bottom-nav span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bottom-nav a.active { color: var(--primary); }
+    .bottom-nav a.active::before { content: ""; position: absolute; top: 0; left: 30%; right: 30%; height: 3px; border-radius: 0 0 3px 3px; background: var(--primary); }
+    .bottom-nav a.active .icon { stroke-width: 2.4; }
+    .bottom-nav a:active, .bottom-nav button:active { transform: scale(.94); }
+    .bottom-nav .bn-create { color: var(--text-2); }
+    .bn-plus {
+        display: grid !important; place-items: center; width: 40px; height: 32px; border-radius: 12px;
+        background: var(--primary); color: #fff; box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 35%, transparent);
+        transition: transform .2s ease;
+    }
+    .bn-create[aria-expanded="true"] .bn-plus { transform: rotate(45deg); }
+    .main > .content { padding-bottom: calc(var(--bottom-nav-h, 64px) + 24px + env(safe-area-inset-bottom)); }
+    .toasts, .toast-container { bottom: calc(var(--bottom-nav-h, 64px) + 12px + env(safe-area-inset-bottom)) !important; }
+}
+@media (min-width: 641px) and (max-width: 1279px) {
+    .bottom-nav .bn-tablet { display: flex !important; }
+    .bottom-nav { max-width: 100%; }
+    .bottom-nav a, .bottom-nav button { font-size: 11.5px; flex-direction: row; gap: 7px; }
+}
+@media (min-width: 641px) and (max-width: 900px) {
+    .bottom-nav a, .bottom-nav button { flex-direction: column; gap: 3px; font-size: 10.5px; }
+}
+
+/* ---------- Γρήγορη δημιουργία (από το «Νέο») */
+.quick-create {
+    position: fixed; z-index: 55; left: 50%; transform: translateX(-50%);
+    bottom: calc(var(--bottom-nav-h, 64px) + 10px + env(safe-area-inset-bottom));
+    width: min(440px, calc(100vw - 20px)); padding: 12px; border-radius: 16px;
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
+    animation: qc-in .18s ease;
+}
+.quick-create[hidden] { display: none; }
+@keyframes qc-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.quick-create-head { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 8px; }
+.quick-create-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.quick-create-grid a {
+    display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 12px;
+    color: var(--text); font-size: 12px; font-weight: 500; text-align: center; text-decoration: none;
+}
+.quick-create-grid a:hover, .quick-create-grid a:focus-visible { background: var(--surface-3); }
+.quick-create-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--primary-soft); color: var(--primary); }
+@media (min-width: 1280px) { .quick-create { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .quick-create { animation: none; } .nav-chevron, .bn-plus { transition: none; } }
+
+/* Rail: πυκνότερα εικονίδια ώστε να χωρά η ενεργή ομάδα ανοιχτή */
+@media (min-width: 641px) { html.nav-rail body:not(.sidebar-open) .sidebar .nav-group .nav-link { padding: 8px 0; } }

@@ -1,0 +1,5 @@
+# Αν το project βρίσκεται μέσα στο htdocs (π.χ. XAMPP), όλα τα αιτήματα πάνε στο public/
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

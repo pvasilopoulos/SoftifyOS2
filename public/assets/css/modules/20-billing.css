@@ -1,0 +1,286 @@
+/* =====================================================================
+   CRM · Προϊόντα, προσφορές & τιμολόγια
+   ===================================================================== */
+
+/* ------------------------------------------------ κοινά */
+.billing-kpis { margin-bottom: 16px; }
+.billing-kpis .stat { min-width: 0; }
+.billing-kpis .stat-value { font-size: 22px; }
+.d-block { display: block; }
+.text-center { text-align: center; }
+.mt-sm { margin-top: 8px; }
+.status-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: currentColor; }
+.status-dot.tone-muted { background: var(--muted); }
+.status-dot.tone-info { background: var(--info); }
+.status-dot.tone-success { background: var(--success); }
+.status-dot.tone-warning { background: var(--warning); }
+.status-dot.tone-danger { background: var(--danger); }
+.date-range { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.date-range .input { width: 140px; min-width: 0; }
+.chip-btn {
+    padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; transition: .15s;
+}
+.chip-btn:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
+.quick-days { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.input-affix { position: relative; display: flex; align-items: center; }
+.input-affix .input { padding-right: 46px; }
+.input-affix > span { position: absolute; right: 12px; color: var(--muted); font-size: 13px; pointer-events: none; }
+.btn-success-soft, .btn-danger-soft {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
+    height: 38px; padding: 0 12px; border-radius: 9px; border: 1px solid transparent; font: inherit; font-weight: 600; font-size: 13.5px; cursor: pointer; transition: .15s;
+}
+.btn-success-soft { background: var(--success-soft); color: var(--success); }
+.btn-success-soft:hover { background: var(--success); color: #fff; }
+.btn-danger-soft { background: var(--danger-soft); color: var(--danger); }
+.btn-danger-soft:hover { background: var(--danger); color: #fff; }
+
+/* ------------------------------------------------ προϊόντα */
+.product-cell { display: flex; gap: 10px; align-items: flex-start; min-width: 200px; }
+.product-cell > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.product-cell small { font-size: 12px; }
+.product-icon {
+    width: 30px; height: 30px; flex: none; border-radius: 8px; display: inline-grid; place-items: center;
+    color: var(--c); background: color-mix(in srgb, var(--c) 13%, transparent);
+}
+.product-types { flex-direction: row !important; flex-wrap: wrap; }
+.product-types .radio-card { flex: 1 1 150px; padding: 10px 12px; }
+.product-types .radio-card > span { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; }
+.product-types .radio-card input { position: absolute; opacity: 0; pointer-events: none; }
+.product-types .radio-card { position: relative; }
+.product-types .radio-card:has(input:checked) { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, transparent); }
+.product-types .radio-card:has(input:focus-visible) { box-shadow: var(--ring); }
+.product-table tr.is-inactive td { opacity: .55; }
+.product-table tr.is-inactive td:nth-last-child(-n+2) { opacity: 1; }
+.sku { font-size: 12px; padding: 2px 7px; border-radius: 6px; background: var(--surface-3); color: var(--text-2); }
+.vat-pill { font-size: 12px; font-weight: 600; color: var(--text-2); }
+.margin-pill { display: inline-block; min-width: 54px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.margin-pill.ok { color: var(--success); background: var(--success-soft); }
+.margin-pill.low { color: var(--warning); background: var(--warning-soft); }
+.margin-pill.neg { color: var(--danger); background: var(--danger-soft); }
+.clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.price-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.price-preview > div { padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); display: flex; flex-direction: column; }
+.price-preview span { font-size: 11.5px; color: var(--muted); }
+.price-preview strong { font-variant-numeric: tabular-nums; font-size: 15px; }
+
+/* ------------------------------------------------ λίστα εγγράφων */
+.doc-table .doc-number { display: inline-block; }
+.doc-table .doc-title { display: block; font-size: 12px; max-width: 280px; }
+.doc-table td { vertical-align: top; }
+.doc-table tfoot td { border-top: 2px solid var(--border); background: var(--surface-2); padding-top: 10px; padding-bottom: 10px; }
+
+/* ------------------------------------------------ φόρμα: γραμμές */
+.doc-form .card-header h3, .doc-side .card-header h3 { display: inline-flex; align-items: center; gap: 8px; }
+.doc-number-chip { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.li-alert { margin: 14px 16px 0; }
+.li-editor { container-type: inline-size; container-name: items; }
+.li-head, .li-row {
+    display: grid; gap: 8px; align-items: start;
+    grid-template-columns: 22px minmax(200px, 1fr) 88px 76px 112px 72px 82px 118px 78px;
+    grid-template-areas: "h desc qty unit price disc vat total act";
+}
+.li-head {
+    padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface-2);
+    font-size: 11.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em;
+}
+.li-body { counter-reset: li; }
+.li-row { padding: 12px 16px; border-bottom: 1px solid var(--border); position: relative; background: var(--surface); transition: background .15s, box-shadow .15s; }
+.li-row:hover { background: var(--surface-2); }
+.li-row.is-dragging { opacity: .5; }
+.li-row.drop-before { box-shadow: inset 0 2px 0 var(--primary); }
+.li-row.drop-after { box-shadow: inset 0 -2px 0 var(--primary); }
+.li-row.flash { animation: li-flash 1s ease; }
+@keyframes li-flash { from { background: var(--primary-soft); } }
+.li-handle { grid-area: h; height: 38px; display: grid; place-items: center; color: var(--muted); cursor: grab; border-radius: 6px; }
+.li-handle:hover { color: var(--text); background: var(--surface-3); }
+.li-handle:active { cursor: grabbing; }
+.li-desc { grid-area: desc; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.li-desc .lookup .input { height: 32px; font-size: 12.5px; background: var(--surface-2); }
+.li-description { min-height: 38px; resize: none; overflow: hidden; line-height: 1.45; padding-top: 8px !important; padding-bottom: 8px !important; }
+.li-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 0; }
+.li-cell .input { padding: 0 8px; }
+.li-cell select.input { padding-right: 24px; background-position: right 7px center; }
+.li-qty { grid-area: qty; } .li-unit { grid-area: unit; } .li-price { grid-area: price; } .li-disc { grid-area: disc; } .li-vat { grid-area: vat; }
+.li-total { grid-area: total; align-items: flex-end; justify-content: center; min-height: 38px; text-align: right; }
+.li-total strong { font-size: 14px; }
+.li-total small { font-size: 11.5px; }
+.li-label { display: none; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.li-actions { grid-area: act; display: flex; gap: 2px; justify-content: flex-end; height: 38px; align-items: center; }
+.li-btn {
+    width: 24px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer;
+    display: grid; place-items: center; transition: .15s;
+}
+.li-btn:hover { background: var(--surface-3); color: var(--text); }
+.li-btn[data-li-up] .icon { transform: rotate(180deg); }
+.li-btn.li-remove:hover { background: var(--danger-soft); color: var(--danger); }
+.li-btn:disabled { opacity: .3; cursor: default; background: none; }
+.li-footer { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+
+@container items (max-width: 900px) {
+    .li-head { display: none; }
+    .li-row {
+        grid-template-columns: 22px repeat(5, minmax(0, 1fr)) minmax(96px, 1.2fr);
+        grid-template-areas:
+            "h desc desc desc desc desc act"
+            "h qty unit price disc vat total";
+        row-gap: 10px;
+    }
+    .li-label { display: block; }
+    .li-total { justify-content: flex-end; }
+}
+@container items (max-width: 560px) {
+    .li-row {
+        grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas:
+            "h desc desc"
+            "h qty unit"
+            "h price disc"
+            "h vat total"
+            "h act act";
+    }
+    .li-actions { justify-content: flex-start; height: auto; }
+}
+
+/* σύνολα φόρμας */
+.doc-totals-wrap { display: flex; justify-content: flex-end; padding: 16px 20px 20px; }
+.doc-totals { display: grid; grid-template-columns: auto auto; gap: 6px 28px; margin: 0; min-width: 300px; font-size: 13.5px; }
+.doc-totals dt { color: var(--text-2); }
+.doc-totals dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.doc-totals dt small { font-size: 11.5px; }
+.doc-vat-rows { display: contents; }
+.doc-totals .grand { font-size: 17px; font-weight: 700; color: var(--text); padding-top: 10px; border-top: 1px solid var(--border); margin-top: 4px; }
+.doc-summary { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.doc-summary > span { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.doc-summary > strong { font-size: 26px; letter-spacing: -.02em; line-height: 1.15; }
+.doc-form-side .card-header { flex-wrap: nowrap; }
+@media (max-width: 640px) {
+    .doc-totals { min-width: 0; width: 100%; }
+}
+
+/* ------------------------------------------------ προβολή εγγράφου */
+.doc-heading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.doc-alert { align-items: center; }
+.doc-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.doc-side { display: flex; flex-direction: column; gap: 16px; position: sticky; top: calc(var(--chrome-h, 64px) + 12px); }
+.doc-status-top { display: flex; align-items: center; justify-content: space-between; }
+.doc-big { font-size: 28px; font-weight: 700; letter-spacing: -.02em; margin-top: 6px; }
+.doc-paid-line { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; color: var(--text-2); flex-wrap: wrap; }
+.doc-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.doc-actions form { margin: 0; }
+.doc-actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.kv-compact { grid-template-columns: 110px 1fr; gap: 8px 12px; font-size: 13px; }
+.doc-links { list-style: none; margin: 0; padding: 8px 20px 14px; }
+.doc-links li { display: flex; align-items: center; gap: 8px; padding: 6px 0; flex-wrap: wrap; }
+.doc-links .money { margin-left: auto; font-weight: 600; }
+.payment-list { list-style: none; margin: 0; padding: 6px 20px 14px; }
+.payment-list li { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--border); }
+.payment-list li:last-child { border-bottom: 0; }
+.payment-list li > div { display: flex; flex-direction: column; min-width: 0; }
+.payment-list small { font-size: 12px; }
+.pay-icon { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--success-soft); color: var(--success); }
+.deal-win-row { padding: 12px 14px; border-radius: 10px; background: var(--success-soft); }
+.deal-win-row .switch input:checked + i { background: var(--success); }
+
+/* χαρτί Α4 — σταθερά "χάρτινα" χρώματα και στα δύο θέματα */
+.doc-paper-wrap { min-width: 0; overflow-x: auto; padding-bottom: 4px; }
+.doc-paper {
+    --paper: #ffffff; --ink: #0f172a; --ink-2: #334155; --ink-muted: #64748b; --rule: #e2e8f0; --tint: #f8fafc;
+    position: relative; overflow: hidden;
+    width: 100%; max-width: 820px; min-height: 1100px; margin: 0 auto; padding: 56px 60px 48px;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--border); border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 18px 40px -18px rgba(15, 23, 42, .25);
+    font-size: 12.5px; line-height: 1.5; display: flex; flex-direction: column;
+}
+[data-theme="dark"] .doc-paper { --paper: #fbfbfd; border-color: transparent; box-shadow: 0 24px 60px -24px rgba(0, 0, 0, .8); }
+.doc-paper h2 { font-size: 18px; color: var(--ink); margin-bottom: 4px; }
+.doc-paper h4 { font-size: 10.5px; color: var(--ink-muted); margin-bottom: 6px; letter-spacing: .08em; }
+.doc-muted { color: var(--ink-muted); }
+.doc-paper small { display: block; font-size: 11px; }
+.doc-watermark {
+    position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%) rotate(-28deg);
+    font-size: 96px; font-weight: 800; letter-spacing: .08em; white-space: nowrap; pointer-events: none; user-select: none;
+    color: rgba(100, 116, 139, .09); border: 8px solid rgba(100, 116, 139, .09); padding: 4px 28px; border-radius: 18px;
+}
+.doc-wm-paid { color: rgba(16, 185, 129, .12); border-color: rgba(16, 185, 129, .12); }
+.doc-wm-cancelled, .doc-wm-rejected { color: rgba(239, 68, 68, .1); border-color: rgba(239, 68, 68, .1); }
+.doc-head { display: flex; justify-content: space-between; gap: 28px; padding-bottom: 22px; border-bottom: 2px solid var(--ink); }
+.doc-org { display: flex; gap: 14px; color: var(--ink-2); min-width: 0; }
+.doc-logo {
+    width: 52px; height: 52px; flex: none; border-radius: 12px; display: grid; place-items: center;
+    background: var(--c); color: #fff; font-size: 24px; font-weight: 800;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.doc-contacts { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--ink-muted); }
+.doc-meta { text-align: right; flex: none; }
+.doc-kind { font-size: 26px; font-weight: 800; letter-spacing: .12em; color: var(--ink); margin-bottom: 10px; }
+.doc-meta table { border-collapse: collapse; margin-left: auto; }
+.doc-meta th { text-align: left; font-weight: 500; color: var(--ink-muted); padding: 2px 14px 2px 0; }
+.doc-meta td { text-align: right; padding: 2px 0; color: var(--ink); white-space: nowrap; }
+.doc-parties { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; padding: 22px 0; }
+.doc-client { padding: 14px 16px; background: var(--tint); border: 1px solid var(--rule); border-radius: 8px; color: var(--ink-2); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.doc-client strong { display: block; font-size: 14px; color: var(--ink); margin-bottom: 2px; }
+.doc-attn { margin-top: 6px; color: var(--ink); }
+.doc-subject { padding: 14px 0; }
+.doc-subject strong { font-size: 14px; }
+.doc-items { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
+.doc-items th {
+    text-align: left; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-muted);
+    padding: 8px 8px; border-bottom: 1px solid var(--ink);
+}
+.doc-items td { padding: 9px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; color: var(--ink-2); }
+.doc-items td strong { color: var(--ink); }
+.doc-items .c-n { width: 28px; color: var(--ink-muted); }
+.doc-items .c-desc { color: var(--ink); }
+.doc-items .r, .doc-vat .r { text-align: right; }
+.doc-items tbody tr { break-inside: avoid; }
+.doc-summary-row { display: grid; grid-template-columns: 1fr 300px; gap: 28px; align-items: start; margin-bottom: 18px; break-inside: avoid; }
+.doc-vat table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.doc-vat th { text-align: left; font-weight: 600; color: var(--ink-muted); padding: 4px 6px; border-bottom: 1px solid var(--rule); }
+.doc-vat td { padding: 4px 6px; border-bottom: 1px solid var(--rule); color: var(--ink-2); }
+.doc-totals-table { width: 100%; border-collapse: collapse; }
+.doc-totals-table th { text-align: left; font-weight: 500; color: var(--ink-muted); padding: 5px 0; }
+.doc-totals-table td { text-align: right; padding: 5px 0; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.doc-totals-table tr.grand th, .doc-totals-table tr.grand td {
+    font-size: 16px; font-weight: 800; color: var(--ink); padding: 10px 0; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink);
+}
+.doc-totals-table tr.balance th, .doc-totals-table tr.balance td { font-weight: 700; color: var(--ink); }
+.doc-block { padding: 10px 0; color: var(--ink-2); break-inside: avoid; }
+.doc-bank .mono { font-size: 13px; color: var(--ink); letter-spacing: .04em; }
+.doc-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 36px; break-inside: avoid; }
+.doc-sign div { border-bottom: 1px solid var(--ink-muted); padding-bottom: 6px; text-align: center; color: var(--ink-muted); font-size: 11px; height: 70px; display: flex; align-items: flex-end; justify-content: center; }
+.doc-foot { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--rule); text-align: center; color: var(--ink-muted); font-size: 10.5px; }
+.doc-paper .mono { font-family: var(--mono); }
+.doc-paper table { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1200px) {
+    .doc-layout { grid-template-columns: minmax(0, 1fr); }
+    .doc-side { position: static; order: -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+}
+@media (max-width: 720px) {
+    .doc-paper { padding: 28px 22px; min-height: 0; font-size: 12px; }
+    .doc-head { flex-direction: column; gap: 16px; }
+    .doc-meta { text-align: left; }
+    .doc-meta table { margin-left: 0; }
+    .doc-parties, .doc-summary-row, .doc-sign { grid-template-columns: minmax(0, 1fr); }
+    .doc-kind { font-size: 20px; }
+    .doc-watermark { font-size: 52px; }
+    .date-range { width: 100%; }
+    .date-range .input { flex: 1; width: auto; }
+}
+
+/* ------------------------------------------------ εκτύπωση: μόνο το έγγραφο */
+@media print {
+    @page { size: A4; margin: 12mm; }
+    html, body { background: #fff !important; }
+    .sidebar, .sidebar-backdrop, .topbar, .page-header, .doc-side, .doc-alert, .modal, .toasts, .palette, .impersonation-bar { display: none !important; }
+    .app, .main, .content, .doc-layout, .doc-paper-wrap { display: block !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; min-height: 0 !important; }
+    .doc-paper {
+        width: 100%; max-width: none; min-height: 0; overflow: visible;
+        margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; font-size: 11px;
+    }
+    .doc-watermark { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .doc-head, .doc-parties { break-inside: avoid; }
+    .doc-items thead { display: table-header-group; }
+    a { color: inherit !important; text-decoration: none !important; }
+}

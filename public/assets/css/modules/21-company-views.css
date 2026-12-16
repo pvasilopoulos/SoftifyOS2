@@ -1,0 +1,117 @@
+/* Πελάτες: Advanced view & Ιεραρχία */
+.adv-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.adv-tools-info { font-size: 12.5px; color: var(--text-2); }
+.adv-tools-info strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.adv-tools-actions { display: flex; gap: 6px; flex-wrap: wrap; position: relative; }
+.adv-tools-actions .count { margin-left: 2px; }
+.link-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--primary); cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+
+/* Επιλογή στηλών */
+.adv-cols { position: relative; }
+.adv-cols-menu {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 300px; max-height: 70vh; overflow-y: auto;
+    padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-lg);
+}
+.adv-cols-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 13px; }
+.adv-cols-menu fieldset { border: 0; margin: 0; padding: 6px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.adv-cols-menu fieldset + fieldset { border-top: 1px solid var(--border); }
+.adv-cols-menu legend { grid-column: 1 / -1; padding: 4px 0 2px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; float: left; width: 100%; }
+.adv-cols-menu .check { font-size: 12.5px; }
+.adv-cols-note { margin: 8px 0 0; font-size: 11.5px; color: var(--muted); }
+
+/* Data grid */
+.adv-wrap { overflow-x: auto; }
+.adv-grid { font-size: 13px; }
+.adv-grid th { white-space: nowrap; position: sticky; top: 0; z-index: 2; background: var(--surface-2); }
+.adv-grid td { vertical-align: middle; }
+.adv-grid .adv-sticky { position: sticky; left: 0; z-index: 1; background: var(--surface); min-width: 240px; box-shadow: 1px 0 0 var(--border); }
+.adv-grid th.adv-sticky { z-index: 3; background: var(--surface-2); }
+.adv-grid tbody tr:hover > td, .adv-grid tbody tr:hover > td.adv-sticky { background: var(--surface-2); }
+.adv-grid tfoot td { background: var(--surface-2); border-top: 2px solid var(--border-strong); font-weight: 600; white-space: nowrap; }
+.adv-grid tfoot td.adv-sticky { background: var(--surface-2); }
+.adv-val { display: block; white-space: nowrap; }
+.adv-val small { font-size: 11px; }
+.adv-bar { display: block; height: 4px; margin-top: 4px; margin-left: auto; width: 72px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+.adv-bar i { display: block; height: 100%; margin-left: auto; border-radius: 2px; background: var(--primary); min-width: 2px; }
+.adv-bar.is-won i { background: var(--success); }
+.adv-flag { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+.adv-flag.is-danger { background: var(--danger-soft); color: var(--danger); }
+.adv-flag.is-warning { background: var(--warning-soft); color: var(--warning); }
+.adv-grid.is-compact td, .adv-grid.is-compact th { padding-top: 5px; padding-bottom: 5px; }
+.adv-grid.is-compact .user-cell small, .adv-grid.is-compact .adv-bar, .adv-grid.is-compact .tag-chips { display: none; }
+.adv-grid.is-compact .company-avatar { width: 24px; height: 24px; font-size: 10px; }
+
+/* Ιεραρχία */
+.tree-table td { vertical-align: middle; }
+.tt-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tt-toggle, .tt-spacer { flex: none; width: 26px; height: 26px; }
+.tt-toggle {
+    display: grid; place-items: center; border: 1px solid var(--border); border-radius: 7px; background: var(--surface);
+    color: var(--text-2); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.tt-toggle:hover { border-color: var(--primary); color: var(--primary); }
+.tt-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.tt-toggle .icon { transform: rotate(-90deg); transition: transform .18s ease; }
+.tt-toggle[aria-expanded="true"] { background: var(--primary-soft); color: var(--primary); border-color: transparent; }
+.tt-toggle[aria-expanded="true"] .icon { transform: none; }
+.tt-l1 > td { border-top: 1px solid var(--border); }
+.tt-l1.is-open > td { background: var(--surface-2); }
+.tt-l2 > td, .tt-l3 > td { background: var(--surface-2); font-size: 13px; }
+.tt-l2 .tt-cell { padding-left: 28px; }
+.tt-l3 .tt-cell { padding-left: 62px; }
+.tt-l3 > td { padding-top: 6px; padding-bottom: 6px; }
+.tt-l2 > td:first-child { box-shadow: inset 3px 0 0 var(--primary-soft); }
+.tt-l3 > td:first-child { box-shadow: inset 3px 0 0 var(--primary-soft); }
+.tt-icon { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); }
+.tt-icon.is-hq { background: var(--warning-soft); color: var(--warning); }
+.tt-text { min-width: 0; flex: 1; line-height: 1.3; }
+.tt-text a { color: var(--text); }
+.tt-text small { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tree-table .stackbar.tt-stack { margin: 6px 0 0 98px; max-width: 260px; }
+.tt-row.is-muted .tt-text, .tt-row.is-muted .tt-icon, .tt-row.is-muted .tt-col { opacity: .6; }
+.tt-empty td { color: var(--muted); }
+.tt-empty .btn { margin-left: 8px; }
+.tt-mobile { display: none; }
+.tree-table tr.tt-row[hidden] { display: none; }
+
+@media (max-width: 860px) {
+    .tree-table .tt-col { display: none; }
+    .tree-table thead { display: none; }
+    .tt-mobile { display: block; font-size: 11.5px; color: var(--muted); margin: 4px 0 0 34px; }
+    .tt-l2 .tt-mobile { margin-left: 86px; }
+
+    .tree-table .stackbar.tt-stack { margin-left: 86px; }
+    .tt-l2 .tt-cell { padding-left: 16px; }
+    .tt-l3 .tt-cell { padding-left: 30px; }
+    .tt-l3 .tt-mobile { margin-left: 82px; }
+}
+@media (max-width: 640px) {
+    .adv-tools { padding: 10px 14px; }
+    .adv-tools-actions { width: 100%; }
+    .adv-tools-actions > .btn, .adv-tools-actions > .adv-cols { flex: 1 1 auto; }
+    .adv-tools-actions .btn { width: 100%; justify-content: center; }
+    .adv-cols-menu { left: 0; right: 0; width: auto; position: fixed; top: auto; bottom: calc(var(--bottom-nav-h, 64px) + 8px); margin: 0 10px; max-height: 60vh; }
+    .tree-table td { padding-left: 12px; padding-right: 12px; }
+    .tt-l2 .branch-status { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .tt-toggle .icon { transition: none; } }
+
+/* Ιεραρχία: οι στήλες δεν εμφανίζονται σε κινητό/tablet, άρα ούτε η επιλογή τους */
+.tt-cols-picker { display: contents; }
+@media (max-width: 860px) { .tt-cols-picker { display: none; } }
+
+/* Γραμμή κάτω από το όνομα: κάθε πεδίο σε δική του ετικέτα, με εικονίδιο (όνομα πεδίου στο tooltip) */
+.sub-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; max-width: 520px; }
+.sub-item { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 11.5px; font-weight: 500; line-height: 1.6; white-space: nowrap; max-width: 100%; }
+.sub-item > span { overflow: hidden; text-overflow: ellipsis; }
+.sub-item .icon { flex: none; color: var(--muted); }
+.sub-item.is-warn { background: var(--warning-soft); border-color: transparent; color: #b45309; }
+.sub-item.is-warn .icon { color: inherit; }
+.user-cell:hover .sub-item { color: var(--text-2); }
+.adv-grid.is-compact .user-cell .sub-meta { display: none; }
+/* Λίστα υποκαταστημάτων: εικονίδιο + όνομα + ετικέτες */
+.br-name-cell { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.br-name-cell .tt-icon { margin-top: 1px; }
+.br-name-text { min-width: 0; }
+.br-name-text .sub-meta { margin-top: 5px; }
