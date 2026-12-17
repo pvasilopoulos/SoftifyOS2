@@ -347,7 +347,8 @@ final class Microsoft
                 $h[] = 'Content-Type: application/json';
             }
             [$status, $raw] = self::http($method, $url, $h, $body !== null ? json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null);
-            if ($status !== 401) {
+            // 401: έληξε το token. 403: ίσως token παλιότερο από το admin consent (δεν έχει ακόμα τους ρόλους) → ξανά με νέο token
+            if ($status !== 401 && $status !== 403) {
                 break;
             }
         }
@@ -355,7 +356,7 @@ final class Microsoft
         if ($status >= 400) {
             $msg = is_array($data) ? (string) ($data['error']['message'] ?? '') : '';
             if ($status === 403) {
-                $msg = 'Η εφαρμογή δεν έχει δικαίωμα πρόσβασης στο mailbox (χρειάζονται Mail.ReadWrite και Mail.Send ως application permissions με admin consent). ' . $msg;
+                $msg = 'Η εφαρμογή δεν έχει δικαίωμα πρόσβασης στο mailbox (χρειάζονται Mail.ReadWrite και Mail.Send ως application permissions με admin consent· μετά το consent η Microsoft μπορεί να θέλει λίγα λεπτά, και τυχόν Application Access Policy του Exchange πρέπει να περιλαμβάνει το mailbox). ' . $msg;
             }
             throw new RuntimeException('Microsoft 365: ' . ($msg !== '' ? trim($msg) : "σφάλμα HTTP {$status}"));
         }
