@@ -1,0 +1,79 @@
+/* =====================================================================
+   Υπογραφές σε παραστατικά: κάρτα, παράθυρο λήψης, πεδίο σχεδίασης, έντυπο
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- κάρτα */
+.sig-card .card-body { display: flex; flex-direction: column; gap: 12px; }
+.sig-empty { margin: 0; }
+.sig-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sig-item { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.sig-item.is-stale { border-color: var(--warning, #d97706); }
+.sig-thumb { display: grid; place-items: center; height: 52px; border-radius: 8px; background: #fff; border: 1px solid var(--border); overflow: hidden; }
+.sig-thumb img { max-width: 100%; max-height: 48px; object-fit: contain; }
+.sig-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sig-meta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sig-meta .icon { vertical-align: -2px; }
+.sig-warn { color: var(--warning, #b45309); display: flex; gap: 4px; align-items: flex-start; }
+.sig-void { margin: 0; }
+.sig-void .btn-icon { color: var(--text-3); }
+.sig-void .btn-icon:hover { color: var(--danger); }
+.sig-voided ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+
+/* ---------------------------------------------------------------- παράθυρο */
+.sig-modal .sig-form { max-width: 620px; }
+.sig-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sig-head h3 { margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sig-summary { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border-radius: 10px; background: var(--surface-2, var(--bg)); color: var(--text-2); }
+.sig-roles { display: flex; flex-wrap: wrap; gap: 6px; }
+.sig-roles label { cursor: pointer; }
+.sig-roles input { position: absolute; opacity: 0; pointer-events: none; }
+.sig-roles span { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; color: var(--text-2); background: var(--surface); transition: background .15s, border-color .15s, color .15s; }
+.sig-roles input:checked + span { border-color: var(--primary); background: var(--primary-soft, rgba(99, 102, 241, .12)); color: var(--primary); font-weight: 600; }
+.sig-roles input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Το πεδίο υπογραφής είναι πάντα «χαρτί» (λευκό) και στο σκοτεινό θέμα: η υπογραφή αποθηκεύεται σκούρα */
+.sig-pad-wrap { position: relative; height: 200px; border: 1.5px dashed var(--border-strong, var(--border)); border-radius: 12px; background: #fff; overflow: hidden; touch-action: none; }
+.sig-pad { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
+.sig-pad-hint { position: absolute; inset: 0; display: grid; place-items: center; color: #94a3b8; font-size: 15px; pointer-events: none; }
+.sig-pad-hint[hidden] { display: none; }
+.sig-pad-line { position: absolute; left: 8%; right: 8%; bottom: 28%; border-bottom: 1px solid #cbd5e1; pointer-events: none; }
+.sig-pad-line::before { content: '✕'; position: absolute; left: -16px; bottom: -2px; color: #94a3b8; font-size: 12px; }
+.sig-pad-tools { display: flex; gap: 6px; flex-wrap: wrap; margin-top: -6px; }
+.sig-consent, .sig-accept { align-items: flex-start; line-height: 1.45; }
+.sig-consent input, .sig-accept input { margin-top: 3px; flex-shrink: 0; }
+.sig-accept[hidden] { display: none; }
+
+/* Μεγάλη οθόνη: όλο το παράθυρο για υπογραφή σε tablet / κινητό */
+.sig-form.is-full { max-width: none; width: 100%; height: 100%; max-height: none; }
+.sig-modal:has(.sig-form.is-full) { padding: 0; }
+.sig-form.is-full .sig-pad-wrap { height: auto; flex: 1 1 auto; min-height: 260px; }
+.sig-form.is-full { border-radius: 0; }
+
+@media (max-width: 640px) {
+    .sig-modal { padding: 0; place-items: stretch; }
+    .sig-modal .sig-form { max-width: none; border-radius: 0; height: 100%; max-height: none; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+    .sig-modal .form-grid { grid-template-columns: minmax(0, 1fr); }
+    .sig-pad-wrap { height: 180px; }
+    .sig-modal .modal-actions { position: sticky; bottom: 0; background: var(--surface); padding-top: 10px; margin-top: auto; }
+    .sig-modal .modal-actions .btn { flex: 1; min-height: 44px; }
+    .sig-item { grid-template-columns: 72px minmax(0, 1fr) auto; }
+}
+@media (pointer: coarse) {
+    .sig-pad-tools .btn, .sig-roles span { min-height: 44px; }
+}
+
+/* ---------------------------------------------------------------- έντυπο / PDF */
+.doc-sign.doc-sign-3 { grid-template-columns: repeat(3, 1fr); gap: 28px; }
+.doc-sign > div { position: relative; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; height: auto; min-height: 70px; }
+.doc-sign > div.is-signed { min-height: 92px; }
+.doc-sign-img { display: block; max-width: 100%; max-height: 64px; object-fit: contain; margin: 0 auto 2px; }
+.doc-sign-who { color: var(--ink-2, var(--ink-muted)); font-size: 10.5px; }
+@media (max-width: 720px) {
+    .doc-sign.doc-sign-3 { grid-template-columns: minmax(0, 1fr); }
+}
+@media print {
+    .doc-sign.doc-sign-3 { grid-template-columns: repeat(3, 1fr); }
+    .doc-sign-img { max-height: 60px; }
+}
+.sig-error { margin: 0; color: var(--danger); font-weight: 500; }
+.sig-error[hidden] { display: none; }

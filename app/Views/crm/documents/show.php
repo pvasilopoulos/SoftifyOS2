@@ -40,6 +40,11 @@ $qty = static function ($n): string {
 };
 $dateGr = static fn (?string $x) => $x ? format_date($x, 'd/m/Y') : '—';
 $orgInitial = mb_strtoupper(mb_substr($org['company_name'] ?: 'S', 0, 1));
+// Υπογραφές (κοινός μηχανισμός για κάθε τύπο παραστατικού)
+$sigAll = App\Crm\Signatures::forEntity('document', (int) $d['id'], true);
+$sigActive = array_values(array_filter($sigAll, static fn ($s) => $s['voided_at'] === null));
+$sigHash = App\Crm\Signatures::documentHash($d);
+$sigLast = static function (string $role) use ($sigActive): ?array { $r = null; foreach ($sigActive as $s) { if ($s['role'] === $role) { $r = $s; } } return $r; };
 $overdueDays = (!$isQuote && $st === 'overdue' && $d['due_date']) ? (int) floor((strtotime(date('Y-m-d')) - strtotime($d['due_date'])) / 86400) : 0;
 ?>
 <?= partial('crm/record_layouts/_boot', ['entity' => $type, 'row' => $d]) ?>
@@ -219,10 +224,19 @@ $overdueDays = (!$isQuote && $st === 'overdue' && $d['due_date']) ? (int) floor(
                 <section class="doc-block doc-bank"><h4>Τραπεζικός λογαριασμός</h4><div class="mono"><?= e($org['company_iban']) ?></div>
                     <?php if (!$isQuote): ?><small class="doc-muted">Αιτιολογία κατάθεσης: <?= e($d['number']) ?></small><?php endif; ?></section>
             <?php endif; ?>
-            <?php if ($isQuote): ?>
-                <section class="doc-sign">
-                    <div><span>Για την <?= e($org['company_name']) ?></span></div>
-                    <div><span>Αποδοχή πελάτη (υπογραφή / σφραγίδα)</span></div>
+            <?php if ($isQuote || $sigActive): ?>
+                <?php $sigBoxes = [['issuer', 'Για την ' . $org['company_name']], ['customer', $isQuote ? 'Αποδοχή πελάτη (υπογραφή / σφραγίδα)' : 'Ο πελάτης (υπογραφή / σφραγίδα)']];
+                if ($sigLast('witness')) { $sigBoxes[] = ['witness', 'Παραλαβή']; } ?>
+                <section class="doc-sign<?= count($sigBoxes) > 2 ? ' doc-sign-3' : '' ?>">
+                    <?php foreach ($sigBoxes as [$sRole, $sLabel]): $sg = $sigLast($sRole); ?>
+                        <div class="<?= $sg ? 'is-signed' : '' ?>">
+                            <?php if ($sg): ?>
+                                <img class="doc-sign-img" src="<?= url('/crm/signatures/' . (int) $sg['id'] . '/image') ?>" alt="Υπογραφή: <?= e($sg['signer_name']) ?>">
+                                <span class="doc-sign-who"><strong><?= e($sg['signer_name']) ?></strong><?= $sg['signer_title'] ? ', ' . e($sg['signer_title']) : '' ?> · <?= e(format_date($sg['signed_at'], 'd/m/Y H:i')) ?></span>
+                            <?php endif; ?>
+                            <span><?= e($sLabel) ?></span>
+                        </div>
+                    <?php endforeach; ?>
                 </section>
             <?php endif; ?>
 
@@ -300,6 +314,16 @@ $overdueDays = (!$isQuote && $st === 'overdue' && $d['due_date']) ? (int) floor(
                 <?php endif; ?>
             </div>
         </div>
+
+        <?= partial('crm/signatures/_card', [
+            'entity' => 'document', 'row' => $d, 'signatures' => $sigAll, 'currentHash' => $sigHash,
+            'acceptUrl' => $canApprove && in_array($st, ['draft', 'sent', 'expired'], true) ? url("{$base}/{$d['id']}/status") : null,
+            'defaults' => [
+                'customer' => ['name' => $contactName, 'title' => (string) ($contact['job_title'] ?? ''), 'email' => (string) (($contact['email'] ?? '') ?: ($company['email'] ?? ''))],
+                'issuer'   => ['name' => (string) (auth()['name'] ?? ''), 'title' => '', 'email' => ''],
+                'witness'  => ['name' => '', 'title' => '', 'email' => ''],
+            ],
+        ]) ?>
 
         <div class="card">
             <div class="card-header"><h3>Στοιχεία</h3></div>

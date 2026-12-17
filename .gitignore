@@ -24,3 +24,6 @@ Thumbs.db
 
 # Λογότυπα / favicon που ανεβαίνουν από τις ρυθμίσεις
 /storage/branding/
+
+# Υπογραφές σε παραστατικά (δεδομένα πελατών)
+/storage/signatures/
