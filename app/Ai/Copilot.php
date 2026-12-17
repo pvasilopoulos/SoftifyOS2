@@ -34,9 +34,10 @@ final class Copilot
     /** Εργαλεία που εκτελεί ο server της Anthropic: αναζήτηση και ανάγνωση σελίδων, με όριο χρήσεων ανά ερώτηση */
     private static function webTools(): array
     {
+        // Χωρίς country: η αναζήτηση δεν υποστηρίζει τον κωδικό GR (σφάλμα 400). Η ζώνη ώρας αρκεί για τοπικά αποτελέσματα.
         return [
             ['type' => 'web_search_20260318', 'name' => 'web_search', 'max_uses' => 5,
-             'user_location' => ['type' => 'approximate', 'country' => 'GR', 'timezone' => 'Europe/Athens']],
+             'user_location' => ['type' => 'approximate', 'timezone' => 'Europe/Athens']],
             ['type' => 'web_fetch_20260318', 'name' => 'web_fetch', 'max_uses' => 5, 'max_content_tokens' => 20000],
         ];
     }
