@@ -166,7 +166,6 @@ final class Claude
         $raw = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $err = curl_error($ch);
-        curl_close($ch);
         if ($raw === false) {
             throw new RuntimeException('Δεν υπάρχει σύνδεση με την υπηρεσία AI: ' . $err);
         }

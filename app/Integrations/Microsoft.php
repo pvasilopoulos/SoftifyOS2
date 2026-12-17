@@ -386,7 +386,6 @@ final class Microsoft
         $raw = curl_exec($ch);
         $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
         $error = curl_error($ch);
-        curl_close($ch);
         if ($raw === false) {
             throw new RuntimeException('Δεν ήταν δυνατή η επικοινωνία με τη Microsoft: ' . $error);
         }

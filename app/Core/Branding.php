@@ -209,8 +209,6 @@ final class Branding
         imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
         $name = $base . ($jpeg ? '.jpg' : '.png');
         $ok = $jpeg ? imagejpeg($dst, self::dir() . '/' . $name, 90) : imagepng($dst, self::dir() . '/' . $name, 6);
-        imagedestroy($src);
-        imagedestroy($dst);
         if (!$ok) {
             throw new RuntimeException('Η εικόνα δεν αποθηκεύτηκε.');
         }

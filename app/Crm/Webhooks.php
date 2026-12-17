@@ -121,7 +121,6 @@ final class Webhooks
             $resp = curl_exec($ch);
             $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
             $error = $resp === false ? curl_error($ch) : null;
-            curl_close($ch);
             return ['status' => $status, 'body' => (string) ($resp ?: ''), 'error' => $error, 'ms' => (int) round((microtime(true) - $start) * 1000)];
         }
 
