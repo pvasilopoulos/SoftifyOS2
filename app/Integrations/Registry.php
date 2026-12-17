@@ -82,6 +82,10 @@ final class Registry
     /** Οι πηγές που είναι ρυθμισμένες */
     public static function available(): array
     {
+        // Ανενεργή ενότητα στον οργανισμό → καμία πηγή (κρύβονται κουμπιά και άντληση στη φόρμα)
+        if (!\App\Core\Modules::enabled('registry')) {
+            return [];
+        }
         return array_filter(['aade' => self::aadeConfigured(), 'gemi' => self::gemiConfigured()]);
     }
 

@@ -1,0 +1,62 @@
+/* ===================================================================== Email, ενότητες, εισαγωγή, κατάσταση συστήματος */
+
+/* ------------------------------------------------------------- σελίδα σύνδεσης */
+.auth-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.auth-forgot { font-size: 13px; font-weight: 600; }
+
+/* ------------------------------------------------------------- αποστολή email */
+.ml-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 960px) { .ml-layout { grid-template-columns: minmax(0, 1fr); } }
+.ml-drivers { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.ml-driver {
+    display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border);
+    border-radius: 12px; cursor: pointer; transition: border-color .15s, background .15s;
+}
+.ml-driver:hover { border-color: var(--primary); }
+.ml-driver:has(input:checked) { border-color: var(--primary); background: var(--primary-soft, rgba(99, 102, 241, .08)); }
+.ml-driver input { margin-top: 3px; accent-color: var(--primary); }
+.ml-driver small { display: block; color: var(--muted); font-size: 12px; line-height: 1.45; margin-top: 2px; }
+.ml-box { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 4px; margin: 0; }
+.ml-box legend { padding: 0 6px; font-weight: 700; font-size: 13px; }
+.ml-smtp { display: grid; grid-template-columns: minmax(0, 2fr) minmax(80px, .7fr) minmax(0, 1.3fr); gap: 0 14px; }
+@media (max-width: 640px) { .ml-smtp { grid-template-columns: minmax(0, 1fr); } }
+[data-mail-show][hidden] { display: none !important; }
+.ml-log { list-style: none; margin: 0; padding: 4px 0; }
+.ml-log li { display: flex; gap: 10px; padding: 9px 16px; border-top: 1px solid var(--border); }
+.ml-log li:first-child { border-top: 0; }
+.ml-log strong { display: block; font-size: 13px; }
+.ml-log small { display: block; color: var(--muted); font-size: 12px; }
+.ml-log .ml-err { color: var(--danger); word-break: break-word; }
+.ml-st { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; margin-top: 1px; }
+.ml-st.ok { background: var(--success-soft, #dcfce7); color: var(--success, #16a34a); }
+.ml-st.bad { background: var(--danger-soft); color: var(--danger); }
+
+/* ------------------------------------------------------------- ενότητες */
+.md-list { display: flex; flex-direction: column; padding: 0; }
+.md-row { padding: 14px 18px; justify-content: flex-start; }
+.md-row + .md-row { border-top: 1px solid var(--border); }
+.md-row > span:nth-child(2) { flex: 1; min-width: 0; }
+.md-row small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.md-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--primary-soft, rgba(99, 102, 241, .1)); color: var(--primary); }
+
+/* ------------------------------------------------------------- εισαγωγή */
+.si-from { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(0, 0, 0, .25); }
+.si-to { font-weight: 600; }
+.si-ignored { padding: 10px 16px; margin: 0; font-size: 12.5px; }
+
+/* ------------------------------------------------------------- κατάσταση συστήματος */
+.st-tiles { margin-bottom: 18px; }
+.st-tiles .ms-dot { margin-top: 6px; flex: none; }
+.st-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+@media (max-width: 960px) { .st-grid { grid-template-columns: minmax(0, 1fr); } }
+.st-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font-size: 13px; }
+.st-dl dt { color: var(--muted); }
+.st-dl dd { margin: 0; font-weight: 600; }
+.st-ext { display: flex; flex-wrap: wrap; gap: 6px; }
+.st-ext .badge { display: inline-flex; align-items: center; gap: 4px; }
+.st-ok { background: var(--success-soft, #dcfce7); color: var(--success, #16a34a); }
+.st-miss { background: var(--danger-soft); color: var(--danger); }
+.st-errors { list-style: none; margin: 0; padding: 0; max-height: 360px; overflow: auto; }
+.st-errors li { padding: 8px 16px; border-top: 1px solid var(--border); font-size: 12.5px; font-family: var(--font-mono, ui-monospace, monospace); word-break: break-word; }
+.st-errors li:first-child { border-top: 0; }
+.st-errors small { display: block; color: var(--muted); font-family: inherit; }

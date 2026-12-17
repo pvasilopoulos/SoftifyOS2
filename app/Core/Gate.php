@@ -142,6 +142,10 @@ final class Gate
             }
         }
 
+        foreach (Modules::deniedPermissions($tenantId) as $p) {
+            $deny[$p][] = 'Η ενότητα είναι απενεργοποιημένη στον οργανισμό';
+        }
+
         return self::$cache[$key] = compact('roles', 'allow', 'deny', 'level');
     }
 

@@ -36,6 +36,7 @@ $directory = [
         ['/organization#members', 'users', 'Μέλη & ρόλοι', 'Προσκλήσεις, ρόλοι και πρόσβαση των μελών του οργανισμού.', 'org.members', 'χρήστες ομάδα πρόσκληση'],
         ['/organization#settings', 'briefcase', 'Στοιχεία εταιρείας', 'Επωνυμία, ΑΦΜ, ΔΟΥ, διεύθυνση, IBAN και νόμισμα.', 'org.settings', 'αφμ λογότυπο iban νόμισμα παραστατικά'],
         ['/settings/notifications', 'megaphone', 'Ειδοποιήσεις & ανακοινώσεις', 'Προεπιλογές ειδοποιήσεων, υποχρεωτικές κατηγορίες και ανακοινώσεις προς τα μέλη.', 'org.notifications.manage', 'ειδοποιήσεις notifications ανακοινώσεις announcements κουδούνι υπενθυμίσεις'],
+        ['/settings/modules', 'layers', 'Ενότητες εφαρμογής', 'Ενεργοποίηση ή απόκρυψη ενοτήτων: Τιμολόγηση, Μηνύματα, SoftiAI, ΑΑΔΕ / ΓΕΜΗ.', 'org.settings', 'ενότητες modules τιμολόγηση μηνύματα chat softiai ai αααδε γεμη απενεργοποίηση'],
         ['/settings/history?scope=org', 'clock', 'Ιστορικό ρυθμίσεων οργανισμού', 'Αλλαγές στις ρυθμίσεις του οργανισμού, με επαναφορά.', 'org.settings', 'ιστορικό αλλαγές επαναφορά restore ρυθμίσεις'],
         ['/settings/appearance#org', 'sun', 'Εμφάνιση & περιοχή', 'Λογότυπο και χρώμα του οργανισμού, μορφή ημερομηνίας, ώρας και ποσών.', 'org.settings', 'εμφάνιση λογότυπο logo χρώμα brand μορφή ημερομηνία ώρα αριθμοί ποσά νόμισμα'],
         ['/settings/uploads#org', 'folder', 'Αρχεία & ανεβάσματα', 'Μέγεθος, πλήθος και τύποι αρχείων στις εγγραφές και στο chat, και χώρος του οργανισμού.', 'org.settings', 'αρχεία ανέβασμα upload μέγεθος τύποι καταλήξεις συνημμένα chat χώρος quota'],
@@ -77,6 +78,9 @@ $directory = [
         ['/users', 'user', 'Χρήστες', 'Λογαριασμοί, κατάσταση, επαναφορά κωδικού.', 'users.view', 'accounts'],
         ['/settings/security-policy', 'shield', 'Πολιτικές ασφαλείας', 'Κανόνες κωδικών, υποχρεωτικό 2FA ανά ρόλο, πρόσβαση με IP και ωράριο, συντήρηση και ανακοινώσεις.', 'settings.view', 'ασφάλεια κωδικός password λήξη ιστορικό 2fa δύο βημάτων ip ωράριο πρόσβαση συντήρηση maintenance ανακοίνωση banner'],
         ['/settings/history', 'clock', 'Ιστορικό ρυθμίσεων', 'Ποιος άλλαξε ποια ρύθμιση και πότε, με επαναφορά της προηγούμενης τιμής.', 'settings.view', 'ιστορικό αλλαγές επαναφορά restore audit ρυθμίσεις'],
+        ['/settings/mail', 'mail', 'Αποστολή email', 'SMTP ή Microsoft 365, δοκιμαστικό email· για επαναφορά κωδικού, προσκλήσεις και σύνοψη ειδοποιήσεων.', 'settings.view', 'email smtp mail microsoft 365 αποστολή δοκιμή επαναφορά κωδικού πρόσκληση σύνοψη digest'],
+        ['/settings/status', 'activity', 'Κατάσταση συστήματος', 'Cron, μέγεθος βάσης και αρχείων, PHP και πρόσφατα σφάλματα.', 'settings.view', 'κατάσταση status cron βάση μέγεθος χώρος δίσκος php σφάλματα errors log υγεία'],
+        ['/settings/import', 'upload', 'Εισαγωγή ρυθμίσεων', 'Φόρτωση αρχείου εξαγωγής με προεπισκόπηση των αλλαγών.', 'settings.edit', 'εισαγωγή import εξαγωγή export json μεταφορά'],
         ['/settings/appearance#platform', 'sun', 'Εμφάνιση & περιοχή (γενικά)', 'Λογότυπο, favicon, χρώμα, προεπιλεγμένο θέμα, σελίδα σύνδεσης, ζώνη ώρας και μορφές.', 'settings.view', 'εμφάνιση λογότυπο logo favicon χρώμα brand θέμα dark σκούρο σύνδεση login ζώνη ώρας timezone μορφή ημερομηνία'],
         ['/settings/uploads#global', 'folder', 'Αρχεία & ανεβάσματα (γενικά)', 'Γενικά όρια αρχείων, χώρος ανά οργανισμό και φάκελος αποθήκευσης στον διακομιστή.', 'settings.view', 'αρχεία ανέβασμα upload μέγεθος τύποι φάκελος αποθήκευσης storage path quota'],
         ['/roles', 'shield', 'Ρόλοι', 'Ρόλοι και επίπεδα πρόσβασης.', 'roles.view', 'roles'],
@@ -90,8 +94,10 @@ $directory = [
         ['/m365', 'link', 'Ο λογαριασμός μου Microsoft', 'Συνδέστε το δικό σας Microsoft 365 για Email και Ημερολόγιο.', ['m365.connect', 'm365.mail', 'm365.calendar'], 'microsoft outlook email ημερολόγιο σύνδεση'],
         ['/settings/ai', 'sparkles', 'SoftiAI', 'Κλειδί API της Anthropic, μοντέλο Claude και χρήση του SoftiAI.', 'settings.view', 'ai claude anthropic τεχνητή νοημοσύνη βοηθός σύνοψη api key'],
     ], $hasTenant ? [
+        ...(App\Core\Modules::enabled('registry') ? [
         ['/crm/registry/settings', 'database', 'ΑΑΔΕ & ΓΕΜΗ', 'Άντληση στοιχείων πελατών από το μητρώο της ΑΑΔΕ και το ΓΕΜΗ με βάση τον ΑΦΜ.', 'crm.customize', 'aade gemi αφμ μητρώο taxisnet wsdl γεμη ααδε κωδικοί ειδικής χρήσης api_key'],
         ['/crm/registry/bulk', 'refresh', 'Μαζική ενημέρωση πελατών', 'Ενημέρωση πολλών πελατών μαζί από ΑΑΔΕ και ΓΕΜΗ, με πρόοδο και αποτελέσματα.', 'crm.companies.edit', 'aade gemi μαζική ενημέρωση αφμ μητρώο συγχρονισμός'],
+        ] : []),
         ['/crm/webhooks', 'webhook', 'Webhooks & API', 'Ειδοποιήσεις προς εξωτερικά συστήματα.', 'crm.webhooks.manage', 'integration ενσωμάτωση webhooks api'],
     ] : []),
     'Ο λογαριασμός μου' => [
@@ -138,6 +144,7 @@ $modCount = count(array_filter(array_keys($defaults), static fn ($k) => (string)
         </div>
         <?php if ($system): ?>
             <a class="btn btn-ghost" href="<?= url('/settings/export') ?>" title="Λήψη των ρυθμίσεων συστήματος ως JSON"><?= icon('download', 16) ?> <span class="hide-mobile">Εξαγωγή</span></a>
+            <?php if (can('settings.edit')): ?><a class="btn btn-ghost" href="<?= url('/settings/import') ?>" title="Εισαγωγή ρυθμίσεων από αρχείο JSON"><?= icon('upload', 16) ?> <span class="hide-mobile">Εισαγωγή</span></a><?php endif; ?>
         <?php endif; ?>
     </div>
 </div>

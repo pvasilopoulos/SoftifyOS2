@@ -38,6 +38,10 @@ try {
         db()->query("INSERT INTO settings (`key`, value) VALUES ('notifications_pruned_at', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", [(string) time()]);
         echo date('c') . " καθαρισμός παλιών ειδοποιήσεων: {$pruned}\n";
     }
+    $digests = \App\Mail\Digest::run();
+    if ($digests) {
+        echo date('c') . " σύνοψη ειδοποιήσεων με email: {$digests}\n";
+    }
     db()->query("INSERT INTO settings (`key`, value) VALUES ('notifications_cron_at', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", [(string) time()]);
 } catch (Throwable $e) {
     Notifier::log($e);

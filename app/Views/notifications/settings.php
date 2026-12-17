@@ -86,6 +86,12 @@ use App\Notifications\Notifier;
                     <span class="help">Αποθηκεύεται σε αυτή τη συσκευή.</span>
                 </div>
             </fieldset>
+            <?php if (App\Mail\Mailer::enabled()): ?>
+                <label class="check">
+                    <input type="checkbox" name="email_digest" value="1" <?= App\Mail\Digest::enabledFor((int) App\Core\Auth::id()) ? 'checked' : '' ?>>
+                    <span><strong>Ημερήσια σύνοψη με email</strong> <span class="help">Κάθε πρωί (μετά τις 0<?= App\Mail\Digest::HOUR ?>:00) οι αδιάβαστες ειδοποιήσεις του τελευταίου 24ώρου, αν υπάρχουν.</span></span>
+                </label>
+            <?php endif; ?>
         </div>
         <div class="card-footer"><button class="btn btn-primary" type="submit"><?= icon('check', 16) ?> Αποθήκευση</button></div>
     </div>

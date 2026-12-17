@@ -70,7 +70,7 @@ final class MenuBuilder
             ] : [],
             // Μαζικές εργασίες στο παρασκήνιο
             'Εργασίες' => $crm && \App\Integrations\Registry::available() ? [
-                ['/crm/registry/bulk', 'refresh', 'Ενημέρωση ΑΑΔΕ / ΓΕΜΗ', 'crm.companies.edit'],
+                ...(\App\Core\Modules::enabled('registry') ? [['/crm/registry/bulk', 'refresh', 'Ενημέρωση ΑΑΔΕ / ΓΕΜΗ', 'crm.companies.edit']] : []),
             ] : [],
             // Οι ρυθμίσεις οργανισμού / CRM / τιμολόγησης ανοίγουν από το κέντρο ρυθμίσεων (/settings) — βλ. settingsPages()
             'Πλατφόρμα' => [

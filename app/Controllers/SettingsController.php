@@ -10,7 +10,7 @@ use App\Core\Settings;
 
 final class SettingsController extends Controller
 {
-    private const RULES = [
+    public const RULES = [
         'app_name'              => 'required|max:60',
         'allow_registration'    => 'required|in:0,1',
         'registration_approval' => 'required|in:0,1',

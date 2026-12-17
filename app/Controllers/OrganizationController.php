@@ -156,8 +156,16 @@ final class OrganizationController extends Controller
                 db()->insert('user_roles', ['user_id' => $uid, 'role_id' => $defaultRole, 'granted_by' => $this->userId()]);
             }
             Audit::log('user.created', "Νέος χρήστης από οργανισμό: {$email}", 'user', $uid);
-            Session::flash('new_member_password', ['email' => $email, 'password' => $password]);
             $user = ['id' => $uid, 'name' => $data['name'], 'email' => $email];
+            $mailError = \App\Mail\Mailer::enabled()
+                ? \App\Mail\PasswordReset::sendLink($user, 'invite', (string) (\App\Core\Auth::user()['name'] ?? ''), (string) (Tenant::current()['name'] ?? ''))
+                : 'off';
+            if ($mailError === null) {
+                Session::toast('success', "Στάλθηκε πρόσκληση στο {$email} για να ορίσει κωδικό.");
+            } else {
+                // Χωρίς email: ο προσωρινός κωδικός εμφανίζεται μία φορά στον διαχειριστή
+                Session::flash('new_member_password', ['email' => $email, 'password' => $password]);
+            }
         }
 
         if (Tenant::isMember((int) $user['id'], $tid)) {

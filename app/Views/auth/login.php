@@ -15,10 +15,13 @@
             <button type="button" class="input-addon" data-password-toggle="password" aria-label="Εμφάνιση κωδικού"><?= icon('eye', 16) ?></button>
         </div>
     </div>
-    <label class="check">
-        <input type="checkbox" name="remember" value="1">
-        <span>Να με θυμάσαι</span>
-    </label>
+    <div class="auth-row">
+        <label class="check">
+            <input type="checkbox" name="remember" value="1">
+            <span>Να με θυμάσαι</span>
+        </label>
+        <?php if (App\Mail\Mailer::enabled()): ?><a class="auth-forgot" href="<?= url('/forgot-password') ?>">Ξεχάσατε τον κωδικό;</a><?php endif; ?>
+    </div>
     <button class="btn btn-primary btn-block" type="submit">Σύνδεση</button>
 </form>
 

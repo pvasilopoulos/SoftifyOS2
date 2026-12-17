@@ -170,6 +170,13 @@ final class Router
                         }
                         redirect('/organizations');
                     }
+                    if ($module = Modules::blockedPath($path)) {
+                        $label = Modules::ALL[$module][0];
+                        if (is_ajax() || str_starts_with($path, '/api/')) {
+                            json(['error' => "Η ενότητα «{$label}» είναι απενεργοποιημένη στον οργανισμό."], 404);
+                        }
+                        abort(404, "Η ενότητα «{$label}» είναι απενεργοποιημένη στον οργανισμό.");
+                    }
                     break;
 
                 case 'can':
