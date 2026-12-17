@@ -20,6 +20,8 @@ final class Modules
             ['org.messages.*'], ['#^/messages(/|$)#']],
         'ai'       => ['SoftiAI', 'Βοηθός AI: συνόψεις, προτάσεις και αναζήτηση στο διαδίκτυο.', 'sparkles',
             ['ai.*'], ['#^/(ai|copilot)(/|$)#']],
+        'tickets'  => ['Tickets υποστήριξης', 'Υποστήριξη πελατών: tickets, τμήματα, email, SLA, συμβόλαια, γνωσιακή βάση και πύλη πελατών.', 'inbox',
+            ['tickets.*'], ['#^/tickets(/|$)#', '#^/kb(/|$)#', '#^/assets(/|$)#', '#^/contracts(/|$)#']],
         'registry' => ['ΑΑΔΕ / ΓΕΜΗ', 'Αναζήτηση και ενημέρωση στοιχείων πελατών από ΑΑΔΕ και ΓΕΜΗ.', 'refresh',
             [], ['#^/crm/registry(/|$)#', '#^/crm/companies/\d+/registry(/|$)#']],
     ];

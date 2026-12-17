@@ -5,7 +5,7 @@ namespace App\Mail;
 
 use RuntimeException;
 
-/** Ελάχιστος πελάτης SMTP: SSL ή STARTTLS, AUTH LOGIN/PLAIN, ένας παραλήπτης */
+/** Ελάχιστος πελάτης SMTP: SSL ή STARTTLS, AUTH LOGIN/PLAIN, ένας ή περισσότεροι παραλήπτες */
 final class Smtp
 {
     /** @var resource|null */
@@ -54,10 +54,16 @@ final class Smtp
         $this->cmd(base64_encode($pass), 235, 'Λάθος όνομα χρήστη ή κωδικός SMTP.');
     }
 
-    public function send(string $from, string $to, string $message): void
+    /** @param string|string[] $to */
+    public function send(string $from, string|array $to, string $message): void
     {
         $this->cmd('MAIL FROM:<' . $from . '>', 250);
-        $this->cmd('RCPT TO:<' . $to . '>', [250, 251]);
+        foreach ((array) $to as $rcpt) {
+            if (preg_match('/[\r\n<>]/', (string) $rcpt)) {
+                throw new RuntimeException('Μη έγκυρη διεύθυνση παραλήπτη.');
+            }
+            $this->cmd('RCPT TO:<' . $rcpt . '>', [250, 251]);
+        }
         $this->cmd('DATA', 354);
         // dot-stuffing και CRLF
         $message = preg_replace("/(?<!\r)\n/", "\r\n", $message);

@@ -311,6 +311,57 @@ final class Microsoft
         return is_array($data) ? $data : [];
     }
 
+    // ------------------------------------------------------------------ δικαιώματα εφαρμογής (κοινόχρηστα mailbox tickets)
+
+    /**
+     * Token εφαρμογής (client credentials) για Microsoft Graph: χρειάζεται συγκεκριμένο κατάλογο (όχι common/organizations)
+     * και application permissions Mail.ReadWrite + Mail.Send με admin consent στο Azure.
+     */
+    public static function appToken(bool $fresh = false): string
+    {
+        if (!self::configured()) {
+            throw new RuntimeException('Δεν έχει ρυθμιστεί η εφαρμογή Microsoft (Ρυθμίσεις → Microsoft 365).');
+        }
+        if (!self::singleTenant()) {
+            throw new RuntimeException('Για κοινόχρηστα mailbox ορίστε στο Ρυθμίσεις → Microsoft 365 τον κατάλογο (Directory / tenant ID) αντί για «organizations».');
+        }
+        // Το token κρατιέται κρυπτογραφημένο εκτός ιστορικού ρυθμίσεων (δεν είναι ρύθμιση)
+        $cached = json_decode((string) Crypto::decrypt((string) db()->value("SELECT value FROM settings WHERE `key` = 'ms_app_token'")), true);
+        if (!$fresh && is_array($cached) && ($cached['exp'] ?? 0) > time() + 120 && ($cached['client'] ?? '') === self::setting('ms_client_id')) {
+            return (string) $cached['token'];
+        }
+        $data = self::tokenRequest(['grant_type' => 'client_credentials', 'scope' => 'https://graph.microsoft.com/.default']);
+        db()->query("INSERT INTO settings (`key`, value) VALUES ('ms_app_token', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", [Crypto::encrypt((string) json_encode([
+            'token' => $data['access_token'], 'exp' => time() + (int) ($data['expires_in'] ?? 3600), 'client' => self::setting('ms_client_id'),
+        ]))]);
+        return (string) $data['access_token'];
+    }
+
+    /** Κλήση Graph με τα δικαιώματα της εφαρμογής (π.χ. /users/support@…/messages) */
+    public static function appGraph(string $method, string $path, array $query = [], ?array $body = null, array $headers = []): array
+    {
+        $url = self::GRAPH . $path . ($query ? '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986) : '');
+        for ($try = 0; $try < 2; $try++) {
+            $h = array_merge($headers, ['Authorization: Bearer ' . self::appToken($try > 0), 'Accept: application/json']);
+            if ($body !== null) {
+                $h[] = 'Content-Type: application/json';
+            }
+            [$status, $raw] = self::http($method, $url, $h, $body !== null ? json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null);
+            if ($status !== 401) {
+                break;
+            }
+        }
+        $data = $raw !== '' ? json_decode($raw, true) : [];
+        if ($status >= 400) {
+            $msg = is_array($data) ? (string) ($data['error']['message'] ?? '') : '';
+            if ($status === 403) {
+                $msg = 'Η εφαρμογή δεν έχει δικαίωμα πρόσβασης στο mailbox (χρειάζονται Mail.ReadWrite και Mail.Send ως application permissions με admin consent). ' . $msg;
+            }
+            throw new RuntimeException('Microsoft 365: ' . ($msg !== '' ? trim($msg) : "σφάλμα HTTP {$status}"));
+        }
+        return is_array($data) ? $data : [];
+    }
+
     /** @return array{0: int, 1: string} */
     private static function http(string $method, string $url, array $headers, ?string $body): array
     {

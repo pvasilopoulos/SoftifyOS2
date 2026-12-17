@@ -1,0 +1,521 @@
+/* =====================================================================
+   Tickets υποστήριξης: επεξεργαστής κειμένου, λίστα (μαζικές ενέργειες, προβολές),
+   προβολή ticket (απάντηση / σημείωση / προώθηση, πεδία, παρουσία, σχέσεις)
+   ===================================================================== */
+(() => {
+    'use strict';
+    if (!window.CRM) return;
+    const { api, esc, toast, $, $$ } = window.CRM;
+    const APP = window.APP || { base: '' };
+    const u = (p) => (APP.base || '') + p;
+    const ask = (t) => (window.confirmDialog ? window.confirmDialog(t) : Promise.resolve(window.confirm(t)));
+
+    // ------------------------------------------------------------ επεξεργαστής
+    function initEditor(box) {
+        const area = $('.tk-rte-area', box);
+        const value = $('[data-tk-rte-value]', box);
+        const sync = () => {
+            const html = area.innerHTML.trim();
+            value.value = /^(<br\s*\/?>|<p>\s*<\/p>|<div><br><\/div>)?$/i.test(html) ? '' : html;
+        };
+        $$('.tk-rte-bar [data-cmd]', box).forEach((b) => b.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            const cmd = b.dataset.cmd;
+            if (cmd === 'createLink') {
+                const url = window.prompt('Διεύθυνση συνδέσμου (https://…)', 'https://');
+                if (!url || !/^(https?:|mailto:)/i.test(url)) return;
+                document.execCommand('createLink', false, url);
+            } else if (cmd === 'formatBlock') {
+                document.execCommand('formatBlock', false, b.dataset.arg);
+            } else {
+                document.execCommand(cmd, false, null);
+            }
+            sync();
+        }));
+        area.addEventListener('input', sync);
+        // Επικόλληση: εικόνες γίνονται συνημμένα, κείμενο από Word/web μένει (ο server καθαρίζει)
+        area.addEventListener('paste', (e) => {
+            const files = Array.from(e.clipboardData?.files || []).filter((f) => f.type.startsWith('image/'));
+            if (files.length) {
+                e.preventDefault();
+                const form = box.closest('form');
+                form?.dispatchEvent(new CustomEvent('tk:add-files', { detail: files }));
+                toast('Η εικόνα προστέθηκε ως συνημμένο.', 'info');
+            }
+        });
+        box.tkEditor = {
+            get: () => { sync(); return value.value; },
+            set: (html) => { area.innerHTML = html; sync(); },
+            insert: (html) => { area.focus(); document.execCommand('insertHTML', false, html); sync(); },
+            clear: () => { area.innerHTML = ''; sync(); },
+            focus: () => area.focus(),
+            area,
+        };
+        sync();
+        return box.tkEditor;
+    }
+    $$('[data-tk-rte]').forEach(initEditor);
+
+    // ------------------------------------------------------------ συνημμένα φόρμας (με αφαίρεση)
+    function initFiles(form) {
+        const input = $('[data-tk-files]', form);
+        const list = $('[data-tk-file-list]', form);
+        if (!input || !list) return null;
+        let files = [];
+        const render = () => {
+            list.innerHTML = files.map((f, i) => `<li>${esc(f.name)} <small class="muted">${Math.max(1, Math.round(f.size / 1024))} KB</small><button type="button" data-i="${i}" aria-label="Αφαίρεση">✕</button></li>`).join('');
+            const dt = new DataTransfer();
+            files.forEach((f) => dt.items.add(f));
+            input.files = dt.files;
+        };
+        input.addEventListener('change', () => { files = files.concat(Array.from(input.files)); render(); });
+        list.addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) { files.splice(+b.dataset.i, 1); render(); } });
+        form.addEventListener('tk:add-files', (e) => {
+            files = files.concat(e.detail.map((f, i) => new File([f], f.name && f.name !== 'image.png' ? f.name : `εικόνα-${Date.now()}-${i}.png`, { type: f.type })));
+            render();
+        });
+        // σύρσιμο αρχείων
+        form.addEventListener('dragover', (e) => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
+        form.addEventListener('drop', (e) => {
+            if (!e.dataTransfer?.files?.length) return;
+            e.preventDefault();
+            files = files.concat(Array.from(e.dataTransfer.files));
+            render();
+        });
+        return { clear: () => { files = []; render(); }, count: () => files.length };
+    }
+    const createForm = $('[data-tk-create]');
+    if (createForm) initFiles(createForm);
+
+    // ------------------------------------------------------------ λίστα: μαζικές ενέργειες
+    const bulk = $('[data-tk-bulk]');
+    if (bulk) {
+        const checks = () => $$('[data-tk-check]');
+        const selected = () => checks().filter((c) => c.checked).map((c) => c.value);
+        const refresh = () => {
+            const n = selected().length;
+            bulk.hidden = n === 0;
+            $('[data-tk-bulk-count]', bulk).textContent = n;
+        };
+        $('[data-tk-check-all]')?.addEventListener('change', (e) => { checks().forEach((c) => { c.checked = e.target.checked; }); refresh(); });
+        document.addEventListener('change', (e) => { if (e.target.matches('[data-tk-check]')) refresh(); });
+        const run = async (action, value, question) => {
+            const ids = selected();
+            if (!ids.length) return;
+            if (question && !(await ask(question))) return;
+            const body = new URLSearchParams({ action, value: value === '__none' ? '' : value });
+            ids.forEach((i) => body.append('ids[]', i));
+            try {
+                const r = await api(u('/tickets/bulk'), { method: 'POST', body });
+                toast(r.message || 'Έγινε.', r.errors?.length ? 'warning' : 'success');
+                if (r.errors?.length) console.warn(r.errors);
+                setTimeout(() => location.reload(), 400);
+            } catch (err) { toast(err.message, 'error'); }
+        };
+        $$('[data-tk-bulk-action]', bulk).forEach((s) => s.addEventListener('change', () => { if (s.value) run(s.dataset.tkBulkAction, s.value); s.value = ''; }));
+        $$('[data-tk-bulk-do]', bulk).forEach((b) => b.addEventListener('click', () => run(b.dataset.tkBulkDo, b.dataset.value || '', b.dataset.ask)));
+    }
+
+    // Αποθήκευση / διαγραφή προβολής
+    $('[data-tk-view-save]')?.addEventListener('click', async (e) => {
+        const name = window.prompt('Όνομα προβολής (κρατά την ουρά και τα φίλτρα που βλέπετε)');
+        if (!name) return;
+        const shared = e.currentTarget.dataset.canShare === '1' && window.confirm('Να φαίνεται σε όλη την ομάδα;');
+        try {
+            await api(u('/tickets/views'), { method: 'POST', body: { name, query: location.search, shared: shared ? '1' : '0' } });
+            location.reload();
+        } catch (err) { toast(err.message, 'error'); }
+    });
+    $$('[data-tk-view-delete]').forEach((b) => b.addEventListener('click', async () => {
+        if (!(await ask('Να διαγραφεί η προβολή;'))) return;
+        try { await api(u('/tickets/views'), { method: 'POST', body: { delete: b.dataset.tkViewDelete } }); location.reload(); } catch (err) { toast(err.message, 'error'); }
+    }));
+
+    // ------------------------------------------------------------ προβολή ticket
+    const show = $('[data-tk-show]');
+    if (!show) return;
+    const id = show.dataset.tkShow;
+    const base = u(`/tickets/${id}`);
+    let lastId = +show.dataset.last || 0;
+    const members = JSON.parse($('[data-tk-members]')?.textContent || '[]');
+
+    const post = (path, body) => api(base + path, { method: 'POST', body });
+
+    // Πεδία (αυτόματη αποθήκευση)
+    $$('[data-tk-field]', show).forEach((el) => el.addEventListener('change', async () => {
+        const field = el.dataset.tkField;
+        const value = el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value;
+        el.disabled = true;
+        try {
+            await post('/update', { [field]: value });
+            toast('Αποθηκεύτηκε.', 'success');
+            if (['status_id', 'assignee_id', 'department_id'].includes(field)) setTimeout(() => location.reload(), 350);
+        } catch (err) {
+            toast(err.message, 'error');
+            setTimeout(() => location.reload(), 1200);
+        } finally { el.disabled = false; }
+    }));
+    $('[data-tk-take]')?.addEventListener('click', async () => {
+        try { await post('/update', { assignee_id: $('[data-tk-take]').dataset.uid }); location.reload(); } catch (err) { toast(err.message, 'error'); }
+    });
+    $('[data-tk-edit-subject]')?.addEventListener('click', async () => {
+        const cur = $('[data-tk-subject]').textContent;
+        const subject = window.prompt('Θέμα', cur);
+        if (!subject || subject === cur) return;
+        try { await post('/update', { subject }); $('[data-tk-subject]').textContent = subject; toast('Αποθηκεύτηκε.', 'success'); } catch (err) { toast(err.message, 'error'); }
+    });
+    $('[data-tk-save-customer]')?.addEventListener('click', async () => {
+        try {
+            await post('/update', { company_id: $('#tk-company-pick').value, contact_id: $('#tk-contact-pick').value });
+            location.reload();
+        } catch (err) { toast(err.message, 'error'); }
+    });
+
+    // Ακόλουθοι
+    $('[data-tk-follow]')?.addEventListener('click', async (e) => {
+        const on = e.currentTarget.dataset.tkFollow !== '1';
+        try { await post('/follow', { on: on ? '1' : '0' }); location.reload(); } catch (err) { toast(err.message, 'error'); }
+    });
+    $$('[data-tk-unfollow]').forEach((b) => b.addEventListener('click', async () => {
+        try { await post('/follow', { on: '0', user_id: b.dataset.tkUnfollow }); location.reload(); } catch (err) { toast(err.message, 'error'); }
+    }));
+    $('[data-tk-add-follower]')?.addEventListener('change', async (e) => {
+        if (!e.target.value) return;
+        try { await post('/follow', { on: '1', user_id: e.target.value }); location.reload(); } catch (err) { toast(err.message, 'error'); }
+    });
+
+    // Αποστολή ξανά / τώρα / ακύρωση
+    $$('[data-tk-resend]').forEach((b) => b.addEventListener('click', async () => {
+        b.disabled = true;
+        try {
+            const r = await api(u(`/tickets/messages/${b.dataset.tkResend}/resend`), { method: 'POST', body: b.dataset.cancel ? { cancel: '1' } : {} });
+            toast(r.message, 'success');
+            setTimeout(() => location.reload(), 500);
+        } catch (err) { toast(err.message, 'error'); b.disabled = false; }
+    }));
+
+    // Σημειώσεις: διόρθωση / διαγραφή
+    $$('[data-tk-note-delete]').forEach((b) => b.addEventListener('click', async () => {
+        if (!(await ask('Να διαγραφεί η σημείωση;'))) return;
+        try { await api(u(`/tickets/messages/${b.dataset.tkNoteDelete}/edit`), { method: 'POST', body: { delete: '1' } }); location.reload(); } catch (err) { toast(err.message, 'error'); }
+    }));
+    $$('[data-tk-note-edit]').forEach((b) => b.addEventListener('click', () => {
+        const art = $(`#m${b.dataset.tkNoteEdit}`);
+        const body = $('[data-tk-body]', art);
+        if (art.querySelector('.tk-rte')) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'tk-rte';
+        wrap.style.margin = '0 14px 14px';
+        wrap.innerHTML = '<div class="tk-rte-area" contenteditable="true"></div><div class="tk-composer-foot" style="padding:6px"><span class="spacer"></span><button type="button" class="btn btn-ghost btn-sm" data-c>Άκυρο</button><button type="button" class="btn btn-primary btn-sm" data-s>Αποθήκευση</button></div>';
+        const area = $('.tk-rte-area', wrap);
+        area.innerHTML = body.innerHTML;
+        body.hidden = true;
+        art.appendChild(wrap);
+        area.focus();
+        $('[data-c]', wrap).addEventListener('click', () => { wrap.remove(); body.hidden = false; });
+        $('[data-s]', wrap).addEventListener('click', async () => {
+            try {
+                const r = await api(u(`/tickets/messages/${b.dataset.tkNoteEdit}/edit`), { method: 'POST', body: { body: area.innerHTML } });
+                body.innerHTML = r.html; wrap.remove(); body.hidden = false;
+                toast('Αποθηκεύτηκε.', 'success');
+            } catch (err) { toast(err.message, 'error'); }
+        });
+    }));
+    $$('[data-tk-copy-link]').forEach((a) => a.addEventListener('click', (e) => {
+        e.preventDefault();
+        const link = location.href.split('#')[0] + a.getAttribute('href');
+        navigator.clipboard?.writeText(link).then(() => toast('Ο σύνδεσμος αντιγράφηκε.', 'success'));
+        history.replaceState(null, '', a.getAttribute('href'));
+    }));
+
+    // ------------------------------------------------------------ επιλογή ticket (συγχώνευση / σύνδεση / διαίρεση)
+    const pick = $('#tk-pick-modal');
+    let pickMode = null;
+    const openPick = (mode) => {
+        pickMode = mode;
+        $('[data-tk-pick-title]', pick).textContent = mode === 'merge' ? 'Συγχώνευση σε άλλο ticket' : 'Σύνδεση με ticket';
+        $('[data-tk-pick-hint]', pick).textContent = mode === 'merge'
+            ? 'Τα μηνύματα, τα συνημμένα, οι ακόλουθοι και ο χρόνος περνούν στο ticket που θα επιλέξετε· αυτό κλείνει.'
+            : 'Η σύνδεση φαίνεται και στα δύο tickets.';
+        $('[data-tk-link-kind]', pick).hidden = mode !== 'link';
+        $('[data-tk-pick-id]', pick).value = '';
+        $('[data-lookup-input]', pick).value = '';
+        pick.hidden = false;
+        $('[data-lookup-input]', pick).focus();
+    };
+    $('[data-tk-merge-open]')?.addEventListener('click', () => openPick('merge'));
+    $('[data-tk-link-open]')?.addEventListener('click', () => openPick('link'));
+    $('[data-tk-pick-cancel]', pick)?.addEventListener('click', () => { pick.hidden = true; });
+    $('[data-tk-pick-form]', pick)?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const other = $('[data-tk-pick-id]', pick).value;
+        if (!other) { toast('Επιλέξτε ticket από τη λίστα.', 'error'); return; }
+        try {
+            if (pickMode === 'merge') {
+                if (!(await ask('Η συγχώνευση δεν αναιρείται εύκολα. Συνέχεια;'))) return;
+                const r = await post('/merge', { target_id: other });
+                location.href = r.url;
+            } else {
+                await post('/link', { other_id: other, kind: $('[data-tk-link-kind]', pick).value });
+                location.reload();
+            }
+        } catch (err) { toast(err.message, 'error'); }
+    });
+    $$('[data-tk-unlink]').forEach((b) => b.addEventListener('click', async () => {
+        try { await post('/link', { other: b.dataset.tkUnlink, remove: '1' }); location.reload(); } catch (err) { toast(err.message, 'error'); }
+    }));
+    $$('[data-tk-split]').forEach((b) => b.addEventListener('click', async () => {
+        const subject = window.prompt('Θέμα του νέου ticket (το μήνυμα και τα συνημμένα του μεταφέρονται εκεί)');
+        if (subject === null) return;
+        try { const r = await post('/split', { message_id: b.dataset.tkSplit, subject }); location.href = r.url; } catch (err) { toast(err.message, 'error'); }
+    }));
+
+    // ------------------------------------------------------------ αντίστροφη μέτρηση SLA
+    const fmt = (s) => {
+        const neg = s < 0; s = Math.abs(s);
+        const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+        const txt = d ? `${d}η ${h}ω` : h ? `${h}ω ${m}′` : `${m}′`;
+        return neg ? `πριν ${txt} (εκπρόθεσμο)` : `σε ${txt}`;
+    };
+    const tick = () => $$('[data-tk-countdown]').forEach((el) => {
+        const left = +el.dataset.tkCountdown - Math.floor(Date.now() / 1000);
+        el.title = el.title || el.textContent;
+        el.textContent = fmt(left);
+        el.classList.toggle('tk-countdown-late', left < 0);
+        el.classList.toggle('tk-countdown-soon', left >= 0 && left < 3600);
+    });
+    tick();
+    setInterval(tick, 30000);
+
+    // ------------------------------------------------------------ συνθέτης
+    const form = $('[data-tk-composer]');
+    if (form) {
+        const editorBox = $('[data-tk-rte]', form);
+        const editor = editorBox.tkEditor || initEditor(editorBox);
+        const files = initFiles(form);
+        const kindInput = form.querySelector('input[name="kind"]');
+        const toInput = form.querySelector('input[name="to"]');
+        const ccInput = form.querySelector('input[name="cc"]');
+        const sendLabel = $('[data-tk-send-label]', form);
+        const DRAFT = `softify.tk.draft.${id}`;
+        const setKind = (k) => {
+            kindInput.value = k;
+            $$('[data-tk-kind]', form).forEach((b) => b.classList.toggle('active', b.dataset.tkKind === k));
+            $('[data-tk-addr]', form).hidden = k === 'note';
+            $('[data-tk-note-hint]', form).hidden = k !== 'note';
+            $('[data-tk-schedule]', form).hidden = k === 'note';
+            form.classList.toggle('is-note', k === 'note');
+            sendLabel.textContent = k === 'note' ? 'Προσθήκη σημείωσης' : k === 'forward' ? 'Προώθηση' : 'Αποστολή';
+            if (k === 'forward') { toInput.value = ''; ccInput.value = ''; toInput.focus(); } else if (k === 'reply') { toInput.value = toInput.dataset.default; ccInput.value = ccInput.dataset.default; }
+            if (k === 'reply' && !toInput.value) toast('Το ticket δεν έχει email αιτούντος: συμπληρώστε παραλήπτη ή γράψτε σημείωση.', 'info');
+        };
+        $$('[data-tk-kind]', form).forEach((b) => b.addEventListener('click', () => setKind(b.dataset.tkKind)));
+        if ($('[data-tk-kind="reply"]', form).dataset.noemail) setKind('note');
+        $$('[data-tk-show-row]', form).forEach((b) => b.addEventListener('click', () => { const r = $(`[data-tk-${b.dataset.tkShowRow}-row]`, form); r.hidden = false; $('input', r).focus(); }));
+
+        // Πρόχειρο (τοπικά)
+        try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d?.html) { editor.set(d.html); if (d.kind) setKind(d.kind); } } catch (e) { /* */ }
+        let draftT;
+        editor.area.addEventListener('input', () => { clearTimeout(draftT); draftT = setTimeout(() => localStorage.setItem(DRAFT, JSON.stringify({ html: editor.get(), kind: kindInput.value })), 600); });
+
+        // Παράθεση μηνύματος
+        $$('[data-tk-quote]').forEach((b) => b.addEventListener('click', () => {
+            const art = $(`#m${b.dataset.tkQuote}`);
+            const who = $('.tk-msg-who b', art)?.textContent || '';
+            editor.insert(`<blockquote><b>${esc(who)}:</b><br>${$('[data-tk-body]', art).innerHTML}</blockquote><p><br></p>`);
+            form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }));
+
+        // @αναφορές στις σημειώσεις
+        let menu = null;
+        const closeMenu = () => { menu?.remove(); menu = null; };
+        editor.area.addEventListener('keyup', (e) => {
+            if (kindInput.value !== 'note' || ['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(e.key)) return;
+            const sel = window.getSelection();
+            if (!sel.rangeCount) return;
+            const node = sel.anchorNode;
+            const text = node?.nodeType === 3 ? node.textContent.slice(0, sel.anchorOffset) : '';
+            const m = text.match(/(?:^|\s)@([\p{L}\p{N}._-]{0,30})$/u);
+            if (!m) { closeMenu(); return; }
+            const q = m[1].toLowerCase();
+            const found = members.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 8);
+            if (!found.length) { closeMenu(); return; }
+            const rect = sel.getRangeAt(0).getBoundingClientRect();
+            closeMenu();
+            menu = document.createElement('div');
+            menu.className = 'tk-mention-menu';
+            menu.style.left = `${rect.left}px`;
+            menu.style.top = `${rect.bottom + 4}px`;
+            menu.innerHTML = found.map((p, i) => `<button type="button" class="${i ? '' : 'active'}" data-name="${esc(p.name)}">${esc(p.name)}</button>`).join('');
+            document.body.appendChild(menu);
+            const choose = (name) => {
+                const range = document.createRange();
+                range.setStart(node, sel.anchorOffset - m[1].length - 1);
+                range.setEnd(node, sel.anchorOffset);
+                range.deleteContents();
+                const tag = document.createElement('span');
+                tag.className = 'tk-mention';
+                tag.textContent = `@${name}`;
+                range.insertNode(tag);
+                const space = document.createTextNode(' ');
+                tag.after(space);
+                sel.collapse(space, 1);
+                closeMenu();
+                editor.get();
+            };
+            menu.addEventListener('mousedown', (ev) => { ev.preventDefault(); const b = ev.target.closest('button'); if (b) choose(b.dataset.name); });
+            menu.choose = choose;
+        });
+        editor.area.addEventListener('keydown', (e) => {
+            if (menu) {
+                const items = $$('button', menu);
+                const i = items.findIndex((b) => b.classList.contains('active'));
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    items[i]?.classList.remove('active');
+                    items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].classList.add('active');
+                } else if (e.key === 'Enter' || e.key === 'Tab') {
+                    e.preventDefault();
+                    menu.choose(items[i].dataset.name);
+                } else if (e.key === 'Escape') closeMenu();
+                return;
+            }
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); }
+        });
+        editor.area.addEventListener('blur', () => setTimeout(closeMenu, 150));
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const html = editor.get();
+            if (!html && !files?.count()) { toast('Γράψτε ένα μήνυμα.', 'error'); editor.focus(); return; }
+            const time = form.querySelector('input[name="time_spent"]');
+            if (time?.dataset.required && kindInput.value !== 'note' && !(+time.value > 0)) { toast('Συμπληρώστε τον χρόνο εργασίας.', 'error'); time.focus(); return; }
+            const btn = $('[data-tk-send]', form);
+            btn.disabled = true;
+            try {
+                const r = await api(form.action, { method: 'POST', body: new FormData(form) });
+                localStorage.removeItem(DRAFT);
+                toast(r.message, r.mail_status === 'failed' ? 'warning' : 'success');
+                editor.clear();
+                files?.clear();
+                setTimeout(() => location.reload(), r.mail_status === 'failed' ? 1800 : 400);
+            } catch (err) {
+                toast(err.message, 'error');
+                btn.disabled = false;
+            }
+        });
+
+        // ------------------------------------------------------------ παρουσία (ανίχνευση σύγκρουσης)
+        let typing = false;
+        let typingT;
+        editor.area.addEventListener('input', () => { typing = true; clearTimeout(typingT); typingT = setTimeout(() => { typing = false; }, 8000); });
+        const presenceBox = $('[data-tk-presence]');
+        const collision = $('[data-tk-collision]', form);
+        const banner = $('[data-tk-new]');
+        const beat = async () => {
+            if (document.hidden) return;
+            try {
+                const r = await post('/presence', { typing: typing ? '1' : '0', last: String(lastId) });
+                presenceBox.innerHTML = r.others.length
+                    ? `${r.others.map((o) => `<span class="tk-chip${o.typing ? ' is-typing' : ''}" title="${o.typing ? 'Γράφει απάντηση' : 'Βλέπει το ticket'}">${esc(o.name)}${o.typing ? ' ✎' : ''}</span>`).join('')}`
+                    : '';
+                const writers = r.others.filter((o) => o.typing);
+                collision.hidden = !writers.length;
+                collision.textContent = writers.length ? `Προσοχή: ${writers.map((o) => o.name).join(', ')} γράφει ήδη απάντηση σε αυτό το ticket.` : '';
+                if (r.new.length) {
+                    banner.hidden = false;
+                    $('[data-tk-new-text]', banner).textContent = r.new.length === 1
+                        ? `Νέο μήνυμα από ${r.new[0].author || 'σύστημα'}.`
+                        : `${r.new.length} νέα μηνύματα.`;
+                }
+            } catch (err) { /* σιωπηλά */ }
+        };
+        beat();
+        setInterval(beat, 15000);
+        $('[data-tk-reload]')?.addEventListener('click', () => location.reload());
+        window.addEventListener('pagehide', () => {
+            const body = new URLSearchParams({ leave: '1', _token: APP.csrf || '' });
+            navigator.sendBeacon?.(`${base}/presence`, body);
+        });
+    }
+})();
+
+/* ---------------------------------------------------------- ρυθμίσεις tickets */
+(() => {
+    'use strict';
+    if (!window.CRM) return;
+    const { api, toast, $, $$ } = window.CRM;
+    const APP = window.APP || { base: '' };
+    const ask = (t) => (window.confirmDialog ? window.confirmDialog(t) : Promise.resolve(window.confirm(t)));
+
+    // Εμφάνιση / απόκρυψη φορμών
+    $$('[data-tks-toggle]').forEach((b) => b.addEventListener('click', () => {
+        const el = $(b.dataset.tksToggle);
+        if (!el) return;
+        el.hidden = !el.hidden;
+        if (!el.hidden) el.querySelector('input:not([type=hidden]), select, textarea')?.focus();
+    }));
+
+    // IMAP πεδία μόνο για IMAP
+    $$('[data-tks-provider]').forEach((s) => {
+        const sync = () => { const box = s.closest('form').querySelector('[data-tks-imap]'); if (box) box.hidden = s.value !== 'imap'; };
+        s.addEventListener('change', sync);
+        sync();
+    });
+
+    // Ενέργειες mailbox: δοκιμή, έλεγχος, αφαίρεση
+    $$('[data-tks-box]').forEach((b) => b.addEventListener('click', async () => {
+        if (b.dataset.ask && !(await ask(b.dataset.ask))) return;
+        const old = b.innerHTML;
+        b.disabled = true;
+        b.textContent = '…';
+        try {
+            const r = await api(`${APP.base || ''}/settings/tickets/email/mailboxes/${b.dataset.tksBox}/action`, { method: 'POST', body: { action: b.dataset.action } });
+            toast(r.message, 'success');
+            if (b.dataset.action !== 'test') setTimeout(() => location.reload(), 900);
+        } catch (err) {
+            toast(err.message, 'error');
+        } finally { b.disabled = false; b.innerHTML = old; }
+    }));
+
+    // Ταξινόμηση με σύρσιμο (γραμμές πίνακα ή λίστας)
+    $$('[data-tks-sortable]').forEach((list) => {
+        const body = list.tagName === 'TABLE' ? list.tBodies[0] : list;
+        const items = () => Array.from(body.children).filter((r) => r.dataset.id);
+        let dragged = null;
+        items().forEach((it) => {
+            const handle = it.querySelector('.tks-drag');
+            if (!handle) return;
+            handle.addEventListener('mousedown', () => { it.draggable = true; });
+            it.addEventListener('dragstart', (e) => { dragged = it; it.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; });
+            it.addEventListener('dragend', async () => {
+                it.draggable = false;
+                it.classList.remove('dragging');
+                // οι γραμμές επεξεργασίας ακολουθούν τη γραμμή τους
+                items().forEach((r) => { const edit = body.querySelector(`#${CSS.escape(r.nextElementSibling?.id || '_')}`); if (edit && edit.classList.contains('tks-edit-row')) r.after(edit); });
+                const ids = new URLSearchParams();
+                items().forEach((r) => ids.append('ids[]', r.dataset.id));
+                try { await api(list.dataset.tksSortable, { method: 'POST', body: ids }); toast('Η σειρά αποθηκεύτηκε.', 'success'); } catch (err) { toast(err.message, 'error'); }
+            });
+            it.addEventListener('dragover', (e) => {
+                if (!dragged || dragged === it) return;
+                e.preventDefault();
+                const r = it.getBoundingClientRect();
+                const after = e.clientY > r.top + r.height / 2;
+                const ref = after ? (it.nextElementSibling?.classList.contains('tks-edit-row') ? it.nextElementSibling : it) : it;
+                ref[after ? 'after' : 'before'](dragged);
+            });
+        });
+    });
+
+    // Προεπισκόπηση μορφής αριθμού
+    const fmt = document.querySelector('input[name="number_format"]');
+    const sample = $('[data-tk-num-sample]');
+    if (fmt && sample) {
+        fmt.addEventListener('input', () => {
+            const d = new Date();
+            sample.textContent = fmt.value.replace(/\{Y\}/g, d.getFullYear()).replace(/\{y\}/g, String(d.getFullYear()).slice(2)).replace(/\{M\}/g, String(d.getMonth() + 1).padStart(2, '0'))
+                .replace(/\{(0+)\}/g, (m, z) => '42'.padStart(z.length, '0'));
+        });
+    }
+})();

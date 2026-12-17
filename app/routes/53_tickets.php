@@ -1,0 +1,58 @@
+<?php
+declare(strict_types=1);
+
+use App\Controllers\TicketController as T;
+
+/** @var App\Core\Router $router */
+
+// Tickets υποστήριξης
+$mw = ['auth', 'tenant', 'can:tickets.view'];
+
+$router->get('/tickets', [T::class, 'index'], $mw);
+$router->get('/tickets/export', [T::class, 'export'], $mw);
+$router->get('/tickets/lookup', [T::class, 'lookup'], $mw);
+$router->post('/tickets/views', [T::class, 'saveView'], $mw);
+$router->post('/tickets/bulk', [T::class, 'bulk'], $mw);
+$router->get('/tickets/create', [T::class, 'create'], ['auth', 'tenant', 'can:tickets.create']);
+$router->post('/tickets', [T::class, 'store'], ['auth', 'tenant', 'can:tickets.create']);
+$router->get('/tickets/files/{id}', [T::class, 'file'], $mw);
+$router->post('/tickets/messages/{id}/resend', [T::class, 'resend'], $mw);
+$router->post('/tickets/messages/{id}/edit', [T::class, 'editMessage'], $mw);
+
+$router->get('/tickets/{id}', [T::class, 'show'], $mw);
+$router->post('/tickets/{id}/reply', [T::class, 'reply'], $mw);
+$router->post('/tickets/{id}/update', [T::class, 'update'], $mw);
+$router->post('/tickets/{id}/follow', [T::class, 'follow'], $mw);
+$router->post('/tickets/{id}/merge', [T::class, 'merge'], $mw);
+$router->post('/tickets/{id}/split', [T::class, 'split'], $mw);
+$router->post('/tickets/{id}/link', [T::class, 'link'], $mw);
+$router->post('/tickets/{id}/presence', [T::class, 'presence'], $mw);
+$router->post('/tickets/{id}/delete', [T::class, 'destroy'], $mw);
+
+// Ρυθμίσεις tickets
+use App\Controllers\TicketSettingsController as TS;
+
+$ms = ['auth', 'tenant', 'can:tickets.settings'];
+$router->get('/settings/tickets', [TS::class, 'general'], $ms);
+$router->post('/settings/tickets', [TS::class, 'saveGeneral'], $ms);
+$router->get('/settings/tickets/departments', [TS::class, 'departments'], $ms);
+$router->post('/settings/tickets/departments', [TS::class, 'saveDepartment'], $ms);
+$router->post('/settings/tickets/departments/{id}', [TS::class, 'saveDepartment'], $ms);
+$router->post('/settings/tickets/departments/{id}/delete', [TS::class, 'deleteDepartment'], $ms);
+$router->get('/settings/tickets/lists', [TS::class, 'lists'], $ms);
+$router->post('/settings/tickets/lists/{list}/sort', [TS::class, 'sortList'], $ms);
+$router->get('/settings/tickets/lists/{list}', [TS::class, 'lists'], $ms);
+$router->post('/settings/tickets/lists/{list}', [TS::class, 'saveListItem'], $ms);
+$router->post('/settings/tickets/lists/{list}/{id}', [TS::class, 'saveListItem'], $ms);
+$router->post('/settings/tickets/lists/{list}/{id}/delete', [TS::class, 'deleteListItem'], $ms);
+$router->get('/settings/tickets/agents', [TS::class, 'agents'], $ms);
+$router->post('/settings/tickets/agents/{uid}', [TS::class, 'saveAgent'], $ms);
+$router->get('/settings/tickets/email', [TS::class, 'email'], $ms);
+$router->post('/settings/tickets/email/settings', [TS::class, 'saveEmailSettings'], $ms);
+$router->post('/settings/tickets/email/senders', [TS::class, 'saveSender'], $ms);
+$router->post('/settings/tickets/email/mailboxes', [TS::class, 'saveMailbox'], $ms);
+$router->post('/settings/tickets/email/mailboxes/{id}', [TS::class, 'saveMailbox'], $ms);
+$router->post('/settings/tickets/email/mailboxes/{id}/action', [TS::class, 'mailboxAction'], $ms);
+$router->get('/settings/tickets/templates', [TS::class, 'templates'], $ms);
+$router->post('/settings/tickets/templates', [TS::class, 'saveTemplate'], $ms);
+$router->post('/settings/tickets/templates/{id}/reset', [TS::class, 'resetTemplate'], $ms);

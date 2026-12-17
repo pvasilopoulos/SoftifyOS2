@@ -1,0 +1,613 @@
+-- Tickets (υποστήριξη πελατών): τμήματα, tickets, συνομιλία, συνημμένα, ιστορικό, ρυθμίσεις. Idempotent.
+-- Οι προεπιλεγμένες τιμές (καταστάσεις, προτεραιότητες, τύποι) δημιουργούνται ανά οργανισμό από την εφαρμογή (App\Tickets\Setup).
+
+-- ------------------------------------------------------------------ τμήματα
+
+CREATE TABLE IF NOT EXISTS ticket_departments (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     INT UNSIGNED NOT NULL,
+    parent_id     INT UNSIGNED NULL,
+    name          VARCHAR(120) NOT NULL,
+    description   VARCHAR(500) NULL,
+    color         VARCHAR(9) NOT NULL DEFAULT '#6366f1',
+    manager_id    INT UNSIGNED NULL,
+    visibility    VARCHAR(12) NOT NULL DEFAULT 'department',
+    assign_mode   VARCHAR(12) NOT NULL DEFAULT 'manual',
+    max_open      INT UNSIGNED NOT NULL DEFAULT 0,
+    reassign_minutes INT UNSIGNED NOT NULL DEFAULT 0,
+    only_available TINYINT(1) NOT NULL DEFAULT 0,
+    hours_id      INT UNSIGNED NULL,
+    email_name    VARCHAR(120) NULL,
+    signature     TEXT NULL,
+    settings      TEXT NULL,
+    last_assigned_id INT UNSIGNED NULL,
+    sort          INT NOT NULL DEFAULT 0,
+    active        TINYINT(1) NOT NULL DEFAULT 1,
+    created_at    DATETIME NOT NULL,
+    updated_at    DATETIME NULL,
+    KEY idx_tdep_tenant (tenant_id, active, sort)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ticket_department_members (
+    department_id INT UNSIGNED NOT NULL,
+    user_id       INT UNSIGNED NOT NULL,
+    role          VARCHAR(10) NOT NULL DEFAULT 'agent',
+    created_at    DATETIME NOT NULL,
+    PRIMARY KEY (department_id, user_id),
+    KEY idx_tdm_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Ρυθμίσεις χρήστη ως agent: δεξιότητες, όριο, διαθεσιμότητα, αναπληρωτής
+CREATE TABLE IF NOT EXISTS ticket_agents (
+    tenant_id     INT UNSIGNED NOT NULL,
+    user_id       INT UNSIGNED NOT NULL,
+    skills        VARCHAR(500) NULL,
+    max_open      INT UNSIGNED NOT NULL DEFAULT 0,
+    status        VARCHAR(12) NOT NULL DEFAULT 'available',
+    away_until    DATETIME NULL,
+    backup_id     INT UNSIGNED NULL,
+    shift         TEXT NULL,
+    signature     TEXT NULL,
+    updated_at    DATETIME NULL,
+    PRIMARY KEY (tenant_id, user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------------ λίστες (καταστάσεις, προτεραιότητες, τύποι, κατηγορίες, αιτίες)
+
+CREATE TABLE IF NOT EXISTS ticket_statuses (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    name        VARCHAR(60) NOT NULL,
+    color       VARCHAR(9) NOT NULL DEFAULT '#64748b',
+    category    VARCHAR(10) NOT NULL DEFAULT 'open',
+    pauses_sla  TINYINT(1) NOT NULL DEFAULT 0,
+    is_default  TINYINT(1) NOT NULL DEFAULT 0,
+    sort        INT NOT NULL DEFAULT 0,
+    active      TINYINT(1) NOT NULL DEFAULT 1,
+    KEY idx_tst_tenant (tenant_id, sort)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ticket_priorities (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    name        VARCHAR(60) NOT NULL,
+    color       VARCHAR(9) NOT NULL DEFAULT '#64748b',
+    weight      INT NOT NULL DEFAULT 0,
+    is_default  TINYINT(1) NOT NULL DEFAULT 0,
+    sort        INT NOT NULL DEFAULT 0,
+    active      TINYINT(1) NOT NULL DEFAULT 1,
+    KEY idx_tpr_tenant (tenant_id, sort)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ticket_types (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    name        VARCHAR(60) NOT NULL,
+    icon        VARCHAR(30) NOT NULL DEFAULT 'inbox',
+    color       VARCHAR(9) NOT NULL DEFAULT '#64748b',
+    kind        VARCHAR(12) NOT NULL DEFAULT 'request',
+    is_default  TINYINT(1) NOT NULL DEFAULT 0,
+    sort        INT NOT NULL DEFAULT 0,
+    active      TINYINT(1) NOT NULL DEFAULT 1,
+    KEY idx_tty_tenant (tenant_id, sort)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ticket_categories (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     INT UNSIGNED NOT NULL,
+    department_id INT UNSIGNED NULL,
+    parent_id     INT UNSIGNED NULL,
+    name          VARCHAR(120) NOT NULL,
+    portal        TINYINT(1) NOT NULL DEFAULT 1,
+    sort          INT NOT NULL DEFAULT 0,
+    active        TINYINT(1) NOT NULL DEFAULT 1,
+    KEY idx_tcat_tenant (tenant_id, department_id, sort)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ticket_resolutions (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    name        VARCHAR(120) NOT NULL,
+    sort        INT NOT NULL DEFAULT 0,
+    active      TINYINT(1) NOT NULL DEFAULT 1,
+    KEY idx_tres_tenant (tenant_id, sort)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------------ tickets
+
+CREATE TABLE IF NOT EXISTS tickets (
+    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id       INT UNSIGNED NOT NULL,
+    number          VARCHAR(40) NOT NULL,
+    subject         VARCHAR(255) NOT NULL,
+    department_id   INT UNSIGNED NULL,
+    type_id         INT UNSIGNED NULL,
+    status_id       INT UNSIGNED NULL,
+    priority_id     INT UNSIGNED NULL,
+    category_id     INT UNSIGNED NULL,
+    resolution_id   INT UNSIGNED NULL,
+    assignee_id     INT UNSIGNED NULL,
+    company_id      INT UNSIGNED NULL,
+    contact_id      INT UNSIGNED NULL,
+    requester_email VARCHAR(190) NULL,
+    requester_name  VARCHAR(190) NULL,
+    channel         VARCHAR(12) NOT NULL DEFAULT 'internal',
+    parent_id       INT UNSIGNED NULL,
+    problem_id      INT UNSIGNED NULL,
+    merged_into_id  INT UNSIGNED NULL,
+    confidential    TINYINT(1) NOT NULL DEFAULT 0,
+    language        VARCHAR(8) NULL,
+    sentiment       VARCHAR(10) NULL,
+    mailbox_id      INT UNSIGNED NULL,
+    contract_id     INT UNSIGNED NULL,
+    asset_id        INT UNSIGNED NULL,
+    sla_policy_id   INT UNSIGNED NULL,
+    first_response_due DATETIME NULL,
+    next_response_due  DATETIME NULL,
+    resolution_due     DATETIME NULL,
+    first_responded_at DATETIME NULL,
+    sla_paused_at   DATETIME NULL,
+    sla_breached    TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    escalation_level TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    due_at          DATETIME NULL,
+    status_category VARCHAR(10) NOT NULL DEFAULT 'new',
+    last_customer_at DATETIME NULL,
+    last_agent_at    DATETIME NULL,
+    last_activity_at DATETIME NULL,
+    assigned_at     DATETIME NULL,
+    resolved_at     DATETIME NULL,
+    closed_at       DATETIME NULL,
+    reopened        INT UNSIGNED NOT NULL DEFAULT 0,
+    replies         INT UNSIGNED NOT NULL DEFAULT 0,
+    time_spent_min  INT UNSIGNED NOT NULL DEFAULT 0,
+    csat_score      TINYINT NULL,
+    csat_comment    VARCHAR(1000) NULL,
+    created_by      INT UNSIGNED NULL,
+    created_at      DATETIME NOT NULL,
+    updated_at      DATETIME NULL,
+    deleted_at      DATETIME NULL,
+    UNIQUE KEY uq_ticket_number (tenant_id, number),
+    KEY idx_t_queue (tenant_id, deleted_at, status_category, department_id, assignee_id),
+    KEY idx_t_company (tenant_id, company_id),
+    KEY idx_t_contact (tenant_id, contact_id),
+    KEY idx_t_requester (tenant_id, requester_email),
+    KEY idx_t_activity (tenant_id, last_activity_at),
+    KEY idx_t_parent (parent_id),
+    KEY idx_t_problem (problem_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Μηνύματα: απαντήσεις (reply), εσωτερικές σημειώσεις (note), εισερχόμενα email/πελάτη (customer), προωθήσεις (forward), συστήματος (system)
+CREATE TABLE IF NOT EXISTS ticket_messages (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     INT UNSIGNED NOT NULL,
+    ticket_id     INT UNSIGNED NOT NULL,
+    kind          VARCHAR(10) NOT NULL DEFAULT 'reply',
+    user_id       INT UNSIGNED NULL,
+    contact_id    INT UNSIGNED NULL,
+    from_email    VARCHAR(190) NULL,
+    from_name     VARCHAR(190) NULL,
+    to_list       VARCHAR(1000) NULL,
+    cc_list       VARCHAR(1000) NULL,
+    bcc_list      VARCHAR(1000) NULL,
+    subject       VARCHAR(255) NULL,
+    body_html     MEDIUMTEXT NULL,
+    body_text     MEDIUMTEXT NULL,
+    message_id    VARCHAR(255) NULL,
+    in_reply_to   VARCHAR(255) NULL,
+    external_id   VARCHAR(255) NULL,
+    mail_status   VARCHAR(10) NULL,
+    mail_error    VARCHAR(500) NULL,
+    scheduled_at  DATETIME NULL,
+    sent_at       DATETIME NULL,
+    time_spent_min INT UNSIGNED NOT NULL DEFAULT 0,
+    via           VARCHAR(30) NULL,
+    created_at    DATETIME NOT NULL,
+    edited_at     DATETIME NULL,
+    deleted_at    DATETIME NULL,
+    KEY idx_tm_ticket (ticket_id, created_at),
+    KEY idx_tm_msgid (tenant_id, message_id(120)),
+    KEY idx_tm_sched (mail_status, scheduled_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Συνημμένα μηνυμάτων (τα αρχεία είναι στον πίνακα files, entity_type = 'ticket')
+CREATE TABLE IF NOT EXISTS ticket_message_files (
+    message_id  INT UNSIGNED NOT NULL,
+    file_id     INT UNSIGNED NOT NULL,
+    inline_cid  VARCHAR(190) NULL,
+    PRIMARY KEY (message_id, file_id),
+    KEY idx_tmf_file (file_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ticket_followers (
+    ticket_id   INT UNSIGNED NOT NULL,
+    user_id     INT UNSIGNED NOT NULL,
+    created_at  DATETIME NOT NULL,
+    PRIMARY KEY (ticket_id, user_id),
+    KEY idx_tf_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Ιστορικό αλλαγών (για τη ροή του ticket· η πλήρης καταγραφή είναι στο audit_logs)
+CREATE TABLE IF NOT EXISTS ticket_events (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    ticket_id   INT UNSIGNED NOT NULL,
+    user_id     INT UNSIGNED NULL,
+    action      VARCHAR(40) NOT NULL,
+    field       VARCHAR(40) NULL,
+    from_value  VARCHAR(255) NULL,
+    to_value    VARCHAR(255) NULL,
+    created_at  DATETIME NOT NULL,
+    KEY idx_te_ticket (ticket_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Ποιος βλέπει / γράφει τώρα (ανίχνευση σύγκρουσης)
+CREATE TABLE IF NOT EXISTS ticket_presence (
+    ticket_id   INT UNSIGNED NOT NULL,
+    user_id     INT UNSIGNED NOT NULL,
+    typing      TINYINT(1) NOT NULL DEFAULT 0,
+    seen_at     DATETIME NOT NULL,
+    PRIMARY KEY (ticket_id, user_id),
+    KEY idx_tp_seen (seen_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Αποθηκευμένες προβολές λίστας tickets (προσωπικές ή κοινές)
+CREATE TABLE IF NOT EXISTS ticket_views (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    user_id     INT UNSIGNED NULL,
+    name        VARCHAR(80) NOT NULL,
+    query       TEXT NOT NULL,
+    shared      TINYINT(1) NOT NULL DEFAULT 0,
+    sort        INT NOT NULL DEFAULT 0,
+    created_at  DATETIME NOT NULL,
+    KEY idx_tv_tenant (tenant_id, user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------------ δικαιώματα
+
+INSERT IGNORE INTO permissions (name, label, description, module, is_system) VALUES
+('tickets.view',         'Προβολή tickets',            'Προβολή των tickets των τμημάτων του χρήστη', 'tickets', 1),
+('tickets.view_all',     'Όλα τα tickets',             'Προβολή tickets όλων των τμημάτων', 'tickets', 1),
+('tickets.create',       'Δημιουργία tickets',         'Άνοιγμα νέου ticket', 'tickets', 1),
+('tickets.reply',        'Απάντηση σε tickets',        'Απαντήσεις προς τον πελάτη και εσωτερικές σημειώσεις', 'tickets', 1),
+('tickets.assign',       'Ανάθεση tickets',            'Ανάθεση σε άλλους χρήστες και μεταφορά σε άλλο τμήμα', 'tickets', 1),
+('tickets.manage',       'Διαχείριση tickets',         'Συγχώνευση, διαίρεση, μαζικές ενέργειες, διαγραφή', 'tickets', 1),
+('tickets.confidential', 'Εμπιστευτικά tickets',       'Προβολή και σήμανση εμπιστευτικών tickets', 'tickets', 1),
+('tickets.reports',      'Αναφορές tickets',           'Πίνακες ελέγχου και αναφορές υποστήριξης', 'tickets', 1),
+('tickets.settings',     'Ρυθμίσεις tickets',          'Τμήματα, καταστάσεις, SLA, κανόνες, email, πρότυπα', 'tickets', 1);
+
+-- Διαχειριστές / ιδιοκτήτες οργανισμού: όλα· manager: εκτός ρυθμίσεων και εμπιστευτικών· χρήστες: προβολή, δημιουργία, απάντηση
+INSERT IGNORE INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r JOIN permissions p ON p.module = 'tickets'
+WHERE r.name IN ('admin', 'org_owner')
+  AND NOT EXISTS (SELECT 1 FROM role_permissions x JOIN permissions px ON px.id = x.permission_id WHERE px.module = 'tickets');
+
+INSERT IGNORE INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r JOIN permissions p ON p.name IN ('tickets.view', 'tickets.create', 'tickets.reply', 'tickets.assign', 'tickets.manage', 'tickets.reports')
+WHERE r.name IN ('manager', 'sales_manager')
+  AND NOT EXISTS (SELECT 1 FROM role_permissions x JOIN permissions px ON px.id = x.permission_id JOIN roles rx ON rx.id = x.role_id WHERE px.module = 'tickets' AND rx.name IN ('manager', 'sales_manager'));
+
+INSERT IGNORE INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r JOIN permissions p ON p.name IN ('tickets.view', 'tickets.create', 'tickets.reply')
+WHERE r.name IN ('user', 'sales_rep')
+  AND NOT EXISTS (SELECT 1 FROM role_permissions x JOIN permissions px ON px.id = x.permission_id JOIN roles rx ON rx.id = x.role_id WHERE px.module = 'tickets' AND rx.name IN ('user', 'sales_rep'));
+
+-- ------------------------------------------------------------------ email (Φάση 2)
+
+-- Mailbox ανά τμήμα: Microsoft 365 (Graph, δικαιώματα εφαρμογής) ή IMAP/SMTP
+CREATE TABLE IF NOT EXISTS ticket_mailboxes (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     INT UNSIGNED NOT NULL,
+    department_id INT UNSIGNED NULL,
+    address       VARCHAR(190) NOT NULL,
+    name          VARCHAR(120) NULL,
+    provider      VARCHAR(8) NOT NULL DEFAULT 'graph',
+    imap_host     VARCHAR(190) NULL,
+    imap_port     INT UNSIGNED NULL,
+    imap_secure   VARCHAR(8) NULL,
+    imap_user     VARCHAR(190) NULL,
+    imap_pass     TEXT NULL,
+    imap_folder   VARCHAR(120) NULL,
+    smtp_host     VARCHAR(190) NULL,
+    smtp_port     INT UNSIGNED NULL,
+    smtp_secure   VARCHAR(8) NULL,
+    smtp_user     VARCHAR(190) NULL,
+    smtp_pass     TEXT NULL,
+    poll_minutes  INT UNSIGNED NOT NULL DEFAULT 2,
+    after_import  VARCHAR(10) NOT NULL DEFAULT 'read',
+    create_tickets TINYINT(1) NOT NULL DEFAULT 1,
+    active        TINYINT(1) NOT NULL DEFAULT 1,
+    last_polled_at DATETIME NULL,
+    last_ok_at    DATETIME NULL,
+    last_error    VARCHAR(500) NULL,
+    imported      INT UNSIGNED NOT NULL DEFAULT 0,
+    created_at    DATETIME NOT NULL,
+    updated_at    DATETIME NULL,
+    UNIQUE KEY uq_tmb_address (tenant_id, address),
+    KEY idx_tmb_poll (active, last_polled_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Email που έχουν ήδη εισαχθεί (για να μη διπλασιάζονται)
+CREATE TABLE IF NOT EXISTS ticket_mail_seen (
+    mailbox_id  INT UNSIGNED NOT NULL,
+    external_id VARCHAR(190) NOT NULL,
+    message_id  VARCHAR(255) NULL,
+    ticket_id   INT UNSIGNED NULL,
+    result      VARCHAR(20) NOT NULL DEFAULT 'imported',
+    created_at  DATETIME NOT NULL,
+    PRIMARY KEY (mailbox_id, external_id),
+    KEY idx_tms_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Λίστα αποκλεισμού / αποδεκτών αποστολέων (email ή @domain)
+CREATE TABLE IF NOT EXISTS ticket_senders (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    pattern     VARCHAR(190) NOT NULL,
+    kind        VARCHAR(6) NOT NULL DEFAULT 'block',
+    note        VARCHAR(190) NULL,
+    created_at  DATETIME NOT NULL,
+    UNIQUE KEY uq_ts_pattern (tenant_id, pattern)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Πρότυπα email (αυτόματες απαντήσεις, ειδοποιήσεις πελάτη) ανά τμήμα και γλώσσα
+CREATE TABLE IF NOT EXISTS ticket_templates (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     INT UNSIGNED NOT NULL,
+    `key`         VARCHAR(30) NOT NULL,
+    department_id INT UNSIGNED NULL,
+    language      VARCHAR(8) NOT NULL DEFAULT 'el',
+    subject       VARCHAR(255) NOT NULL,
+    body          TEXT NOT NULL,
+    active        TINYINT(1) NOT NULL DEFAULT 1,
+    updated_at    DATETIME NULL,
+    UNIQUE KEY uq_tt_key (tenant_id, `key`, department_id, language)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Διευθύνσεις σε κοινοποίηση (CC) που λαμβάνουν τις απαντήσεις
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS cc_emails VARCHAR(1000) NULL;
+
+-- ------------------------------------------------------------------ SLA, ωράρια, κανόνες, macros (Φάση 3)
+
+-- Ωράριο: schedule JSON {"1": [["09:00","17:00"]], …} (1 = Δευτέρα), holidays JSON ["2026-12-25", …]
+CREATE TABLE IF NOT EXISTS ticket_hours (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     INT UNSIGNED NOT NULL,
+    name          VARCHAR(120) NOT NULL,
+    timezone      VARCHAR(60) NOT NULL DEFAULT 'Europe/Athens',
+    schedule      TEXT NOT NULL,
+    holidays      TEXT NULL,
+    greek_holidays TINYINT(1) NOT NULL DEFAULT 1,
+    is_default    TINYINT(1) NOT NULL DEFAULT 0,
+    created_at    DATETIME NOT NULL,
+    KEY idx_th_tenant (tenant_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Πολιτικές SLA: conditions JSON (τμήματα, τύποι, προτεραιότητες, πελάτες, συμβόλαια), targets JSON ανά προτεραιότητα (λεπτά),
+-- escalations JSON [{"at": 75|100, "target": "first|resolution", "notify": ["assignee","manager",userId], "set_priority": id, "reassign": userId}]
+CREATE TABLE IF NOT EXISTS ticket_sla_policies (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     INT UNSIGNED NOT NULL,
+    name          VARCHAR(120) NOT NULL,
+    description   VARCHAR(500) NULL,
+    conditions    TEXT NULL,
+    targets       TEXT NOT NULL,
+    business_hours TINYINT(1) NOT NULL DEFAULT 1,
+    hours_id      INT UNSIGNED NULL,
+    escalations   TEXT NULL,
+    is_ola        TINYINT(1) NOT NULL DEFAULT 0,
+    sort          INT NOT NULL DEFAULT 0,
+    active        TINYINT(1) NOT NULL DEFAULT 1,
+    created_at    DATETIME NOT NULL,
+    updated_at    DATETIME NULL,
+    KEY idx_tsla_tenant (tenant_id, active, sort)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Ποιες κλιμακώσεις έχουν ήδη γίνει (μία φορά η καθεμία)
+CREATE TABLE IF NOT EXISTS ticket_sla_log (
+    ticket_id   INT UNSIGNED NOT NULL,
+    step        VARCHAR(40) NOT NULL,
+    created_at  DATETIME NOT NULL,
+    PRIMARY KEY (ticket_id, step)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Κανόνες δρομολόγησης / αυτοματισμοί tickets: event (created, updated, customer_reply, hourly), conditions JSON, actions JSON
+CREATE TABLE IF NOT EXISTS ticket_rules (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     INT UNSIGNED NOT NULL,
+    name          VARCHAR(120) NOT NULL,
+    event         VARCHAR(20) NOT NULL DEFAULT 'created',
+    match_all     TINYINT(1) NOT NULL DEFAULT 1,
+    conditions    TEXT NULL,
+    actions       TEXT NOT NULL,
+    stop          TINYINT(1) NOT NULL DEFAULT 0,
+    sort          INT NOT NULL DEFAULT 0,
+    active        TINYINT(1) NOT NULL DEFAULT 1,
+    run_count     INT UNSIGNED NOT NULL DEFAULT 0,
+    last_run_at   DATETIME NULL,
+    created_at    DATETIME NOT NULL,
+    updated_at    DATETIME NULL,
+    KEY idx_tr_tenant (tenant_id, event, active, sort)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Macros / έτοιμες απαντήσεις: scope personal|department|global, actions JSON (κείμενο, κατάσταση, προτεραιότητα, ετικέτες, ανάθεση…)
+CREATE TABLE IF NOT EXISTS ticket_macros (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     INT UNSIGNED NOT NULL,
+    name          VARCHAR(120) NOT NULL,
+    scope         VARCHAR(12) NOT NULL DEFAULT 'global',
+    owner_id      INT UNSIGNED NULL,
+    department_id INT UNSIGNED NULL,
+    body          TEXT NULL,
+    actions       TEXT NULL,
+    uses          INT UNSIGNED NOT NULL DEFAULT 0,
+    sort          INT NOT NULL DEFAULT 0,
+    active        TINYINT(1) NOT NULL DEFAULT 1,
+    created_at    DATETIME NOT NULL,
+    updated_at    DATETIME NULL,
+    KEY idx_tmac_tenant (tenant_id, scope)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------------ πεδία, ροές, εγκρίσεις, σχέσεις, checklist (Φάση 4)
+
+CREATE TABLE IF NOT EXISTS ticket_fields (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     INT UNSIGNED NOT NULL,
+    `key`         VARCHAR(60) NOT NULL,
+    label         VARCHAR(120) NOT NULL,
+    type          VARCHAR(12) NOT NULL DEFAULT 'text',
+    options       TEXT NULL,
+    help          VARCHAR(255) NULL,
+    department_ids VARCHAR(255) NULL,
+    type_ids      VARCHAR(255) NULL,
+    required      VARCHAR(8) NOT NULL DEFAULT 'none',
+    show_if       TEXT NULL,
+    portal        TINYINT(1) NOT NULL DEFAULT 0,
+    sort          INT NOT NULL DEFAULT 0,
+    active        TINYINT(1) NOT NULL DEFAULT 1,
+    created_at    DATETIME NOT NULL,
+    UNIQUE KEY uq_tfield_key (tenant_id, `key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ticket_field_values (
+    ticket_id   INT UNSIGNED NOT NULL,
+    field_id    INT UNSIGNED NOT NULL,
+    value       TEXT NULL,
+    PRIMARY KEY (ticket_id, field_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Επιτρεπτές μεταβάσεις κατάστασης (αν δεν υπάρχει κανένας κανόνας για ένα τμήμα/τύπο, επιτρέπονται όλες)
+CREATE TABLE IF NOT EXISTS ticket_transitions (
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id      INT UNSIGNED NOT NULL,
+    department_id  INT UNSIGNED NULL,
+    type_id        INT UNSIGNED NULL,
+    from_status_id INT UNSIGNED NULL,
+    to_status_id   INT UNSIGNED NOT NULL,
+    permission     VARCHAR(60) NULL,
+    approval       VARCHAR(20) NULL,
+    approver_id    INT UNSIGNED NULL,
+    created_at     DATETIME NOT NULL,
+    KEY idx_ttr_tenant (tenant_id, department_id, type_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ticket_approvals (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     INT UNSIGNED NOT NULL,
+    ticket_id     INT UNSIGNED NOT NULL,
+    to_status_id  INT UNSIGNED NULL,
+    title         VARCHAR(255) NOT NULL,
+    approver_id   INT UNSIGNED NOT NULL,
+    requested_by  INT UNSIGNED NULL,
+    status        VARCHAR(10) NOT NULL DEFAULT 'pending',
+    comment       VARCHAR(1000) NULL,
+    created_at    DATETIME NOT NULL,
+    decided_at    DATETIME NULL,
+    KEY idx_tap_ticket (ticket_id),
+    KEY idx_tap_approver (approver_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ticket_links (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    ticket_id   INT UNSIGNED NOT NULL,
+    other_id    INT UNSIGNED NOT NULL,
+    kind        VARCHAR(12) NOT NULL DEFAULT 'related',
+    created_by  INT UNSIGNED NULL,
+    created_at  DATETIME NOT NULL,
+    UNIQUE KEY uq_tl (ticket_id, other_id),
+    KEY idx_tl_other (other_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ticket_checklist (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    ticket_id   INT UNSIGNED NOT NULL,
+    title       VARCHAR(255) NOT NULL,
+    assignee_id INT UNSIGNED NULL,
+    due_at      DATETIME NULL,
+    done_at     DATETIME NULL,
+    done_by     INT UNSIGNED NULL,
+    sort        INT NOT NULL DEFAULT 0,
+    created_at  DATETIME NOT NULL,
+    KEY idx_tcl_ticket (ticket_id, sort)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Πρότυπα checklist ανά τύπο / κατηγορία (προστίθενται αυτόματα στα νέα tickets)
+CREATE TABLE IF NOT EXISTS ticket_checklist_templates (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     INT UNSIGNED NOT NULL,
+    name          VARCHAR(120) NOT NULL,
+    type_id       INT UNSIGNED NULL,
+    category_id   INT UNSIGNED NULL,
+    items         TEXT NOT NULL,
+    active        TINYINT(1) NOT NULL DEFAULT 1,
+    created_at    DATETIME NOT NULL,
+    KEY idx_tclt_tenant (tenant_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------------ συμβόλαια, χρόνος, εξοπλισμός (Φάση 5)
+
+CREATE TABLE IF NOT EXISTS ticket_contracts (
+    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id       INT UNSIGNED NOT NULL,
+    company_id      INT UNSIGNED NOT NULL,
+    name            VARCHAR(190) NOT NULL,
+    starts_on       DATE NULL,
+    ends_on         DATE NULL,
+    hours_included  DECIMAL(10,2) NOT NULL DEFAULT 0,
+    hourly_rate     DECIMAL(10,2) NOT NULL DEFAULT 0,
+    overage_rate    DECIMAL(10,2) NOT NULL DEFAULT 0,
+    sla_policy_id   INT UNSIGNED NULL,
+    coverage        TEXT NULL,
+    alert_percent   TINYINT UNSIGNED NOT NULL DEFAULT 80,
+    on_exhausted    VARCHAR(10) NOT NULL DEFAULT 'overage',
+    alerted_at      DATETIME NULL,
+    status          VARCHAR(10) NOT NULL DEFAULT 'active',
+    notes           TEXT NULL,
+    created_by      INT UNSIGNED NULL,
+    created_at      DATETIME NOT NULL,
+    updated_at      DATETIME NULL,
+    KEY idx_tc_company (tenant_id, company_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ticket_time_entries (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     INT UNSIGNED NOT NULL,
+    ticket_id     INT UNSIGNED NOT NULL,
+    message_id    INT UNSIGNED NULL,
+    user_id       INT UNSIGNED NULL,
+    minutes       INT UNSIGNED NOT NULL,
+    billable      TINYINT(1) NOT NULL DEFAULT 0,
+    rate          DECIMAL(10,2) NOT NULL DEFAULT 0,
+    contract_id   INT UNSIGNED NULL,
+    note          VARCHAR(500) NULL,
+    worked_on     DATE NOT NULL,
+    invoice_id    INT UNSIGNED NULL,
+    created_at    DATETIME NOT NULL,
+    KEY idx_tte_ticket (ticket_id),
+    KEY idx_tte_bill (tenant_id, billable, invoice_id),
+    KEY idx_tte_contract (contract_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ticket_assets (
+    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id       INT UNSIGNED NOT NULL,
+    company_id      INT UNSIGNED NULL,
+    contact_id      INT UNSIGNED NULL,
+    name            VARCHAR(190) NOT NULL,
+    kind            VARCHAR(30) NOT NULL DEFAULT 'device',
+    vendor          VARCHAR(120) NULL,
+    model           VARCHAR(120) NULL,
+    serial          VARCHAR(120) NULL,
+    location        VARCHAR(190) NULL,
+    purchased_on    DATE NULL,
+    warranty_until  DATE NULL,
+    license_seats   INT UNSIGNED NULL,
+    status          VARCHAR(12) NOT NULL DEFAULT 'active',
+    notes           TEXT NULL,
+    created_by      INT UNSIGNED NULL,
+    created_at      DATETIME NOT NULL,
+    updated_at      DATETIME NULL,
+    deleted_at      DATETIME NULL,
+    KEY idx_ta_company (tenant_id, company_id, deleted_at),
+    KEY idx_ta_serial (tenant_id, serial)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

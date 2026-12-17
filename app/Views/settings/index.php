@@ -67,6 +67,13 @@ $directory = [
         ['/crm/search-settings', 'search', 'Αναζήτηση πελάτη', 'Πού και πώς ψάχνει το πεδίο «Πελάτης»: πελάτες, υποκαταστήματα, χώροι, πεδία, Greeklish.', 'crm.customize', 'αναζήτηση lookup διακριτικός τίτλος υποκατάστημα χώρος greeklish'],
         ['/crm/automations', 'zap', 'Αυτοματισμοί', 'Κανόνες που εκτελούνται σε γεγονότα του CRM.', 'crm.automations.manage', 'workflow κανόνες'],
     ] : [],
+    'Tickets υποστήριξης' => $hasTenant && App\Core\Modules::enabled('tickets') ? array_values(array_filter(array_map(
+        static fn ($k, $s) => in_array($k, App\Controllers\TicketSettingsController::READY, true)
+            ? ['/settings/tickets' . ($k !== '' ? '/' . $k : ''), $s[0], $s[1], $s[2], 'tickets.settings', 'tickets helpdesk υποστήριξη αιτήματα ' . $k]
+            : null,
+        array_keys(App\Controllers\TicketSettingsController::SECTIONS),
+        App\Controllers\TicketSettingsController::SECTIONS
+    ))) : [],
     // Ευρετήρια & φίλτρα: δικό τους μενού, μία σελίδα ανά λίστα
     'Ευρετήρια & φίλτρα' => $hasTenant && can('crm.customize') ? array_values(array_map(
         static fn ($k, $d) => ['/crm/list-views?entity=' . $k, $d['icon'], $d['label'], 'Στήλες, φίλτρα, ταξινόμηση και προεπιλογές της λίστας «' . $d['label'] . '» ανά οργανισμό, ρόλο, χρήστη.', 'crm.customize', 'ευρετήριο στήλες φίλτρα λίστες προβολές ' . $k],

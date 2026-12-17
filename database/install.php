@@ -68,7 +68,7 @@ echo "✓ Βάση '{$name}' έτοιμη\n";
 
 require __DIR__ . '/SqlRunner.php';
 $runner = new SqlRunner($pdo);
-foreach (['schema.sql', 'crm.sql', 'seed.sql', 'billing.sql', 'microsoft.sql', 'search.sql', 'operations.sql', 'registry.sql', 'field.sql', 'ai.sql', 'audit.sql', 'copilot.sql', 'files.sql', 'views.sql', 'actions.sql', 'dashboards.sql', 'messaging.sql', 'notifications.sql', 'preferences.sql', 'security.sql', 'mail.sql'] as $file) {
+foreach (['schema.sql', 'crm.sql', 'seed.sql', 'billing.sql', 'microsoft.sql', 'search.sql', 'operations.sql', 'registry.sql', 'field.sql', 'ai.sql', 'audit.sql', 'copilot.sql', 'files.sql', 'views.sql', 'actions.sql', 'dashboards.sql', 'messaging.sql', 'notifications.sql', 'preferences.sql', 'security.sql', 'mail.sql', 'tickets.sql'] as $file) {
     $runner->runFile(__DIR__ . '/' . $file);
     echo "✓ {$file}\n";
 }

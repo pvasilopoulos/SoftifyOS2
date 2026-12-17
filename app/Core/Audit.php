@@ -39,6 +39,7 @@ final class Audit
         'user'     => 'users',
         'role'     => 'roles',
         'tenant'   => 'tenants',
+        'ticket'   => 'tickets',
     ];
 
     /** Πίνακες χωρίς αυτόματη καταγραφή (θόρυβος, εσωτερική λειτουργία) */

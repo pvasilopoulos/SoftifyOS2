@@ -152,7 +152,7 @@ final class Gate
     /** Δικαιώματα που μπορεί να δώσει ένας ρόλος οργανισμού */
     public static function isTenantPermission(string $name): bool
     {
-        return str_starts_with($name, 'crm.') || str_starts_with($name, 'org.');
+        return str_starts_with($name, 'crm.') || str_starts_with($name, 'org.') || str_starts_with($name, 'tickets.');
     }
 
     /** Ταιριάζει ένα (πιθανώς wildcard) δικαίωμα με το ζητούμενο; */

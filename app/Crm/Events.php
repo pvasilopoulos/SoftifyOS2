@@ -71,6 +71,18 @@ final class Events
         'invoice.paid'        => ['Εξόφληση τιμολογίου', 'invoice'],
         'invoice.cancelled'   => ['Ακύρωση τιμολογίου', 'invoice'],
         'invoice.partially_paid' => ['Μερική πληρωμή τιμολογίου', 'invoice'],
+        'ticket.created'         => ['Νέο ticket', 'ticket'],
+        'ticket.updated'         => ['Ενημέρωση ticket', 'ticket'],
+        'ticket.assigned'        => ['Ανάθεση ticket', 'ticket'],
+        'ticket.status_changed'  => ['Αλλαγή κατάστασης ticket', 'ticket'],
+        'ticket.solved'          => ['Επίλυση ticket', 'ticket'],
+        'ticket.reopened'        => ['Επανάνοιγμα ticket', 'ticket'],
+        'ticket.replied'         => ['Απάντηση σε ticket', 'ticket'],
+        'ticket.customer_replied' => ['Απάντηση πελάτη σε ticket', 'ticket'],
+        'ticket.note_added'      => ['Εσωτερική σημείωση σε ticket', 'ticket'],
+        'ticket.sla_warning'     => ['Κίνδυνος παραβίασης SLA', 'ticket'],
+        'ticket.sla_breached'    => ['Παραβίαση SLA', 'ticket'],
+        'ticket.csat'            => ['Αξιολόγηση πελάτη (CSAT)', 'ticket'],
     ];
 
     /** Συμβάντα που παράγονται από τις αλλαγές ενός «.updated»: συμβάν => πεδία (ένα αρκεί) */

@@ -22,6 +22,7 @@ final class Files
         'branch'  => ['crm_branches', 'name', 'crm.companies.view', '/crm/branches/%d', 'Υποκατάστημα', 'layers'],
         'quote'   => ['crm_documents', "COALESCE(NULLIF(number, ''), title, CONCAT('#', id))", 'crm.quotes.view', '/crm/quotes/%d', 'Προσφορά', 'file'],
         'invoice' => ['crm_documents', "COALESCE(NULLIF(number, ''), title, CONCAT('#', id))", 'crm.invoices.view', '/crm/invoices/%d', 'Τιμολόγιο', 'receipt'],
+        'ticket'  => ['tickets', "CONCAT(number, ' · ', subject)", 'tickets.view', '/tickets/%d', 'Ticket', 'inbox'],
         'org'     => [null, null, 'files.view', '/files?scope=org', 'Οργανισμός', 'briefcase'],
     ];
 
@@ -89,6 +90,10 @@ final class Files
         if ($type === 'org') {
             $ok = $id === $tid;
             return self::$cache[$key] = $ok ? ['type' => 'org', 'id' => $tid, 'label' => (string) (Tenant::current()['name'] ?? 'Οργανισμός'), 'url' => '/files?scope=org', 'type_label' => $typeLabel, 'icon' => $icon] : null;
+        }
+        if ($type === 'ticket') {
+            $t = \App\Tickets\Tickets::find($id);
+            return self::$cache[$key] = $t ? ['type' => 'ticket', 'id' => (int) $t['id'], 'label' => $t['number'] . ' · ' . $t['subject'], 'url' => sprintf($url, (int) $t['id']), 'type_label' => $typeLabel, 'icon' => $icon] : null;
         }
         if ($type === 'branch') {
             $row = db()->first("SELECT b.id, b.{$labelCol} AS label, c.owner_id FROM crm_branches b JOIN crm_companies c ON c.id = b.company_id AND c.deleted_at IS NULL

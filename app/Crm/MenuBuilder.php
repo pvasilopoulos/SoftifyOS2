@@ -77,6 +77,10 @@ final class MenuBuilder
                 ['/crm/products?type=service', 'briefcase', 'Υπηρεσίες', 'crm.products.view'],
                 ['/crm/products?type=subscription', 'refresh', 'Συνδρομές', 'crm.products.view'],
             ] : [],
+            // Υποστήριξη πελατών (tickets)
+            'Υποστήριξη' => \App\Core\Tenant::id() ? [
+                ['/tickets', 'inbox', 'Tickets', 'tickets.view'],
+            ] : [],
             // Μαζικές εργασίες στο παρασκήνιο
             'Εργασίες' => $crm && \App\Integrations\Registry::available() ? [
                 ...(\App\Core\Modules::enabled('registry') ? [['/crm/registry/bulk', 'refresh', 'Ενημέρωση ΑΑΔΕ / ΓΕΜΗ', 'crm.companies.edit']] : []),
@@ -91,7 +95,7 @@ final class MenuBuilder
                 ['/settings', 'settings', 'Ρυθμίσεις', null],
             ],
         ];
-        $navGroupIcons = ['Γενικά' => 'home', 'CRM' => 'trending', 'Πελάτες' => 'building', 'Παραστατικά' => 'receipt', 'Προϊόντα' => 'package', 'Εργασίες' => 'zap', 'Οργανισμός' => 'briefcase', 'Σύστημα' => 'settings'];
+        $navGroupIcons = ['Γενικά' => 'home', 'CRM' => 'trending', 'Πελάτες' => 'building', 'Παραστατικά' => 'receipt', 'Προϊόντα' => 'package', 'Υποστήριξη' => 'inbox', 'Εργασίες' => 'zap', 'Οργανισμός' => 'briefcase', 'Σύστημα' => 'settings'];
         return [$nav, $navGroupIcons];
     }
 
@@ -111,6 +115,7 @@ final class MenuBuilder
             ['/crm/billing/settings', 'receipt', 'Ρυθμίσεις τιμολόγησης', 'crm.billing.customize'],
             ['/crm/automations', 'zap', 'Αυτοματισμοί', 'crm.automations.manage'],
             ['/crm/webhooks', 'webhook', 'Webhooks & API', 'crm.webhooks.manage'],
+            ['/settings/tickets', 'inbox', 'Ρυθμίσεις tickets', 'tickets.settings'],
         ] : [], [
             ['/settings/microsoft', 'key', 'Microsoft 365 (σύνδεση & connector)', 'settings.view'],
             ['/settings/ai', 'sparkles', 'SoftiAI', 'settings.view'],

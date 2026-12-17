@@ -1,0 +1,646 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Controllers\Crm\CrmController;
+use App\Core\Audit;
+use App\Core\Crypto;
+use App\Core\Session;
+use App\Core\Validator;
+use App\Tickets\Assign;
+use App\Tickets\Hours;
+use App\Tickets\Lists;
+use App\Tickets\Mailboxes;
+use App\Tickets\Setup;
+use App\Tickets\Templates;
+use Throwable;
+
+/**
+ * Ρυθμίσεις tickets (/settings/tickets/…): γενικά, τμήματα, λίστες, συνεργάτες, email, πρότυπα.
+ * Οι υπόλοιπες ενότητες (SLA, κανόνες, πεδία, πύλη, χρόνος…) έχουν δικούς τους controllers και μοιράζονται το ίδιο μενού.
+ */
+final class TicketSettingsController extends CrmController
+{
+    /** Ενότητες ρυθμίσεων: διαδρομή => [εικονίδιο, τίτλος, περιγραφή] */
+    public const SECTIONS = [
+        ''              => ['settings', 'Γενικά', 'Αρίθμηση, υποχρεωτικά πεδία, καταστάσεις μετά από απάντηση, αυτόματο κλείσιμο.'],
+        'departments'   => ['users', 'Τμήματα & ομάδες', 'Τμήματα, υπο-ομάδες, μέλη, υπεύθυνοι, ανάθεση, ωράριο, υπογραφή.'],
+        'lists'         => ['list', 'Καταστάσεις & λίστες', 'Καταστάσεις, προτεραιότητες, τύποι, κατηγορίες, αιτίες επίλυσης.'],
+        'agents'        => ['user-check', 'Συνεργάτες', 'Διαθεσιμότητα, δεξιότητες, όριο ανοιχτών, βάρδιες, αναπληρωτές.'],
+        'email'         => ['mail', 'Email & mailbox', 'Κοινόχρηστα mailbox ανά τμήμα, συγχρονισμός, αποστολείς, προστασία.'],
+        'templates'     => ['file', 'Πρότυπα & macros', 'Αυτόματα email προς πελάτες και έτοιμες απαντήσεις.'],
+        'hours'         => ['clock', 'Ωράρια & SLA', 'Ωράρια εργασίας, αργίες, πολιτικές SLA και κλιμακώσεις.'],
+        'rules'         => ['zap', 'Κανόνες δρομολόγησης', 'Αυτόματη δρομολόγηση, ανάθεση, ετικέτες και ενέργειες.'],
+        'fields'        => ['columns', 'Πεδία & ροές', 'Πρόσθετα πεδία, επιτρεπτές μεταβάσεις, εγκρίσεις, checklist.'],
+        'billing'       => ['dollar', 'Χρόνος & χρέωση', 'Καταγραφή χρόνου, συμβόλαια, τιμολόγηση.'],
+        'ai'            => ['sparkles', 'SoftiAI', 'Ταξινόμηση, περιλήψεις, προτεινόμενες απαντήσεις.'],
+        'portal'        => ['globe', 'Πύλη, φόρμα & CSAT', 'Πύλη πελατών, φόρμα επικοινωνίας, αξιολογήσεις.'],
+        'security'      => ['shield', 'Ασφάλεια & δεδομένα', 'Δικαιώματα, διατήρηση, εισαγωγή / εξαγωγή ρυθμίσεων.'],
+    ];
+
+    /** Ενότητες που έχουν ήδη σελίδα (οι υπόλοιπες προστίθενται ανά φάση) */
+    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'templates'];
+
+    private function nav(string $active, array $data = []): array
+    {
+        return $data + ['section' => $active];
+    }
+
+    private function editable(): bool
+    {
+        return can('tickets.settings');
+    }
+
+    private function guard(): void
+    {
+        $this->authorize('tickets.settings');
+    }
+
+    // ================================================================== γενικά
+
+    public function general(): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        Setup::ensure($tid);
+        view('tickets/settings/general', $this->nav('', ['title' => 'Ρυθμίσεις tickets', 'values' => Setup::all($tid)]));
+    }
+
+    public function saveGeneral(): void
+    {
+        $this->guard();
+        $rules = [];
+        $input = [];
+        foreach (Setup::SETTINGS as $k => [$def, , $rule]) {
+            $input[$k] = isset($_POST[$k]) ? trim((string) $_POST[$k]) : (str_contains($rule, 'in:0,1') ? '0' : $def);
+            $rules[$k] = $rule;
+        }
+        $v = new Validator($input, $rules);
+        if ($v->fails()) {
+            Session::flash('_errors', $v->errors());
+            Session::flash('_old', $input);
+            Session::toast('error', 'Ελέγξτε τα πεδία.');
+            back();
+        }
+        if (!str_contains($input['number_format'], '{0')) {
+            Session::flash('_errors', ['number_format' => 'Η μορφή πρέπει να περιέχει αύξοντα αριθμό, π.χ. {0000}.']);
+            back();
+        }
+        if ($input['default_department'] !== '' && !Lists::one('departments', (int) $input['default_department'])) {
+            $input['default_department'] = '';
+        }
+        $input['hourly_rate'] = (string) parse_decimal($input['hourly_rate']);
+        $tid = $this->tid();
+        foreach ($input as $k => $val) {
+            if (Setup::get($k, $tid) !== $val) {
+                Setup::set($k, $val, $tid);
+            }
+        }
+        Session::toast('success', 'Οι ρυθμίσεις αποθηκεύτηκαν.');
+        redirect('/settings/tickets');
+    }
+
+    // ================================================================== τμήματα
+
+    public function departments(): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        Setup::ensure($tid);
+        $depts = db()->all('SELECT d.*, u.name AS manager_name FROM ticket_departments d LEFT JOIN users u ON u.id = d.manager_id WHERE d.tenant_id = ? ORDER BY d.sort, d.name', [$tid]);
+        $members = [];
+        foreach (db()->all('SELECT m.department_id, m.user_id, m.role FROM ticket_department_members m JOIN ticket_departments d ON d.id = m.department_id WHERE d.tenant_id = ?', [$tid]) as $r) {
+            $members[(int) $r['department_id']][(int) $r['user_id']] = $r['role'];
+        }
+        $open = [];
+        foreach (db()->all("SELECT department_id, COUNT(*) n FROM tickets WHERE tenant_id = ? AND deleted_at IS NULL AND status_category IN ('new','open','pending') GROUP BY department_id", [$tid]) as $r) {
+            $open[(int) $r['department_id']] = (int) $r['n'];
+        }
+        $hours = db()->all('SELECT id, name FROM ticket_hours WHERE tenant_id = ? ORDER BY name', [$tid]);
+        $mailboxes = db()->all('SELECT id, department_id, address FROM ticket_mailboxes WHERE tenant_id = ?', [$tid]);
+        view('tickets/settings/departments', $this->nav('departments', ['title' => 'Τμήματα & ομάδες', 'depts' => $depts, 'members' => $members, 'open' => $open, 'hours' => $hours, 'mailboxes' => $mailboxes]));
+    }
+
+    public function saveDepartment(string $id = '0'): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        $d = (int) $id ? db()->first('SELECT * FROM ticket_departments WHERE id = ? AND tenant_id = ?', [(int) $id, $tid]) : null;
+        if ((int) $id && !$d) {
+            abort(404);
+        }
+        $data = $this->validate([
+            'name'             => 'required|max:120',
+            'description'      => 'nullable|max:500',
+            'color'            => 'required|color',
+            'parent_id'        => 'nullable|integer',
+            'manager_id'       => 'nullable|integer',
+            'visibility'       => 'required|in:department,all',
+            'assign_mode'      => 'required|in:' . implode(',', array_keys(Assign::MODES)),
+            'max_open'         => 'nullable|integer|between:0,1000',
+            'reassign_minutes' => 'nullable|integer|between:0,10080',
+            'hours_id'         => 'nullable|integer',
+            'email_name'       => 'nullable|max:120',
+            'signature'        => 'nullable|max:5000',
+        ]);
+        $memberIds = array_map('intval', array_column(tenant_members(), 'id'));
+        $parent = (int) ($data['parent_id'] ?? 0);
+        if ($parent && ($parent === (int) ($d['id'] ?? 0) || !db()->value('SELECT 1 FROM ticket_departments WHERE id = ? AND tenant_id = ? AND parent_id IS NULL', [$parent, $tid]))) {
+            $parent = 0;
+        }
+        $row = [
+            'name' => $data['name'], 'description' => $data['description'] ?: null, 'color' => $data['color'], 'parent_id' => $parent ?: null,
+            'manager_id' => in_array((int) ($data['manager_id'] ?? 0), $memberIds, true) ? (int) $data['manager_id'] : null,
+            'visibility' => $data['visibility'], 'assign_mode' => $data['assign_mode'], 'max_open' => (int) ($data['max_open'] ?? 0),
+            'reassign_minutes' => (int) ($data['reassign_minutes'] ?? 0), 'only_available' => input('only_available') === '1' ? 1 : 0,
+            'hours_id' => !empty($data['hours_id']) && Hours::find((int) $data['hours_id'], $tid) ? (int) $data['hours_id'] : null,
+            'email_name' => $data['email_name'] ?: null, 'signature' => $data['signature'] ?: null,
+            'active' => input('active', '1') === '1' ? 1 : 0, 'updated_at' => now(),
+        ];
+        if ($d) {
+            db()->update('ticket_departments', $row, 'id = ?', [$d['id']]);
+            $did = (int) $d['id'];
+        } else {
+            $did = db()->insert('ticket_departments', $row + ['tenant_id' => $tid, 'sort' => (int) db()->value('SELECT COALESCE(MAX(sort), 0) + 1 FROM ticket_departments WHERE tenant_id = ?', [$tid]), 'created_at' => now()]);
+        }
+        // Μέλη: agents[] και leads[]
+        $agents = array_intersect(array_map('intval', (array) input('members', [])), $memberIds);
+        $leads = array_intersect(array_map('intval', (array) input('leads', [])), $agents);
+        db()->query('DELETE FROM ticket_department_members WHERE department_id = ?', [$did]);
+        foreach ($agents as $u) {
+            db()->insert('ticket_department_members', ['department_id' => $did, 'user_id' => $u, 'role' => in_array($u, $leads, true) ? 'lead' : 'agent']);
+        }
+        Audit::log($d ? 'tickets.department_updated' : 'tickets.department_created', ($d ? 'Αλλαγή' : 'Νέο') . " τμήμα «{$row['name']}»", null, null, ['department_id' => $did, 'members' => count($agents)]);
+        Lists::flush();
+        Session::toast('success', 'Το τμήμα αποθηκεύτηκε.');
+        redirect('/settings/tickets/departments');
+    }
+
+    public function deleteDepartment(string $id): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        $d = db()->first('SELECT * FROM ticket_departments WHERE id = ? AND tenant_id = ?', [(int) $id, $tid]) ?? abort(404);
+        $used = (int) db()->value('SELECT COUNT(*) FROM tickets WHERE department_id = ? AND deleted_at IS NULL', [$d['id']]);
+        if ($used) {
+            db()->update('ticket_departments', ['active' => 0, 'updated_at' => now()], 'id = ?', [$d['id']]);
+            Session::toast('info', "Το τμήμα έχει {$used} tickets: απενεργοποιήθηκε αντί να διαγραφεί.");
+        } else {
+            db()->query('DELETE FROM ticket_department_members WHERE department_id = ?', [$d['id']]);
+            db()->query('UPDATE ticket_departments SET parent_id = NULL WHERE parent_id = ?', [$d['id']]);
+            db()->query('DELETE FROM ticket_departments WHERE id = ?', [$d['id']]);
+            Session::toast('success', 'Το τμήμα διαγράφηκε.');
+        }
+        Audit::log('tickets.department_deleted', "Διαγραφή τμήματος «{$d['name']}»");
+        Lists::flush();
+        redirect('/settings/tickets/departments');
+    }
+
+    // ================================================================== λίστες
+
+    /** λίστα => [τίτλος, πεδία] */
+    public const LIST_DEFS = [
+        'statuses'    => ['Καταστάσεις', ['color', 'category', 'pauses_sla', 'is_default']],
+        'priorities'  => ['Προτεραιότητες', ['color', 'weight', 'is_default']],
+        'types'       => ['Τύποι', ['color', 'kind', 'is_default']],
+        'categories'  => ['Κατηγορίες', ['parent_id', 'department_id', 'portal']],
+        'resolutions' => ['Αιτίες επίλυσης', []],
+    ];
+
+    public function lists(string $list = 'statuses'): void
+    {
+        $this->guard();
+        if (!isset(self::LIST_DEFS[$list])) {
+            abort(404);
+        }
+        $tid = $this->tid();
+        Setup::ensure($tid);
+        $rows = db()->all('SELECT * FROM ' . Lists::TABLES[$list] . ' WHERE tenant_id = ? ORDER BY sort, id', [$tid]);
+        $col = ['statuses' => 'status_id', 'priorities' => 'priority_id', 'types' => 'type_id', 'categories' => 'category_id', 'resolutions' => 'resolution_id'][$list];
+        $usage = array_column(db()->all("SELECT {$col} AS id, COUNT(*) AS n FROM tickets WHERE tenant_id = ? AND deleted_at IS NULL GROUP BY {$col}", [$tid]), 'n', 'id');
+        view('tickets/settings/lists', $this->nav('lists', ['title' => self::LIST_DEFS[$list][0], 'list' => $list, 'rows' => $rows, 'usage' => $usage]));
+    }
+
+    public function saveListItem(string $list, string $id = '0'): void
+    {
+        $this->guard();
+        if (!isset(self::LIST_DEFS[$list])) {
+            abort(404);
+        }
+        $tid = $this->tid();
+        $table = Lists::TABLES[$list];
+        $row = (int) $id ? db()->first("SELECT * FROM {$table} WHERE id = ? AND tenant_id = ?", [(int) $id, $tid]) : null;
+        if ((int) $id && !$row) {
+            abort(404);
+        }
+        $fields = self::LIST_DEFS[$list][1];
+        $rules = ['name' => 'required|max:120'];
+        if (in_array('color', $fields, true)) {
+            $rules['color'] = 'required|color';
+        }
+        if (in_array('category', $fields, true)) {
+            $rules['category'] = 'required|in:' . implode(',', array_keys(Lists::STATUS_CATEGORIES));
+        }
+        if (in_array('weight', $fields, true)) {
+            $rules['weight'] = 'required|integer|between:0,100';
+        }
+        if (in_array('kind', $fields, true)) {
+            $rules['kind'] = 'required|in:' . implode(',', array_keys(Lists::TYPE_KINDS));
+        }
+        $data = $this->validate($rules);
+        $out = ['name' => $data['name'], 'active' => input('active', '1') === '1' ? 1 : 0];
+        foreach (['color', 'category', 'weight', 'kind'] as $k) {
+            if (isset($data[$k])) {
+                $out[$k] = $data[$k];
+            }
+        }
+        if (in_array('pauses_sla', $fields, true)) {
+            $out['pauses_sla'] = input('pauses_sla') === '1' ? 1 : 0;
+        }
+        if (in_array('portal', $fields, true)) {
+            $out['portal'] = input('portal') === '1' ? 1 : 0;
+        }
+        if (in_array('parent_id', $fields, true)) {
+            $p = (int) input('parent_id', 0);
+            $out['parent_id'] = $p && $p !== (int) ($row['id'] ?? 0) && db()->value("SELECT 1 FROM {$table} WHERE id = ? AND tenant_id = ? AND parent_id IS NULL", [$p, $tid]) ? $p : null;
+            $dep = (int) input('department_id', 0);
+            $out['department_id'] = $dep && Lists::one('departments', $dep) ? $dep : null;
+        }
+        if ($row && $list === 'statuses' && $row['category'] !== $out['category'] && db()->value('SELECT 1 FROM tickets WHERE status_id = ? LIMIT 1', [$row['id']])) {
+            // αλλαγή κατηγορίας: ενημέρωση της προσωρινής στήλης των tickets
+            db()->query('UPDATE tickets SET status_category = ? WHERE status_id = ?', [$out['category'], $row['id']]);
+        }
+        if ($row) {
+            db()->update($table, $out, 'id = ?', [$row['id']]);
+            $rid = (int) $row['id'];
+        } else {
+            $rid = db()->insert($table, $out + ['tenant_id' => $tid, 'sort' => (int) db()->value("SELECT COALESCE(MAX(sort), 0) + 1 FROM {$table} WHERE tenant_id = ?", [$tid])]);
+        }
+        if (in_array('is_default', $fields, true) && input('is_default') === '1') {
+            db()->query("UPDATE {$table} SET is_default = (id = ?) WHERE tenant_id = ?", [$rid, $tid]);
+        }
+        $this->ensureCategoriesCovered($list, $tid);
+        Audit::log('tickets.list_saved', self::LIST_DEFS[$list][0] . ': «' . $out['name'] . '»', null, null, ['list' => $list, 'id' => $rid]);
+        Lists::flush();
+        if (is_ajax()) {
+            json(['ok' => true, 'id' => $rid]);
+        }
+        Session::toast('success', 'Αποθηκεύτηκε.');
+        redirect('/settings/tickets/lists/' . $list);
+    }
+
+    /** Κάθε κατηγορία κατάστασης (νέο / ανοιχτό / … / κλειστό) πρέπει να έχει τουλάχιστον μία ενεργή κατάσταση */
+    private function ensureCategoriesCovered(string $list, int $tid): void
+    {
+        if ($list !== 'statuses') {
+            return;
+        }
+        foreach (array_keys(Lists::STATUS_CATEGORIES) as $cat) {
+            if (!db()->value('SELECT 1 FROM ticket_statuses WHERE tenant_id = ? AND category = ? AND active = 1', [$tid, $cat])) {
+                $first = db()->value('SELECT id FROM ticket_statuses WHERE tenant_id = ? AND category = ? ORDER BY sort LIMIT 1', [$tid, $cat]);
+                if ($first) {
+                    db()->update('ticket_statuses', ['active' => 1], 'id = ?', [(int) $first]);
+                    Session::toast('info', 'Κρατήθηκε ενεργή μία κατάσταση «' . Lists::STATUS_CATEGORIES[$cat][0] . '»: χρειάζεται για τη ροή των tickets.');
+                }
+            }
+        }
+    }
+
+    public function sortList(string $list): void
+    {
+        $this->guard();
+        if (!isset(Lists::TABLES[$list])) {
+            abort(404);
+        }
+        $i = 0;
+        foreach (array_map('intval', (array) input('ids', [])) as $rid) {
+            db()->query('UPDATE ' . Lists::TABLES[$list] . ' SET sort = ? WHERE id = ? AND tenant_id = ?', [++$i, $rid, $this->tid()]);
+        }
+        Lists::flush();
+        json(['ok' => true]);
+    }
+
+    public function deleteListItem(string $list, string $id): void
+    {
+        $this->guard();
+        if (!isset(self::LIST_DEFS[$list])) {
+            abort(404);
+        }
+        $tid = $this->tid();
+        $table = Lists::TABLES[$list];
+        $row = db()->first("SELECT * FROM {$table} WHERE id = ? AND tenant_id = ?", [(int) $id, $tid]) ?? abort(404);
+        $col = ['statuses' => 'status_id', 'priorities' => 'priority_id', 'types' => 'type_id', 'categories' => 'category_id', 'resolutions' => 'resolution_id'][$list];
+        $used = (int) db()->value("SELECT COUNT(*) FROM tickets WHERE {$col} = ?", [$row['id']]);
+        $count = (int) db()->value("SELECT COUNT(*) FROM {$table} WHERE tenant_id = ?", [$tid]);
+        if ($used || ($list !== 'categories' && $list !== 'resolutions' && $count <= 1)) {
+            db()->update($table, ['active' => 0], 'id = ?', [$row['id']]);
+            Session::toast('info', $used ? "Χρησιμοποιείται σε {$used} tickets: απενεργοποιήθηκε αντί να διαγραφεί." : 'Απενεργοποιήθηκε.');
+        } else {
+            db()->query("DELETE FROM {$table} WHERE id = ?", [$row['id']]);
+            if ($list === 'categories') {
+                db()->query('UPDATE ticket_categories SET parent_id = NULL WHERE parent_id = ?', [$row['id']]);
+            }
+            Session::toast('success', 'Διαγράφηκε.');
+        }
+        $this->ensureCategoriesCovered($list, $tid);
+        Audit::log('tickets.list_deleted', self::LIST_DEFS[$list][0] . ': «' . $row['name'] . '»', null, null, ['list' => $list]);
+        Lists::flush();
+        redirect('/settings/tickets/lists/' . $list);
+    }
+
+    // ================================================================== συνεργάτες
+
+    public function agents(): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        $rows = [];
+        $open = array_column(db()->all("SELECT assignee_id, COUNT(*) n FROM tickets WHERE tenant_id = ? AND deleted_at IS NULL AND status_category IN ('new','open','pending') AND assignee_id IS NOT NULL GROUP BY assignee_id", [$tid]), 'n', 'assignee_id');
+        $deps = [];
+        foreach (db()->all('SELECT m.user_id, d.name FROM ticket_department_members m JOIN ticket_departments d ON d.id = m.department_id AND d.tenant_id = ? ORDER BY d.sort', [$tid]) as $r) {
+            $deps[(int) $r['user_id']][] = $r['name'];
+        }
+        foreach (tenant_members() as $m) {
+            $rows[] = ['user' => $m, 'agent' => Assign::agent((int) $m['id']), 'open' => (int) ($open[$m['id']] ?? 0), 'departments' => $deps[(int) $m['id']] ?? []];
+        }
+        view('tickets/settings/agents', $this->nav('agents', ['title' => 'Συνεργάτες', 'rows' => $rows]));
+    }
+
+    public function saveAgent(string $uid): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        $memberIds = array_map('intval', array_column(tenant_members(), 'id'));
+        $uid = (int) $uid;
+        if (!in_array($uid, $memberIds, true)) {
+            abort(404);
+        }
+        $data = $this->validate([
+            'status'     => 'required|in:' . implode(',', array_keys(Assign::STATUSES)),
+            'away_until' => 'nullable|date',
+            'max_open'   => 'nullable|integer|between:0,1000',
+            'skills'     => 'nullable|max:500',
+            'backup_id'  => 'nullable|integer',
+            'signature'  => 'nullable|max:5000',
+        ]);
+        $shift = [];
+        foreach (Hours::DAYS as $d => $_) {
+            $from = (string) input("shift_from_$d", '');
+            $to = (string) input("shift_to_$d", '');
+            if (preg_match('/^\d{2}:\d{2}$/', $from) && preg_match('/^\d{2}:\d{2}$/', $to) && $from < $to) {
+                $shift[(string) $d] = [$from, $to];
+            }
+        }
+        $backup = (int) ($data['backup_id'] ?? 0);
+        $skills = implode(', ', array_unique(array_filter(array_map(static fn ($s) => mb_strtolower(trim($s)), explode(',', (string) ($data['skills'] ?? ''))))));
+        $before = Assign::agent($uid);
+        db()->query('INSERT INTO ticket_agents (tenant_id, user_id, skills, max_open, status, away_until, backup_id, shift, signature, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE skills = VALUES(skills), max_open = VALUES(max_open), status = VALUES(status), away_until = VALUES(away_until), backup_id = VALUES(backup_id), shift = VALUES(shift), signature = VALUES(signature), updated_at = VALUES(updated_at)', [
+            $tid, $uid, $skills ?: null, (int) ($data['max_open'] ?? 0), $data['status'],
+            !empty($data['away_until']) ? date('Y-m-d H:i:s', (int) strtotime((string) $data['away_until'])) : null,
+            $backup && $backup !== $uid && in_array($backup, $memberIds, true) ? $backup : null,
+            $shift ? json_encode($shift) : null, $data['signature'] ?: null, now(),
+        ]);
+        $moved = 0;
+        if ($data['status'] !== 'available' && $before['status'] === 'available' && input('handover') === '1') {
+            $moved = Assign::handOver($uid, $backup ?: null);
+        }
+        Audit::log('tickets.agent_updated', 'Ρυθμίσεις συνεργάτη #' . $uid, 'user', $uid, ['status' => $data['status'], 'handed_over' => $moved]);
+        Session::toast('success', 'Αποθηκεύτηκε.' . ($moved ? " Μεταφέρθηκαν {$moved} tickets." : ''));
+        redirect('/settings/tickets/agents');
+    }
+
+    // ================================================================== email
+
+    public function email(): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        $boxes = db()->all('SELECT * FROM ticket_mailboxes WHERE tenant_id = ? ORDER BY address', [$tid]);
+        $senders = db()->all('SELECT * FROM ticket_senders WHERE tenant_id = ? ORDER BY kind, pattern', [$tid]);
+        $values = [];
+        foreach (Mailboxes::SETTINGS as $k => $_) {
+            $values[$k] = Mailboxes::setting($k, $tid);
+        }
+        $recent = db()->all('SELECT s.*, t.number FROM ticket_mail_seen s JOIN ticket_mailboxes b ON b.id = s.mailbox_id AND b.tenant_id = ? LEFT JOIN tickets t ON t.id = s.ticket_id ORDER BY s.created_at DESC LIMIT 25', [$tid]);
+        view('tickets/settings/email', $this->nav('email', [
+            'title' => 'Email & mailbox', 'boxes' => $boxes, 'senders' => $senders, 'values' => $values, 'recent' => $recent,
+            'msConfigured' => \App\Integrations\Microsoft::configured(), 'fake' => Mailboxes::fake(),
+        ]));
+    }
+
+    public function saveEmailSettings(): void
+    {
+        $this->guard();
+        $input = [];
+        $rules = [];
+        foreach (Mailboxes::SETTINGS as $k => [$def, , $rule]) {
+            $input[$k] = isset($_POST[$k]) ? trim((string) $_POST[$k]) : (str_contains($rule, 'in:0,1') ? '0' : $def);
+            $rules[$k] = $rule;
+        }
+        $v = new Validator($input, $rules);
+        if ($v->fails()) {
+            Session::flash('_errors', $v->errors());
+            Session::toast('error', 'Ελέγξτε τα πεδία.');
+            back();
+        }
+        if (!str_contains($input['subject_format'], '{number}')) {
+            Session::flash('_errors', ['subject_format' => 'Η μορφή θέματος πρέπει να περιέχει {number} για να συνδέονται οι απαντήσεις με το ticket.']);
+            back();
+        }
+        $tid = $this->tid();
+        foreach ($input as $k => $val) {
+            if (Mailboxes::setting($k, $tid) !== $val) {
+                \App\Core\Tenant::setSetting('tickets_mail_' . $k, $val, $tid);
+            }
+        }
+        Session::toast('success', 'Οι ρυθμίσεις email αποθηκεύτηκαν.');
+        redirect('/settings/tickets/email');
+    }
+
+    public function saveMailbox(string $id = '0'): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        $box = (int) $id ? Mailboxes::find((int) $id, $tid) : null;
+        if ((int) $id && !$box) {
+            abort(404);
+        }
+        $provider = (string) input('provider', 'graph');
+        $rules = [
+            'address'       => 'required|email|max:190',
+            'name'          => 'nullable|max:120',
+            'department_id' => 'nullable|integer',
+            'provider'      => 'required|in:graph,imap',
+            'poll_minutes'  => 'required|integer|between:1,1440',
+            'after_import'  => 'required|in:read,keep',
+        ];
+        if ($provider === 'imap') {
+            $rules += [
+                'imap_host' => 'required|max:190', 'imap_port' => 'required|integer|between:1,65535', 'imap_secure' => 'required|in:ssl,tls,none',
+                'imap_user' => 'required|max:190', 'imap_folder' => 'nullable|max:120',
+                'smtp_host' => 'nullable|max:190', 'smtp_port' => 'nullable|integer|between:1,65535', 'smtp_secure' => 'nullable|in:ssl,tls,none', 'smtp_user' => 'nullable|max:190',
+            ];
+        }
+        $data = $this->validate($rules);
+        $address = mb_strtolower($data['address']);
+        if (db()->value('SELECT 1 FROM ticket_mailboxes WHERE tenant_id = ? AND address = ? AND id <> ?', [$tid, $address, (int) ($box['id'] ?? 0)])) {
+            $this->failField('address', 'Το mailbox υπάρχει ήδη.');
+        }
+        foreach (['imap_host', 'smtp_host'] as $h) {
+            if (!empty($data[$h]) && !$this->safeHost((string) $data[$h])) {
+                $this->failField($h, 'Μη επιτρεπτός διακομιστής (τοπική ή ιδιωτική διεύθυνση).');
+            }
+        }
+        $row = [
+            'address' => $address, 'name' => $data['name'] ?: null,
+            'department_id' => !empty($data['department_id']) && Lists::one('departments', (int) $data['department_id']) ? (int) $data['department_id'] : null,
+            'provider' => $provider, 'poll_minutes' => (int) $data['poll_minutes'], 'after_import' => $data['after_import'],
+            'create_tickets' => input('create_tickets', '1') === '1' ? 1 : 0, 'active' => input('active', '1') === '1' ? 1 : 0, 'updated_at' => now(),
+        ];
+        if ($provider === 'imap') {
+            $row += [
+                'imap_host' => $data['imap_host'], 'imap_port' => (int) $data['imap_port'], 'imap_secure' => $data['imap_secure'], 'imap_user' => $data['imap_user'],
+                'imap_folder' => $data['imap_folder'] ?: 'INBOX', 'smtp_host' => $data['smtp_host'] ?: null, 'smtp_port' => (int) ($data['smtp_port'] ?: 587) ?: null,
+                'smtp_secure' => $data['smtp_secure'] ?: 'tls', 'smtp_user' => $data['smtp_user'] ?: null,
+            ];
+            // Κωδικοί: αλλάζουν μόνο αν συμπληρωθούν (αποθηκεύονται κρυπτογραφημένοι)
+            foreach (['imap_pass', 'smtp_pass'] as $p) {
+                $val = (string) input($p, '');
+                if ($val !== '') {
+                    $row[$p] = Crypto::encrypt($val);
+                }
+            }
+            if (!$box && empty($row['imap_pass'])) {
+                $this->failField('imap_pass', 'Συμπληρώστε τον κωδικό IMAP.');
+            }
+        }
+        if ($box) {
+            db()->update('ticket_mailboxes', $row, 'id = ?', [$box['id']]);
+            $bid = (int) $box['id'];
+        } else {
+            $bid = db()->insert('ticket_mailboxes', $row + ['tenant_id' => $tid, 'created_at' => now()]);
+        }
+        Audit::log($box ? 'tickets.mailbox_updated' : 'tickets.mailbox_created', "Mailbox tickets {$address}", null, null, ['mailbox_id' => $bid, 'provider' => $provider]);
+        Session::toast('success', 'Το mailbox αποθηκεύτηκε. Πατήστε «Δοκιμή» για έλεγχο σύνδεσης.');
+        redirect('/settings/tickets/email');
+    }
+
+    private function failField(string $field, string $message): never
+    {
+        Session::flash('_errors', [$field => $message]);
+        Session::flash('_old', array_diff_key($_POST, ['_token' => 1, 'imap_pass' => 1, 'smtp_pass' => 1]));
+        Session::toast('error', $message);
+        back();
+    }
+
+    /** Όχι localhost / ιδιωτικές διευθύνσεις (εκτός τοπικής ανάπτυξης) */
+    private function safeHost(string $host): bool
+    {
+        if (!preg_match('/^[a-z0-9.\-]+$/i', $host)) {
+            return false;
+        }
+        if (config('app.env') === 'local') {
+            return true;
+        }
+        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
+        foreach ($ips as $ip) {
+            if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                return false;
+            }
+        }
+        return (bool) $ips;
+    }
+
+    public function mailboxAction(string $id): void
+    {
+        $this->guard();
+        $box = Mailboxes::find((int) $id, $this->tid()) ?? abort(404);
+        $action = (string) input('action', '');
+        try {
+            $msg = match ($action) {
+                'test' => Mailboxes::test($box),
+                'poll' => (static function () use ($box) {
+                    [$in, $skip] = Mailboxes::poll($box);
+                    return "Εισήχθησαν {$in} email" . ($skip ? ", αγνοήθηκαν {$skip} (αυτόματα, αποκλεισμένα ή διπλά)." : '.');
+                })(),
+                'delete' => (static function () use ($box) {
+                    db()->query('DELETE FROM ticket_mail_seen WHERE mailbox_id = ?', [$box['id']]);
+                    db()->query('DELETE FROM ticket_mailboxes WHERE id = ?', [$box['id']]);
+                    db()->query('UPDATE tickets SET mailbox_id = NULL WHERE mailbox_id = ?', [$box['id']]);
+                    Audit::log('tickets.mailbox_deleted', "Διαγραφή mailbox tickets {$box['address']}");
+                    return 'Το mailbox αφαιρέθηκε. Τα tickets του μένουν.';
+                })(),
+                default => throw new \RuntimeException('Άγνωστη ενέργεια.'),
+            };
+            json(['ok' => true, 'message' => $msg]);
+        } catch (Throwable $e) {
+            json(['error' => $e->getMessage()], 422);
+        }
+    }
+
+    public function saveSender(): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        if ($del = (int) input('delete', 0)) {
+            db()->query('DELETE FROM ticket_senders WHERE id = ? AND tenant_id = ?', [$del, $tid]);
+            redirect('/settings/tickets/email#senders');
+        }
+        $pattern = mb_strtolower(trim((string) input('pattern', '')));
+        $kind = input('kind') === 'allow' ? 'allow' : 'block';
+        if (!filter_var($pattern, FILTER_VALIDATE_EMAIL) && !preg_match('/^@[a-z0-9.\-]+\.[a-z]{2,}$/', $pattern)) {
+            $this->failField('pattern', 'Δώστε email (user@example.com) ή domain (@example.com).');
+        }
+        db()->query('DELETE FROM ticket_senders WHERE tenant_id = ? AND pattern = ?', [$tid, $pattern]);
+        db()->insert('ticket_senders', ['tenant_id' => $tid, 'pattern' => $pattern, 'kind' => $kind, 'note' => mb_substr(trim((string) input('note', '')), 0, 190) ?: null, 'created_at' => now()]);
+        Audit::log('tickets.sender_saved', ($kind === 'block' ? 'Αποκλεισμός' : 'Αποδεκτός') . " αποστολέας {$pattern}");
+        Session::toast('success', 'Αποθηκεύτηκε.');
+        redirect('/settings/tickets/email#senders');
+    }
+
+    // ================================================================== πρότυπα
+
+    public function templates(): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        $rows = db()->all('SELECT * FROM ticket_templates WHERE tenant_id = ? ORDER BY `key`, department_id, language', [$tid]);
+        $macros = db()->all('SELECT m.*, u.name AS owner_name FROM ticket_macros m LEFT JOIN users u ON u.id = m.owner_id WHERE m.tenant_id = ? ORDER BY m.scope, m.sort, m.name', [$tid]);
+        view('tickets/settings/templates', $this->nav('templates', ['title' => 'Πρότυπα & macros', 'rows' => $rows, 'macros' => $macros]));
+    }
+
+    public function saveTemplate(): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        $data = $this->validate([
+            'key' => 'required|in:' . implode(',', array_keys(Templates::DEFAULTS)),
+            'department_id' => 'nullable|integer',
+            'language' => 'required|in:el,en',
+            'subject' => 'required|max:255',
+            'body' => 'required|max:20000',
+        ]);
+        $dep = !empty($data['department_id']) && Lists::one('departments', (int) $data['department_id']) ? (int) $data['department_id'] : null;
+        $existing = db()->value('SELECT id FROM ticket_templates WHERE tenant_id = ? AND `key` = ? AND language = ? AND ' . ($dep ? 'department_id = ?' : 'department_id IS NULL'),
+            array_merge([$tid, $data['key'], $data['language']], $dep ? [$dep] : []));
+        $row = ['subject' => $data['subject'], 'body' => $data['body'], 'active' => input('active', '1') === '1' ? 1 : 0, 'updated_at' => now()];
+        if ($existing) {
+            db()->update('ticket_templates', $row, 'id = ?', [(int) $existing]);
+        } else {
+            db()->insert('ticket_templates', $row + ['tenant_id' => $tid, 'key' => $data['key'], 'department_id' => $dep, 'language' => $data['language']]);
+        }
+        Audit::log('tickets.template_saved', 'Πρότυπο email «' . Templates::DEFAULTS[$data['key']][0] . '»', null, null, ['department_id' => $dep, 'language' => $data['language']]);
+        Session::toast('success', 'Το πρότυπο αποθηκεύτηκε.');
+        redirect('/settings/tickets/templates');
+    }
+
+    public function resetTemplate(string $id): void
+    {
+        $this->guard();
+        db()->query('DELETE FROM ticket_templates WHERE id = ? AND tenant_id = ?', [(int) $id, $this->tid()]);
+        Session::toast('success', 'Επαναφέρθηκε η προεπιλογή.');
+        redirect('/settings/tickets/templates');
+    }
+}

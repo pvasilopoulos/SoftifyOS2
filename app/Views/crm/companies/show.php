@@ -126,6 +126,8 @@ $vatLine = implode(' · ', array_filter([$co['vat_number'] ? 'ΑΦΜ ' . $co['va
         <button data-tab="activity"><?= icon('check-square', 15) ?> Δραστηριότητες<?php if ($acts): ?> <span class="count<?= $acts['stats']['overdue'] ? ' count-danger' : '' ?>"><?= (int) $acts['stats']['open'] ?></span><?php endif; ?></button>
         <?php if (can_any(['crm.quotes.view', 'crm.invoices.view'])): ?><button data-tab="documents"><?= icon('file', 15) ?> Έγγραφα <span class="count"><?= count($documents) ?></span></button><?php endif; ?>
         <?php if (can('files.view')): ?><button data-tab="files"><?= icon('paperclip', 15) ?> Αρχεία <span class="count" data-fb-count="company:<?= $cid ?>"<?= $fileCount ? '' : ' hidden' ?>><?= $fileCount ?></span></button><?php endif; ?>
+        <?php $coTickets = App\Core\Modules::enabled('tickets') ? App\Controllers\TicketController::forCustomer('company_id', $cid) : null; ?>
+        <?php if ($coTickets !== null && can('tickets.view')): ?><button data-tab="tickets"><?= icon('inbox', 15) ?> Tickets <span class="count"><?= count(array_filter($coTickets, static fn ($t) => !in_array($t['status_category'], ['solved', 'closed'], true))) ?></span></button><?php endif; ?>
         <button data-tab="history"><?= icon('clock', 15) ?> Ιστορικό</button>
     </div>
 
@@ -466,6 +468,9 @@ $vatLine = implode(' · ', array_filter([$co['vat_number'] ? 'ΑΦΜ ' . $co['va
             <div data-panel="files" class="card" hidden>
                 <?= partial('files/_browser', ['type' => 'company', 'id' => $cid]) ?>
             </div>
+        <?php endif; ?>
+        <?php if ($coTickets !== null && can('tickets.view')): ?>
+            <div data-panel="tickets" hidden><?= partial('tickets/_customer_tab', ['col' => 'company_id', 'id' => $cid, 'tickets' => $coTickets]) ?></div>
         <?php endif; ?>
         <div data-panel="history" hidden>
             <?= partial('crm/partials/history', ['history' => $history, 'auditUrl' => url('/audit', ['entity' => 'company', 'entity_id' => $cid])]) ?>

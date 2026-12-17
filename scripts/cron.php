@@ -38,6 +38,9 @@ try {
         db()->query("INSERT INTO settings (`key`, value) VALUES ('notifications_pruned_at', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", [(string) time()]);
         echo date('c') . " καθαρισμός παλιών ειδοποιήσεων: {$pruned}\n";
     }
+    foreach (\App\Tickets\Cron::run() as $line) {
+        echo date('c') . " tickets: {$line}\n";
+    }
     $digests = \App\Mail\Digest::run();
     if ($digests) {
         echo date('c') . " σύνοψη ειδοποιήσεων με email: {$digests}\n";
