@@ -14,20 +14,24 @@ $appName = setting('app_name', 'SoftifyOS');
 </head>
 <body class="auth-body">
 <div class="auth-page">
-    <section class="auth-hero">
+    <section class="auth-hero" aria-hidden="true">
+        <div class="brand brand-lg"><span class="brand-logo">S</span><span class="brand-name"><?= e($appName) ?></span></div>
         <div class="auth-hero-inner">
-            <div class="brand brand-lg"><span class="brand-logo">S</span><span class="brand-name"><?= e($appName) ?></span></div>
-            <h1>Διαχείριση χρηστών,<br>χωρίς συμβιβασμούς.</h1>
+            <span class="auth-eyebrow">Όλη η επιχείρηση σε ένα σημείο</span>
+            <h1>Πελάτες, ομάδα και δεδομένα, μαζί και με ασφάλεια.</h1>
+            <p class="auth-lead">Πωλήσεις, δραστηριότητες, τιμολόγηση και επικοινωνία της ομάδας, με τη βοήθεια του SoftiAI.</p>
             <ul class="auth-features">
-                <li><?= icon('shield') ?> Ρόλοι με ιεραρχία και κληρονομιά</li>
-                <li><?= icon('key') ?> Ατομικά δικαιώματα allow / deny με λήξη</li>
-                <li><?= icon('lock') ?> Έλεγχος δύο βημάτων (TOTP)</li>
-                <li><?= icon('activity') ?> Πλήρης καταγραφή κάθε ενέργειας</li>
+                <li><?= icon('briefcase') ?><strong>CRM &amp; πωλήσεις</strong><span>Πελάτες, ευκαιρίες, εργασίες και ημερολόγιο.</span></li>
+                <li><?= icon('sparkles') ?><strong>SoftiAI</strong><span>Συνόψεις, προτάσεις και αναζήτηση στο διαδίκτυο.</span></li>
+                <li><?= icon('message') ?><strong>Μηνύματα ομάδας</strong><span>Συνομιλίες, κανάλια και αρχεία σε πραγματικό χρόνο.</span></li>
+                <li><?= icon('shield') ?><strong>Ασφάλεια</strong><span>Ρόλοι, δικαιώματα, 2FA και καταγραφή ενεργειών.</span></li>
             </ul>
         </div>
+        <div class="auth-hero-foot">© <?= date('Y') ?> <?= e($appName) ?></div>
     </section>
     <section class="auth-main">
         <div class="auth-card">
+            <div class="brand brand-lg"><span class="brand-logo">S</span><span class="brand-name"><?= e($appName) ?></span></div>
             <?php if ($msg = Session::getFlash('login_error')): ?>
                 <div class="alert alert-danger"><?= icon('alert', 16) ?> <?= e($msg) ?></div>
             <?php endif; ?>
