@@ -132,7 +132,8 @@ final class Hours
     public static function isHoliday(array $h, string $date): bool
     {
         $list = json_decode((string) ($h['holidays'] ?? ''), true) ?: [];
-        if (in_array($date, $list, true)) {
+        // ημερομηνία (Υ-m-d) ή επαναλαμβανόμενη κάθε χρόνο (m-d)
+        if (in_array($date, $list, true) || in_array(substr($date, 5), $list, true)) {
             return true;
         }
         return !empty($h['greek_holidays']) && in_array($date, self::greekHolidays((int) substr($date, 0, 4)), true);

@@ -9,6 +9,7 @@ use App\Core\Session;
 use App\Files\Files;
 use App\Tickets\Links;
 use App\Tickets\Lists;
+use App\Tickets\Macros;
 use App\Tickets\Outbound;
 use App\Tickets\Setup;
 use App\Tickets\Tickets;
@@ -75,7 +76,7 @@ final class TicketController extends CrmController
             'unassigned' => ["$open AND t.assignee_id IS NULL AND t.merged_into_id IS NULL", []],
             'team'       => ["$open AND t.department_id IN ($in)", []],
             'following'  => ["$open AND EXISTS (SELECT 1 FROM ticket_followers f WHERE f.ticket_id = t.id AND f.user_id = ?)", [$uid]],
-            'overdue'    => ["$open AND (t.sla_breached = 1 OR COALESCE(t.next_response_due, t.resolution_due, t.due_at) < NOW())", []],
+            'overdue'    => ["$open AND (t.sla_breached > 0 OR COALESCE(t.next_response_due, t.resolution_due, t.due_at) < NOW())", []],
             'pending'    => ["t.status_category = 'pending'", []],
             'open'       => [$open, []],
             'solved'     => ["t.status_category IN ('solved','closed')", []],
@@ -498,6 +499,27 @@ final class TicketController extends CrmController
         }
         $t = db()->first('SELECT * FROM tickets WHERE id = ?', [$t['id']]);
         json(['ok' => true, 'changes' => array_keys($changes), 'status_category' => $t['status_category'], 'assignee_id' => $t['assignee_id']]);
+    }
+
+    /** Εφαρμογή macro: επιστρέφει το κείμενο για τον συνθέτη και τις νέες τιμές των πεδίων */
+    public function macro(string $id): void
+    {
+        $t = $this->ticket($id);
+        if (!can('tickets.reply')) {
+            json(['error' => 'Δεν έχετε δικαίωμα απάντησης.'], 403);
+        }
+        $m = Macros::find((int) input('macro_id'), $t, $this->userId());
+        if (!$m) {
+            json(['error' => 'Το macro δεν βρέθηκε.'], 404);
+        }
+        try {
+            [$html, $changes] = Macros::apply($m, $t, $this->userId());
+        } catch (RuntimeException $e) {
+            json(['error' => $e->getMessage()], 422);
+        }
+        $t = db()->first('SELECT * FROM tickets WHERE id = ?', [$t['id']]);
+        $fields = array_intersect_key($t, array_flip(['status_id', 'priority_id', 'type_id', 'department_id', 'category_id', 'assignee_id', 'confidential']));
+        json(['ok' => true, 'html' => $html, 'changes' => array_keys($changes), 'fields' => $fields]);
     }
 
     public function bulk(): void

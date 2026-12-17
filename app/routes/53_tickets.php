@@ -22,6 +22,7 @@ $router->post('/tickets/messages/{id}/edit', [T::class, 'editMessage'], $mw);
 $router->get('/tickets/{id}', [T::class, 'show'], $mw);
 $router->post('/tickets/{id}/reply', [T::class, 'reply'], $mw);
 $router->post('/tickets/{id}/update', [T::class, 'update'], $mw);
+$router->post('/tickets/{id}/macro', [T::class, 'macro'], $mw);
 $router->post('/tickets/{id}/follow', [T::class, 'follow'], $mw);
 $router->post('/tickets/{id}/merge', [T::class, 'merge'], $mw);
 $router->post('/tickets/{id}/split', [T::class, 'split'], $mw);
@@ -56,3 +57,25 @@ $router->post('/settings/tickets/email/mailboxes/{id}/action', [TS::class, 'mail
 $router->get('/settings/tickets/templates', [TS::class, 'templates'], $ms);
 $router->post('/settings/tickets/templates', [TS::class, 'saveTemplate'], $ms);
 $router->post('/settings/tickets/templates/{id}/reset', [TS::class, 'resetTemplate'], $ms);
+
+// Ωράρια & SLA, κανόνες, macros
+use App\Controllers\TicketAutomationController as TA;
+
+$router->get('/settings/tickets/hours', [TA::class, 'hours'], $ms);
+$router->post('/settings/tickets/hours', [TA::class, 'saveHours'], $ms);
+$router->post('/settings/tickets/hours/sla', [TA::class, 'saveSla'], $ms);
+$router->post('/settings/tickets/hours/sla/sort', [TA::class, 'sortSla'], $ms);
+$router->post('/settings/tickets/hours/sla/{id}', [TA::class, 'saveSla'], $ms);
+$router->post('/settings/tickets/hours/sla/{id}/delete', [TA::class, 'deleteSla'], $ms);
+$router->post('/settings/tickets/hours/{id}', [TA::class, 'saveHours'], $ms);
+$router->post('/settings/tickets/hours/{id}/delete', [TA::class, 'deleteHours'], $ms);
+$router->get('/settings/tickets/rules', [TA::class, 'rules'], $ms);
+$router->post('/settings/tickets/rules', [TA::class, 'saveRule'], $ms);
+$router->post('/settings/tickets/rules/sort', [TA::class, 'sortRules'], $ms);
+$router->post('/settings/tickets/rules/{id}', [TA::class, 'saveRule'], $ms);
+$router->post('/settings/tickets/rules/{id}/delete', [TA::class, 'deleteRule'], $ms);
+$router->get('/settings/tickets/macros', [TA::class, 'macros'], $ms);
+$router->post('/settings/tickets/macros', [TA::class, 'saveMacro'], $ms);
+$router->post('/settings/tickets/macros/sort', [TA::class, 'sortMacros'], $ms);
+$router->post('/settings/tickets/macros/{id}', [TA::class, 'saveMacro'], $ms);
+$router->post('/settings/tickets/macros/{id}/delete', [TA::class, 'deleteMacro'], $ms);

@@ -18,6 +18,18 @@ final class Hooks
                 Templates::sendAuto('solved', $after);
             }
         };
+        // Κανόνες δρομολόγησης πρώτα (αλλάζουν τμήμα/προτεραιότητα), μετά το SLA που τα χρησιμοποιεί
+        Tickets::$onCreate[] = static fn (array $t) => Rules::fire('created', $t);
+        Tickets::$onUpdate[] = static function (array $before, array $after, array $changes): void {
+            Rules::fire('updated', $after, ['changes' => $changes]);
+        };
+        Tickets::$onMessage[] = static function (array $t, array $m): void {
+            // το πρώτο μήνυμα ανήκει στη δημιουργία· «νέο μήνυμα πελάτη» είναι τα επόμενα
+            if ($m['kind'] === 'customer' && (int) db()->value("SELECT COUNT(*) FROM ticket_messages WHERE ticket_id = ? AND kind = 'customer'", [$t['id']]) > 1) {
+                Rules::fire('customer_reply', $t, ['message' => $m]);
+            }
+        };
+        Sla::register();
         foreach (self::$extra as $fn) {
             $fn();
         }

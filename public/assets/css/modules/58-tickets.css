@@ -218,3 +218,25 @@
     .tks-nav .tk-queues-title { display: none; }
     .tks-row { flex-direction: column; align-items: stretch; }
 }
+
+/* ---------- φάση 3: SLA, κανόνες, macros ---------- */
+.tks-builder { display: grid; gap: 6px; }
+.tks-builder-rows { display: grid; gap: 6px; }
+.tks-brow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tks-brow > select.input, .tks-brow .tks-bop select.input { width: auto; max-width: 260px; }
+.tks-bval { display: contents; }
+.tks-bval .input { width: auto; min-width: 180px; flex: 1; max-width: 360px; }
+.tks-brow.is-wide .tks-bval textarea.input { max-width: none; min-width: 260px; flex-basis: 100%; }
+.tks-builder > .btn { justify-self: start; }
+.tks-esc { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.tks-esc > .tks-builder-rows { padding-left: 14px; border-left: 2px solid var(--border-strong); }
+.tks-esc > .btn { justify-self: start; }
+.tks-inline-select { display: inline-block; width: auto; margin-left: 6px; }
+.tks-week { display: grid; gap: 6px; }
+.tks-day { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.tks-day > b { width: 90px; font-weight: 600; }
+.tks-win { display: inline-flex; align-items: center; gap: 4px; }
+.tks-win .input { width: 92px; }
+.tks-sla-targets .input { width: 110px; }
+.tks-clip { max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-macro-select { width: auto; max-width: 200px; }

@@ -318,6 +318,28 @@
         let draftT;
         editor.area.addEventListener('input', () => { clearTimeout(draftT); draftT = setTimeout(() => localStorage.setItem(DRAFT, JSON.stringify({ html: editor.get(), kind: kindInput.value })), 600); });
 
+        // Macros: το κείμενο μπαίνει στον συνθέτη, οι ενέργειες εφαρμόζονται αμέσως στο ticket
+        const macroSel = $('[data-tk-macro]', form);
+        if (macroSel) macroSel.addEventListener('change', async () => {
+            const mid = macroSel.value;
+            if (!mid) return;
+            macroSel.disabled = true;
+            try {
+                const r = await post('/macro', { macro_id: mid });
+                if (r.html) editor.insert(r.html);
+                Object.entries(r.fields || {}).forEach(([k, v]) => {
+                    const el = document.querySelector(`[data-tk-field="${k}"]`);
+                    if (el && el.type !== 'checkbox') el.value = v ?? '';
+                });
+                toast(r.changes?.length ? 'Εφαρμόστηκε το macro και ενημερώθηκαν τα πεδία.' : 'Εφαρμόστηκε το macro.', 'success');
+            } catch (err) {
+                toast(err.message, 'error');
+            } finally {
+                macroSel.value = '';
+                macroSel.disabled = false;
+            }
+        });
+
         // Παράθεση μηνύματος
         $$('[data-tk-quote]').forEach((b) => b.addEventListener('click', () => {
             const art = $(`#m${b.dataset.tkQuote}`);
@@ -506,6 +528,167 @@
                 ref[after ? 'after' : 'before'](dragged);
             });
         });
+    });
+
+    // Φόρμα με σφάλμα: ξανανοίγει με ό,τι είχε γραφτεί (πριν σχεδιαστούν οι επεξεργαστές)
+    const FORM_KEY = 'softify.tks.form';
+    if (document.querySelector('[data-tks-errors]')) {
+        try {
+            const st = JSON.parse(sessionStorage.getItem(FORM_KEY) || 'null');
+            const f = st && [...document.querySelectorAll('.tks-main form')].find((x) => x.getAttribute('action') === st.action);
+            if (f) {
+                [...f.elements].forEach((el) => {
+                    if (!el.name || el.name === '_token' || el.type === 'file' || el.tagName === 'BUTTON') return;
+                    const v = st.values[el.name] || [];
+                    if (el.type === 'checkbox' || el.type === 'radio') el.checked = v.includes(el.value);
+                    else if (v.length) el.value = v.length > 1 && el.name.endsWith('[]') ? el.value : v[0];
+                });
+                for (let c = f.closest('[hidden]'); c; c = c.parentElement?.closest('[hidden]')) c.hidden = false;
+                f.querySelector('[data-tks-scope]')?.dispatchEvent(new Event('change'));
+                setTimeout(() => f.scrollIntoView({ block: 'center' }), 50);
+            }
+        } catch (e) { /* */ }
+    }
+    sessionStorage.removeItem(FORM_KEY);
+    document.addEventListener('submit', (e) => {
+        const f = e.target;
+        if (!(f instanceof HTMLFormElement) || !f.closest('.tks-main') || (f.method || '').toLowerCase() !== 'post') return;
+        f.querySelectorAll('[data-tks-builder]').forEach((b) => b.dispatchEvent(new Event('tks:sync')));
+        const values = {};
+        new FormData(f).forEach((v, k) => { if (k !== '_token' && typeof v === 'string') (values[k] ||= []).push(v); });
+        sessionStorage.setItem(FORM_KEY, JSON.stringify({ action: f.getAttribute('action'), values }));
+    }, true);
+
+    // Επεξεργαστές συνθηκών / ενεργειών / κλιμακώσεων (κανόνες, SLA, macros)
+    const schemaEl = document.getElementById('tks-schema');
+    if (schemaEl) {
+        const S = JSON.parse(schemaEl.textContent || '{}');
+        const el = (tag, attrs = {}, kids = []) => {
+            const n = document.createElement(tag);
+            Object.entries(attrs).forEach(([k, v]) => { if (k === 'text') n.textContent = v; else n.setAttribute(k, v); });
+            kids.forEach((c) => n.append(c));
+            return n;
+        };
+        const select = (pairs, value, label) => {
+            const s = el('select', { class: 'input input-sm', 'aria-label': label });
+            pairs.forEach(([v, l]) => s.append(el('option', { value: v, text: l })));
+            if (value !== undefined && value !== null && [...s.options].some((o) => o.value === String(value))) s.value = String(value);
+            return s;
+        };
+        const removeBtn = (row, sync) => {
+            const b = el('button', { type: 'button', class: 'btn btn-ghost btn-sm', title: 'Αφαίρεση', 'aria-label': 'Αφαίρεση', text: '✕' });
+            b.addEventListener('click', () => { row.remove(); sync(); });
+            return b;
+        };
+        const valueInput = (type, src, value, label) => {
+            if (type === 'none' || type === 'bool') return null;
+            if (type === 'textarea') { const t = el('textarea', { class: 'input input-sm', rows: '2', 'aria-label': label, maxlength: '5000', placeholder: 'Κείμενο (δέχεται μεταβλητές, π.χ. {ticket.number})' }); t.value = value || ''; return t; }
+            if (type === 'text') { const t = el('input', { class: 'input input-sm', 'aria-label': label, maxlength: '500' }); t.value = value || ''; return t; }
+            return select(S.options[src] || [], value, label);
+        };
+
+        // Συνθήκες
+        const condRow = (c, sync) => {
+            const row = el('div', { class: 'tks-brow' });
+            const fsel = select(S.fields.map((f) => [f.k, f.l]), c.f, 'Πεδίο');
+            const cell = el('span', { class: 'tks-bval' });
+            let opSel;
+            let val;
+            const draw = (keep) => {
+                const f = S.fields.find((x) => x.k === fsel.value) || S.fields[0];
+                const ops = Object.entries(S.ops[f.t] || {});
+                const prevOp = keep ? c.op : opSel?.value;
+                opSel = select(ops, prevOp, 'Τελεστής');
+                const drawVal = () => {
+                    const prev = val ? val.value : (keep ? c.v : '');
+                    cell.replaceChildren();
+                    val = ['empty', 'not_empty'].includes(opSel.value) ? null : valueInput(f.t, f.s, prev, 'Τιμή');
+                    if (val) { cell.append(val); val.addEventListener('input', sync); val.addEventListener('change', sync); }
+                    sync();
+                };
+                opSel.addEventListener('change', () => { keep = false; drawVal(); });
+                row.querySelector('.tks-bop')?.replaceChildren(opSel);
+                drawVal();
+            };
+            row.append(fsel, el('span', { class: 'tks-bop' }), cell, removeBtn(row, sync));
+            row.read = () => ({ f: fsel.value, op: opSel.value, v: val ? val.value : '' });
+            fsel.addEventListener('change', () => { val = null; draw(false); });
+            draw(true);
+            return row;
+        };
+
+        // Ενέργειες
+        const actRow = (a, sync) => {
+            const row = el('div', { class: 'tks-brow' });
+            const asel = select(S.actions.map((x) => [x.k, x.l]), a.a, 'Ενέργεια');
+            const cell = el('span', { class: 'tks-bval' });
+            let val;
+            const draw = (keep) => {
+                const d = S.actions.find((x) => x.k === asel.value) || S.actions[0];
+                cell.replaceChildren();
+                val = valueInput(d.t, d.s, keep ? a.v : '', 'Τιμή');
+                if (val) { cell.append(val); val.addEventListener('input', sync); val.addEventListener('change', sync); }
+                row.classList.toggle('is-wide', d.t === 'textarea');
+                sync();
+            };
+            asel.addEventListener('change', () => draw(false));
+            row.append(asel, cell, removeBtn(row, sync));
+            row.read = () => ({ a: asel.value, v: val ? val.value : '' });
+            draw(true);
+            return row;
+        };
+
+        // Κλιμακώσεις SLA: στόχος, πότε, ενέργειες
+        const TARGETS = [['first', 'Πρώτη απάντηση'], ['next', 'Επόμενη απάντηση'], ['resolve', 'Επίλυση']];
+        const escRow = (x, sync) => {
+            const row = el('div', { class: 'tks-esc' });
+            const dur = el('input', { class: 'input input-sm', 'aria-label': 'Χρόνος', placeholder: 'π.χ. 30m', maxlength: '20', style: 'width:7em' });
+            dur.value = x.after ?? '0';
+            const when = select([['before', 'πριν λήξει η προθεσμία'], ['after', 'μετά τη λήξη']], x.when || 'after', 'Πότε');
+            const target = select(TARGETS, x.target || 'first', 'Προθεσμία');
+            const acts = el('div', { class: 'tks-builder-rows' });
+            const add = el('button', { type: 'button', class: 'btn btn-ghost btn-sm', text: '+ Ενέργεια' });
+            add.addEventListener('click', () => { acts.append(actRow({ a: 'notify', v: 'assignee' }, sync)); sync(); });
+            (x.actions && x.actions.length ? x.actions : [{ a: 'notify', v: 'assignee' }]).forEach((a) => acts.append(actRow(a, sync)));
+            [dur, when, target].forEach((i) => { i.addEventListener('input', sync); i.addEventListener('change', sync); });
+            const head = el('div', { class: 'tks-brow' }, [dur, when, el('span', { class: 'muted small', text: 'για' }), target, removeBtn(row, sync)]);
+            row.append(head, acts, add);
+            row.read = () => ({ target: target.value, when: when.value, after: dur.value, actions: [...acts.children].map((r) => r.read()) });
+            return row;
+        };
+
+        $$('[data-tks-builder]').forEach((b) => {
+            const kind = b.dataset.tksBuilder;
+            const hidden = b.querySelector('input[type=hidden]');
+            const rows = b.querySelector('.tks-builder-rows');
+            const empty = b.querySelector('.tks-builder-empty');
+            const sync = () => {
+                hidden.value = JSON.stringify([...rows.children].map((r) => r.read()));
+                if (empty) empty.hidden = rows.children.length > 0;
+            };
+            const make = kind === 'conditions' ? condRow : kind === 'actions' ? actRow : escRow;
+            let initial = [];
+            try { initial = JSON.parse(hidden.value || '[]'); } catch (e) { /* */ }
+            initial.forEach((v) => rows.append(make(v, sync)));
+            b.querySelector('[data-tks-add]').addEventListener('click', () => {
+                const blank = kind === 'conditions' ? { f: 'subject', op: 'contains', v: '' } : kind === 'actions' ? { a: 'priority_id', v: '' } : { target: 'first', when: 'before', after: '30m', actions: [] };
+                const r = make(blank, sync);
+                rows.append(r);
+                r.querySelector('select, input')?.focus();
+                sync();
+            });
+            b.closest('form')?.addEventListener('submit', sync);
+            b.addEventListener('tks:sync', sync);
+            sync();
+        });
+    }
+
+    // Macros: πεδία ανά εμβέλεια
+    $$('[data-tks-scope]').forEach((s) => {
+        const f = s.closest('form');
+        const sync = () => { f.querySelector('[data-tks-scope-dept]').hidden = s.value !== 'department'; f.querySelector('[data-tks-scope-owner]').hidden = s.value !== 'personal'; };
+        s.addEventListener('change', sync);
+        sync();
     });
 
     // Προεπισκόπηση μορφής αριθμού

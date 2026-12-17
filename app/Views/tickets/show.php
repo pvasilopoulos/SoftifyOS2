@@ -55,8 +55,13 @@ $eventText = static function (array $ev) use ($memberName): string {
         'reopened'            => 'Άνοιξε ξανά',
         'sla_breached'        => 'Παραβίαση SLA (' . $ev['to_value'] . ')',
         'sla_warning'         => 'Κίνδυνος παραβίασης SLA (' . $ev['to_value'] . ')',
-        'escalated'           => 'Κλιμάκωση: ' . $ev['to_value'],
+        'escalated', 'sla_escalated' => 'Κλιμάκωση SLA: ' . $ev['to_value'],
+        'sla_policy'          => 'Πολιτική SLA: ' . $ev['to_value'],
+        'sla_paused'          => 'Παύση SLA (' . $ev['to_value'] . ')',
+        'sla_resumed'         => 'Συνέχιση SLA μετά από ' . \App\Tickets\Sla::span((int) ceil((int) $ev['to_value'] / 60)) . ' εργάσιμου χρόνου',
         'rule'                => 'Κανόνας: ' . $ev['to_value'],
+        'rule_error'          => 'Σφάλμα κανόνα: ' . $ev['to_value'],
+        'macro'               => 'Macro: ' . $ev['to_value'],
         default               => $ev['action'] . ($ev['to_value'] ? ': ' . $ev['to_value'] : ''),
     });
 };
@@ -222,6 +227,12 @@ $replyTo = $t['requester_email'] ?: '';
                     <ul class="tk-file-list" data-tk-file-list></ul>
                     <div class="tk-composer-foot">
                         <label class="btn btn-ghost btn-sm"><?= icon('paperclip', 14) ?> Αρχεία <input type="file" name="files[]" multiple hidden data-tk-files></label>
+                        <?php $macroList = \App\Tickets\Macros::forTicket($t, $uid); if ($macroList): ?>
+                            <select class="input input-sm tk-macro-select" data-tk-macro aria-label="Εφαρμογή macro">
+                                <option value="">Macro…</option>
+                                <?php foreach ($macroList as $mc): ?><option value="<?= (int) $mc['id'] ?>" title="<?= e(mb_substr((string) $mc['body'], 0, 200)) ?>"><?= e($mc['name']) ?><?= $mc['actions'] && $mc['actions'] !== '[]' ? ' ⚡' : '' ?></option><?php endforeach; ?>
+                            </select>
+                        <?php endif; ?>
                         <?php if ($tracking !== 'off'): ?>
                             <label class="tk-time"><?= icon('clock', 14) ?> <input class="input input-sm" type="number" name="time_spent" min="0" max="1440" step="<?= max(1, (int) Setup::get('time_unit', $tid)) ?>" placeholder="λεπτά" aria-label="Χρόνος εργασίας σε λεπτά"<?= $tracking === 'required' ? ' data-required="1"' : '' ?>></label>
                         <?php endif; ?>

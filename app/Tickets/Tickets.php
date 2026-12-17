@@ -45,6 +45,24 @@ final class Tickets
     private static array $deptCache = [];
     private static bool $booted = false;
 
+    /** Ενέργειες συστήματος (κανόνες, SLA): χωρίς σιωπηρό χρήστη στο ιστορικό και στα μηνύματα */
+    private static int $systemDepth = 0;
+
+    public static function asSystem(callable $fn): mixed
+    {
+        self::$systemDepth++;
+        try {
+            return $fn();
+        } finally {
+            self::$systemDepth--;
+        }
+    }
+
+    private static function currentUser(): ?int
+    {
+        return !self::$systemDepth && Auth::id() ? (int) Auth::id() : null;
+    }
+
     /** Καταχώριση των hooks των ενοτήτων (μία φορά) */
     public static function boot(): void
     {
@@ -195,7 +213,7 @@ final class Tickets
         self::boot();
         $tid = (int) Tenant::id();
         Setup::ensure($tid);
-        $actor ??= Auth::id() ? (int) Auth::id() : null;
+        $actor ??= self::currentUser();
         $email = isset($d['requester_email']) ? mb_strtolower(trim((string) $d['requester_email'])) : null;
         $email = $email && filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
         $contactId = !empty($d['contact_id']) ? (int) $d['contact_id'] : null;
@@ -326,7 +344,7 @@ final class Tickets
     public static function update(array $t, array $in, ?int $actor = null, bool $silent = false, bool $system = false): array
     {
         self::boot();
-        $actor ??= Auth::id() ? (int) Auth::id() : null;
+        $actor ??= self::currentUser();
         $tid = (int) $t['tenant_id'];
         $data = [];
         foreach ($in as $k => $v) {
@@ -495,7 +513,7 @@ final class Tickets
         $kind = in_array($kind, ['reply', 'note', 'customer', 'forward', 'system'], true) ? $kind : 'note';
         $html = HtmlSanitizer::clean($html);
         $text = self::toText($html);
-        $uid = $o['user_id'] ?? (in_array($kind, ['reply', 'note', 'forward'], true) ? (Auth::id() ? (int) Auth::id() : null) : null);
+        $uid = $o['user_id'] ?? (in_array($kind, ['reply', 'note', 'forward'], true) ? self::currentUser() : null);
         $out = in_array($kind, ['reply', 'forward'], true);
         $time = max(0, (int) ($o['time_spent'] ?? 0));
         $scheduled = !empty($o['scheduled_at']) && strtotime((string) $o['scheduled_at']) > time() ? date('Y-m-d H:i:s', (int) strtotime((string) $o['scheduled_at'])) : null;
@@ -689,7 +707,7 @@ final class Tickets
     public static function event(int $ticketId, string $action, ?string $field = null, ?string $from = null, ?string $to = null, ?int $uid = null): void
     {
         db()->insert('ticket_events', [
-            'ticket_id' => $ticketId, 'user_id' => $uid ?? (Auth::id() ? (int) Auth::id() : null), 'action' => mb_substr($action, 0, 40),
+            'ticket_id' => $ticketId, 'user_id' => $uid ?? self::currentUser(), 'action' => mb_substr($action, 0, 40),
             'field' => $field, 'from_value' => $from !== null ? mb_substr($from, 0, 255) : null, 'to_value' => $to !== null ? mb_substr($to, 0, 255) : null,
             'created_at' => now(),
         ]);

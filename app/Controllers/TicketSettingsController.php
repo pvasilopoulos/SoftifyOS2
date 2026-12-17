@@ -29,7 +29,8 @@ final class TicketSettingsController extends CrmController
         'lists'         => ['list', 'Καταστάσεις & λίστες', 'Καταστάσεις, προτεραιότητες, τύποι, κατηγορίες, αιτίες επίλυσης.'],
         'agents'        => ['user-check', 'Συνεργάτες', 'Διαθεσιμότητα, δεξιότητες, όριο ανοιχτών, βάρδιες, αναπληρωτές.'],
         'email'         => ['mail', 'Email & mailbox', 'Κοινόχρηστα mailbox ανά τμήμα, συγχρονισμός, αποστολείς, προστασία.'],
-        'templates'     => ['file', 'Πρότυπα & macros', 'Αυτόματα email προς πελάτες και έτοιμες απαντήσεις.'],
+        'templates'     => ['file', 'Πρότυπα email', 'Αυτόματα email προς πελάτες: παραλαβή, εκτός ωραρίου, επίλυση, αξιολόγηση.'],
+        'macros'        => ['message', 'Macros', 'Έτοιμες απαντήσεις με μεταβλητές και ενέργειες με ένα κλικ.'],
         'hours'         => ['clock', 'Ωράρια & SLA', 'Ωράρια εργασίας, αργίες, πολιτικές SLA και κλιμακώσεις.'],
         'rules'         => ['zap', 'Κανόνες δρομολόγησης', 'Αυτόματη δρομολόγηση, ανάθεση, ετικέτες και ενέργειες.'],
         'fields'        => ['columns', 'Πεδία & ροές', 'Πρόσθετα πεδία, επιτρεπτές μεταβάσεις, εγκρίσεις, checklist.'],
@@ -40,7 +41,7 @@ final class TicketSettingsController extends CrmController
     ];
 
     /** Ενότητες που έχουν ήδη σελίδα (οι υπόλοιπες προστίθενται ανά φάση) */
-    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'templates'];
+    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'templates', 'macros', 'hours', 'rules'];
 
     private function nav(string $active, array $data = []): array
     {
@@ -608,7 +609,7 @@ final class TicketSettingsController extends CrmController
         $tid = $this->tid();
         $rows = db()->all('SELECT * FROM ticket_templates WHERE tenant_id = ? ORDER BY `key`, department_id, language', [$tid]);
         $macros = db()->all('SELECT m.*, u.name AS owner_name FROM ticket_macros m LEFT JOIN users u ON u.id = m.owner_id WHERE m.tenant_id = ? ORDER BY m.scope, m.sort, m.name', [$tid]);
-        view('tickets/settings/templates', $this->nav('templates', ['title' => 'Πρότυπα & macros', 'rows' => $rows, 'macros' => $macros]));
+        view('tickets/settings/templates', $this->nav('templates', ['title' => 'Πρότυπα email', 'rows' => $rows, 'macros' => $macros]));
     }
 
     public function saveTemplate(): void

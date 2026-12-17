@@ -3,7 +3,7 @@
 use App\Controllers\TicketSettingsController as S;
 [$ic, $label, $desc] = S::SECTIONS[$section];
 ?>
-<div class="page-header">
+<div class="page-header"<?= \App\Core\Session::getFlash('_errors') ? ' data-tks-errors' : '' ?>>
     <div>
         <a class="back-link" href="<?= url('/settings') ?>"><?= icon('back', 14) ?> Ρυθμίσεις</a>
         <h1>Tickets · <?= e($label) ?></h1>
