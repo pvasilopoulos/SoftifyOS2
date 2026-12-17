@@ -102,6 +102,27 @@ final class ClaudeFake
                 'found'   => (bool) preg_match('/\[(T-\d+|M\d+)\]/u', $input),
                 'sources' => preg_match('/\[(T-\d+|M\d+)\]/u', $input, $s) ? [$s[1]] : [],
             ],
+            'ticket_draft_write' => (static function () use ($input): array {
+                $body = preg_match('~<data>\n(.*)\n</data>~su', $input, $m) ? preg_replace('/^Θέμα: .*\n\n/u', '', $m[1]) : '';
+                if (str_contains($input, 'ΟΔΗΓΙΑ: Γράψε σύντομο')) {
+                    return ['result' => 'Πρόβλημα: ' . mb_substr(trim(strtok(trim($body), "\n") ?: 'αίτημα πελάτη'), 0, 60)];
+                }
+                if (str_contains($input, 'ΟΔΗΓΙΑ: Μετάφρασε')) {
+                    return ['result' => "[EN] " . trim($body) . "\n\n(test translation)"];
+                }
+                return ['result' => trim($body) . "\n\n- Επιμελήθηκε από το SoftiAI (δοκιμαστικό)"];
+            })(),
+            'ticket_draft_triage' => (static function () use ($input): array {
+                $pick = static function (string $label, bool $last = false) use ($input): string {
+                    if (!preg_match('/^' . $label . ': (.*)$/mu', $input, $m) || trim($m[1]) === '—') {
+                        return '';
+                    }
+                    $o = array_map('trim', explode(' | ', $m[1]));
+                    return $last ? end($o) : $o[0];
+                };
+                return ['department' => $pick('ΤΜΗΜΑΤΑ'), 'type' => $pick('ΤΥΠΟΙ'), 'category' => '', 'priority' => $pick('ΠΡΟΤΕΡΑΙΟΤΗΤΕΣ', true),
+                    'agent' => $pick('ΣΥΝΕΡΓΑΤΕΣ'), 'tags' => ['εκτυπωτής', 'windows'], 'reason' => 'Αναφέρεται διακοπή λειτουργίας εξοπλισμού (δοκιμαστική πρόταση).'];
+            })(),
             'ticket_sentiment' => ['sentiment' => mb_stripos($input, 'απαράδεκτ') !== false ? 'angry' : (mb_stripos($input, 'ευχαριστ') !== false ? 'positive' : 'neutral')],
             default => [],
         };

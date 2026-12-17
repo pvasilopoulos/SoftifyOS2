@@ -265,6 +265,8 @@ final class Tickets
             'asset_id'        => self::assetFor($tid, $companyId, $d['asset_id'] ?? null),
             'due_at'          => !empty($d['due_at']) ? date('Y-m-d H:i:s', (int) strtotime((string) $d['due_at'])) : null,
             'language'        => $d['language'] ?? null,
+            'tags'            => isset($d['tags']) ? self::normalizeTags((string) $d['tags']) : null,
+            'cc_emails'       => isset($d['cc_emails']) ? self::addrList($d['cc_emails']) : null,
             'created_by'      => $actor,
             'created_at'      => now(),
             'last_activity_at' => now(),
@@ -580,7 +582,8 @@ final class Tickets
             throw new RuntimeException('Το ticket δεν βρέθηκε.');
         }
         $kind = in_array($kind, ['reply', 'note', 'customer', 'forward', 'system'], true) ? $kind : 'note';
-        $html = HtmlSanitizer::clean($html);
+        // $o['max']: μεγαλύτερο όριο για κείμενα που γράφει ο συνεργάτης με τον πλήρη editor (πίνακες, εικόνες)
+        $html = HtmlSanitizer::clean($html, max(HtmlSanitizer::MAX, min(200000, (int) ($o['max'] ?? 0))));
         $text = self::toText($html);
         $uid = $o['user_id'] ?? (in_array($kind, ['reply', 'note', 'forward'], true) ? self::currentUser() : null);
         $out = in_array($kind, ['reply', 'forward'], true);
@@ -681,6 +684,10 @@ final class Tickets
             } catch (Throwable $e) {
                 self::log($e);
             }
+        }
+        if (!empty($o['initial']) && $kind === 'note') {
+            // σημείωση κατά τη δημιουργία: ειδοποιούνται μόνο όσοι αναφέρονται με @
+            self::notifyMentions($t, $msg);
         }
         if (empty($o['initial'])) {
             self::notifyMessage($t, $msg);
@@ -864,14 +871,8 @@ final class Tickets
         $who = array_values(array_unique(array_diff($who, [$actor])));
         $snippet = mb_substr((string) $m['body_text'], 0, 160);
         // Αναφορές @όνομα σε σημειώσεις / απαντήσεις
-        $mentioned = self::mentions((string) $m['body_text'], $tid);
-        if ($mentioned) {
-            Notifier::send(array_values(array_diff($mentioned, [$actor])), 'tickets', 'ticket.mention', $base + ['title' => "Σας ανέφεραν στο {$t['number']}", 'body' => $snippet, 'priority' => 1], $tid);
-            $who = array_values(array_diff($who, $mentioned));
-            foreach ($mentioned as $u) {
-                self::follow((int) $t['id'], $u);
-            }
-        }
+        $mentioned = self::notifyMentions($t, $m);
+        $who = array_values(array_diff($who, $mentioned));
         if (!$who || $m['kind'] === 'system') {
             return;
         }
@@ -881,6 +882,23 @@ final class Tickets
             default    => 'Νέα απάντηση στο ' . $t['number'],
         };
         Notifier::send($who, 'tickets', 'ticket.' . $m['kind'], $base + ['title' => $title, 'body' => $snippet, 'group_key' => 'ticket-msg-' . $t['id'], 'priority' => $m['kind'] === 'customer' ? 1 : 0], $tid);
+    }
+
+    /** Ειδοποίηση όσων αναφέρονται με @ (γίνονται και ακόλουθοι). Επιστρέφει τα ids τους. */
+    private static function notifyMentions(array $t, array $m): array
+    {
+        $tid = (int) $t['tenant_id'];
+        $mentioned = self::mentions((string) $m['body_text'], $tid);
+        if (!$mentioned) {
+            return [];
+        }
+        $actor = $m['user_id'] ? (int) $m['user_id'] : 0;
+        $base = ['url' => self::url($t) . '#m' . $m['id'], 'icon' => 'inbox', 'entity_type' => 'ticket', 'entity_id' => (int) $t['id']];
+        Notifier::send(array_values(array_diff($mentioned, [$actor])), 'tickets', 'ticket.mention', $base + ['title' => "Σας ανέφεραν στο {$t['number']}", 'body' => mb_substr((string) $m['body_text'], 0, 160), 'priority' => 1], $tid);
+        foreach ($mentioned as $u) {
+            self::follow((int) $t['id'], $u);
+        }
+        return $mentioned;
     }
 
     /** @όνομα ή @email → ids μελών του οργανισμού */

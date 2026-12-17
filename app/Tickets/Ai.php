@@ -292,6 +292,129 @@ final class Ai
         return $in;
     }
 
+    // ================================================================== νέο ticket (πρόχειρο, πριν αποθηκευτεί)
+
+    public const WRITE = [
+        'improve' => 'Βελτίωση κειμένου', 'formal' => 'Πιο επίσημο', 'shorter' => 'Πιο σύντομο', 'translate' => 'Μετάφραση', 'subject' => 'Θέμα από την περιγραφή',
+    ];
+    public const LANGS = ['el' => 'Ελληνικά', 'en' => 'Αγγλικά', 'de' => 'Γερμανικά', 'fr' => 'Γαλλικά', 'it' => 'Ιταλικά', 'es' => 'Ισπανικά'];
+
+    /**
+     * Επεξεργασία του κειμένου της φόρμας «Νέο ticket». Επιστρέφει ['html' => …] ή ['subject' => …] για το «Θέμα».
+     * Δεν αποθηκεύει τίποτα: το αποτέλεσμα μπαίνει στη φόρμα και ο χρήστης το κρατά ή το αναιρεί.
+     */
+    public static function draftWrite(string $action, string $text, string $subject = '', string $lang = 'en'): array
+    {
+        $action = isset(self::WRITE[$action]) ? $action : 'improve';
+        $text = trim(mb_substr($text, 0, 12000));
+        $subject = trim(mb_substr($subject, 0, 255));
+        if ($text === '' && $action !== 'subject') {
+            throw new RuntimeException('Γράψτε πρώτα κείμενο στην περιγραφή.');
+        }
+        if ($action === 'subject' && $text === '' && $subject === '') {
+            throw new RuntimeException('Γράψτε πρώτα την περιγραφή.');
+        }
+        $langName = self::LANGS[$lang] ?? 'Αγγλικά';
+        $task = match ($action) {
+            'improve'   => 'Διόρθωσε ορθογραφία, στίξη και σαφήνεια, χωρίς να αλλάξεις το νόημα, τα στοιχεία ή τη γλώσσα του κειμένου.',
+            'formal'    => 'Ξαναγράψε το κείμενο σε πιο επίσημο, ευγενικό ύφος, στην ίδια γλώσσα, κρατώντας όλα τα στοιχεία.',
+            'shorter'   => 'Σύντμησε το κείμενο στο μισό περίπου, κρατώντας όλα τα ουσιώδη στοιχεία (κωδικούς, ημερομηνίες, μηνύματα σφάλματος), στην ίδια γλώσσα.',
+            'translate' => "Μετάφρασε το κείμενο στα {$langName}, πιστά, κρατώντας κωδικούς και μηνύματα σφάλματος όπως είναι.",
+            'subject'   => 'Γράψε σύντομο, περιγραφικό θέμα ticket (έως 80 χαρακτήρες, χωρίς τελεία) στη γλώσσα του κειμένου.',
+        };
+        $out = Claude::json(
+            'ticket_draft_write',
+            'Είσαι βοηθός σε ομάδα υποστήριξης πελατών και επεξεργάζεσαι το κείμενο ενός νέου αιτήματος. Επιστρέφεις μόνο το αποτέλεσμα, χωρίς σχόλια. '
+            . 'Για λίστες χρησιμοποίησε γραμμές που αρχίζουν με «- ». ' . self::DATA_RULE,
+            // η οδηγία μετά το κείμενο: μένει κοντά στην απάντηση και ξεχωρίζει από τα δεδομένα
+            "<data>\n" . ($subject !== '' ? "Θέμα: {$subject}\n\n" : '') . $text . "\n</data>\n\nΟΔΗΓΙΑ: " . $task,
+            ['type' => 'object', 'additionalProperties' => false, 'required' => ['result'], 'properties' => ['result' => ['type' => 'string']]],
+            'low'
+        );
+        $res = trim((string) ($out['result'] ?? ''));
+        if ($res === '') {
+            throw new RuntimeException('Το AI δεν επέστρεψε κείμενο.');
+        }
+        return $action === 'subject' ? ['subject' => mb_substr(trim($res, " .\n\"«»"), 0, 255)] : ['html' => self::draftHtml($res)];
+    }
+
+    /**
+     * Πρόταση ταξινόμησης για τη φόρμα «Νέο ticket»: τμήμα, τύπος, κατηγορία, προτεραιότητα, υπεύθυνος, ετικέτες.
+     * Μόνο πρόταση· εφαρμόζεται από τον χρήστη με ένα κλικ.
+     */
+    public static function draftTriage(string $subject, string $text): array
+    {
+        $subject = trim(mb_substr($subject, 0, 255));
+        $text = trim(mb_substr($text, 0, 8000));
+        if ($subject === '' && $text === '') {
+            throw new RuntimeException('Γράψτε πρώτα θέμα ή περιγραφή.');
+        }
+        $opts = [];
+        $enum = [];
+        foreach (['departments' => 'ΤΜΗΜΑΤΑ', 'types' => 'ΤΥΠΟΙ', 'categories' => 'ΚΑΤΗΓΟΡΙΕΣ', 'priorities' => 'ΠΡΟΤΕΡΑΙΟΤΗΤΕΣ'] as $list => $label) {
+            $names = array_values(array_unique(array_map(static fn ($r) => (string) $r['name'], Lists::get($list, true))));
+            $enum[$list] = array_merge([''], $names);
+            $opts[] = $label . ': ' . ($names ? implode(' | ', $names) : '—');
+        }
+        $agents = [];
+        foreach (tenant_members() as $m) {
+            $agents[(string) $m['name']] = (int) $m['id'];
+        }
+        $opts[] = 'ΣΥΝΕΡΓΑΤΕΣ: ' . ($agents ? implode(' | ', array_keys($agents)) : '—');
+        $out = Claude::json(
+            'ticket_draft_triage',
+            'Είσαι ο υπεύθυνος διαλογής (triage) σε ομάδα υποστήριξης. Ταξινομείς ένα νέο αίτημα χρησιμοποιώντας ΜΟΝΟ τις επιλογές που δίνονται (ακριβώς όπως γράφονται)· αν καμία δεν ταιριάζει, άφησε κενό. '
+            . 'Συνεργάτη προτείνεις μόνο αν το κείμενο τον αναφέρει ή είναι προφανής ο ειδικός· αλλιώς κενό. Προτεραιότητα υψηλή μόνο για διακοπή λειτουργίας, απώλεια δεδομένων, ασφάλεια ή πολλούς επηρεαζόμενους. ' . self::DATA_RULE,
+            "Δώσε τμήμα, τύπο, κατηγορία, προτεραιότητα, συνεργάτη, έως 4 σύντομες ετικέτες (1-2 λέξεις, πεζά) και αιτιολόγηση σε μία πρόταση.\n\n<data>\n--- Επιλογές ---\n" . implode("\n", $opts)
+            . "\n\n--- Αίτημα ---\nΘέμα: {$subject}\n{$text}\n</data>",
+            [
+                'type' => 'object', 'additionalProperties' => false,
+                'required' => ['department', 'type', 'category', 'priority', 'agent', 'tags', 'reason'],
+                'properties' => [
+                    'department' => ['type' => 'string', 'enum' => $enum['departments']],
+                    'type'       => ['type' => 'string', 'enum' => $enum['types']],
+                    'category'   => ['type' => 'string', 'enum' => $enum['categories']],
+                    'priority'   => ['type' => 'string', 'enum' => $enum['priorities']],
+                    'agent'      => ['type' => 'string', 'enum' => array_merge([''], array_keys($agents))],
+                    'tags'       => ['type' => 'array', 'items' => ['type' => 'string']],
+                    'reason'     => ['type' => 'string'],
+                ],
+            ],
+            'low'
+        );
+        $dept = self::idOf('departments', $out['department'] ?? '');
+        $cat = self::idOf('categories', $out['category'] ?? '');
+        $c = Lists::one('categories', $cat);
+        if ($c && $c['department_id'] && $dept && (int) $c['department_id'] !== $dept) {
+            $cat = null;
+        }
+        $agent = $agents[(string) ($out['agent'] ?? '')] ?? null;
+        $res = ['department_id' => $dept, 'type_id' => self::idOf('types', $out['type'] ?? ''), 'category_id' => $cat, 'priority_id' => self::idOf('priorities', $out['priority'] ?? ''), 'sentiment' => null];
+        $labels = self::labels($res);
+        unset($labels['sentiment'], $res['sentiment']);
+        $tags = Tickets::normalizeTags(implode(',', self::list($out['tags'] ?? [], 4)));
+        return [
+            'fields' => array_filter($res), 'labels' => array_filter($labels),
+            'agent' => $agent ? ['id' => $agent, 'name' => (string) $out['agent']] : null,
+            'tags' => $tags ? explode(', ', $tags) : [], 'reason' => self::str($out['reason'] ?? '', 500),
+        ];
+    }
+
+    /** Απλό κείμενο του AI → HTML (παράγραφοι και λίστες με «- ») */
+    private static function draftHtml(string $text): string
+    {
+        $out = '';
+        foreach (preg_split("/\n{2,}/", trim($text)) ?: [] as $block) {
+            $lines = array_map('trim', explode("\n", trim($block)));
+            if (count(array_filter($lines, static fn ($l) => preg_match('/^[-•*]\s+/u', $l))) === count($lines)) {
+                $out .= '<ul>' . implode('', array_map(static fn ($l) => '<li>' . e(preg_replace('/^[-•*]\s+/u', '', $l)) . '</li>', $lines)) . '</ul>';
+            } else {
+                $out .= '<p>' . implode('<br>', array_map(static fn ($l) => e($l), $lines)) . '</p>';
+            }
+        }
+        return $out;
+    }
+
     // ================================================================== πλαίσιο & γνώση
 
     /** Το ticket ως κείμενο για το AI (στοιχεία + μηνύματα, τα πιο πρόσφατα αν είναι πολλά) */

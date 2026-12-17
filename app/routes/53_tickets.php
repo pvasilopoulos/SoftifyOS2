@@ -17,6 +17,14 @@ $router->post('/tickets/views', [T::class, 'saveView'], $mw);
 $router->post('/tickets/bulk', [T::class, 'bulk'], $mw);
 $router->get('/tickets/create', [T::class, 'create'], ['auth', 'tenant', 'can:tickets.create']);
 $router->post('/tickets', [T::class, 'store'], ['auth', 'tenant', 'can:tickets.create']);
+// Βοηθήματα της φόρμας «Νέο ticket»
+$mc = ['auth', 'tenant', 'can:tickets.create'];
+$router->get('/tickets/create/context', [\App\Controllers\TicketCreateController::class, 'context'], $mc);
+$router->post('/tickets/create/contact', [\App\Controllers\TicketCreateController::class, 'contact'], $mc);
+$router->post('/tickets/create/ack', [\App\Controllers\TicketCreateController::class, 'ack'], $mc);
+$router->post('/tickets/create/macro', [\App\Controllers\TicketCreateController::class, 'macro'], $mc);
+$router->post('/tickets/create/ai/write', [\App\Controllers\TicketCreateController::class, 'aiWrite'], $mc);
+$router->post('/tickets/create/ai/triage', [\App\Controllers\TicketCreateController::class, 'aiTriage'], $mc);
 $router->get('/tickets/files/{id}', [T::class, 'file'], $mw);
 $router->post('/tickets/messages/{id}/resend', [T::class, 'resend'], $mw);
 $router->post('/tickets/messages/{id}/edit', [T::class, 'editMessage'], $mw);

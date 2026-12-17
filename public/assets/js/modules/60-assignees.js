@@ -110,6 +110,12 @@
             if (pr) save(sel, +pr.dataset.primary);
         });
         document.addEventListener('click', (e) => { if (pop && e.target.isConnected && !box.contains(e.target)) closePop(); });
+        // για άλλες λειτουργίες της σελίδας (π.χ. πρόταση του SoftiAI στο «Νέο ticket»)
+        box.tkAsg = {
+            ids: () => [...sel],
+            add: (id, asPrimary = false) => { if (byId.has(id) && canTouch(id)) save(sel.includes(id) ? sel : [...sel, id], asPrimary ? id : primary); },
+            name: (id) => byId.get(id)?.name || '',
+        };
         draw();
     }
 

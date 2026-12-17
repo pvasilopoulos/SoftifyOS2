@@ -1,0 +1,240 @@
+/* =====================================================================
+   Tickets: «Νέο ticket» (φόρμα δύο στηλών, sticky υποβολή) και πλήρης editor
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- διάταξη */
+.tkc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 20px; align-items: start; }
+.tkc-main, .tkc-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tkc-side { align-self: stretch; } /* ίδιο ύψος με τη φόρμα: η υποβολή μένει ορατή σε όλη την κύλιση */
+.tkc-head .actions { align-items: center; }
+.tkc-restore { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tkc-restore-actions { display: inline-flex; gap: 6px; margin-left: auto; }
+
+.tkc-card-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px 0; }
+.tkc-card-head h2 { margin: 0; font-size: 14.5px; font-weight: 650; display: inline-flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.tkc-card-head .btn { flex: none; }
+.tkc-card-body { padding: 14px 18px 18px; }
+.tkc-step { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; background: var(--primary-soft); color: var(--primary); font-size: 12px; font-weight: 700; }
+
+.tkc-fields { display: grid; gap: 14px; min-width: 0; }
+.tkc-fields > .field, .tkc-fields .field { margin: 0; min-width: 0; }
+.tkc-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tkc-cols-2 .span-2 { grid-column: 1 / -1; }
+.tkc-tight { gap: 12px; }
+.tkc-card .field label { font-size: 12.5px; }
+.tkc-card .input, .tkc-card select.input { width: 100%; min-width: 0; }
+.tkc-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.tkc-label-row > label { margin: 0; }
+.tkc-label-row .tk-first-kind { margin: 0; }
+.tkc-hint { margin-top: 6px; font-size: 12.5px; color: var(--text-2); background: var(--success-soft); border-radius: 8px; padding: 6px 10px; }
+.tkc-link { border: 0; background: none; padding: 0; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; }
+.tkc-link:hover { text-decoration: underline; }
+.tkc-ai-link { border: 0; background: none; padding: 2px 4px; border-radius: 6px; color: var(--primary); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.tkc-ai-link:hover { background: var(--primary-soft); }
+.tkc-ai-link:disabled { opacity: .55; cursor: progress; }
+
+/* περισσότερα στοιχεία αιτούντος */
+.tkc-more { margin-top: 14px; border-top: 1px dashed var(--border); padding-top: 10px; }
+.tkc-more > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-2); min-height: 32px; }
+.tkc-more > summary::-webkit-details-marker { display: none; }
+.tkc-more > summary svg { transform: rotate(-90deg); transition: transform .15s; }
+.tkc-more[open] > summary svg { transform: none; }
+.tkc-more > .tkc-fields { margin-top: 10px; }
+
+/* φόρμα νέας επαφής */
+.tkc-inline-form { margin-top: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.tkc-inline-form h3 { margin: 0 0 12px; font-size: 13.5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.tkc-inline-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+/* κάρτα πελάτη */
+.tkc-customer { margin-top: 16px; padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); font-size: 13px; }
+.tkc-cust-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tkc-cust-head > div { display: flex; flex-direction: column; min-width: 0; }
+.tkc-cust-head small { overflow-wrap: anywhere; }
+.tkc-cust-ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.tkc-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; }
+.tkc-stats > div { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.tkc-stats dt { font-size: 11.5px; color: var(--muted); }
+.tkc-stats dd { margin: 2px 0 0; font-weight: 650; font-size: 15px; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.tkc-stats dd small { font-size: 11.5px; font-weight: 400; color: var(--text-2); }
+.tkc-stats dd.is-hot { color: var(--warning); }
+.tkc-customer h4 { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.tkc-contracts, .tkc-open { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tkc-contracts li, .tkc-open li { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); min-width: 0; }
+.tkc-open a { overflow-wrap: anywhere; }
+.tkc-meter { height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; margin-top: 4px; }
+.tkc-meter span { display: block; height: 100%; border-radius: inherit; background: var(--success); }
+.tkc-meter.is-warn span { background: var(--warning); }
+.tkc-meter.is-over span { background: var(--danger); }
+
+/* κανάλι */
+.tkc-channels { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
+.tkc-channels legend { font-size: 12.5px; font-weight: 600; margin-bottom: 6px; padding: 0; }
+.tkc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tkc-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 13px; color: var(--text-2); cursor: pointer; background: var(--surface); user-select: none; }
+.tkc-chip:hover { border-color: var(--primary); color: var(--text); }
+.tkc-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.tkc-chip:has(input:checked) { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); font-weight: 600; }
+.tkc-chip:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* κάτω από τον editor */
+.tkc-editor-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.tkc-editor-foot .tk-files-pick { margin: 0; }
+.tkc-editor-foot .tk-file-list { flex: 1; min-width: 0; }
+.tkc-count { margin-left: auto; white-space: nowrap; }
+.tkc-count.is-over { color: var(--danger); font-weight: 600; }
+.tkc-undo { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: var(--primary-soft); font-size: 12.5px; }
+.tkc-undo span { flex: 1; min-width: 0; }
+.tkc-x { border: 0; background: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 0 4px; }
+
+/* προτάσεις: διπλότυπα & άρθρα */
+.tkc-suggest { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 14px; }
+.tkc-suggest-col { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.tkc-suggest-col[data-tkc-dupes] { border-color: color-mix(in srgb, var(--warning) 45%, var(--border)); background: var(--warning-soft); }
+.tkc-suggest-col h3 { margin: 0 0 6px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.tkc-suggest-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tkc-suggest-col li { display: flex; flex-direction: column; gap: 2px; font-size: 13px; min-width: 0; }
+.tkc-suggest-col li a { overflow-wrap: anywhere; }
+.tkc-suggest-col .tkc-link { align-self: flex-start; font-size: 12px; font-weight: 500; }
+
+/* SoftiAI */
+.tkc-ai-card { border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); background: linear-gradient(180deg, var(--primary-soft), var(--surface) 70%); }
+.tkc-ai-card h2 { color: var(--primary); }
+.tkc-ai-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; }
+.tkc-ai-list li { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); font-size: 13px; }
+.tkc-ai-list li b { overflow-wrap: anywhere; font-weight: 600; }
+.tkc-ai-list li.is-same { opacity: .75; }
+.tkc-ok { color: var(--success); font-weight: 700; padding: 0 6px; }
+.btn-xs { height: 26px; padding: 0 8px; font-size: 12px; border-radius: 7px; }
+.tkc-loading::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -2px; border: 2px solid var(--primary-soft); border-top-color: var(--primary); border-radius: 50%; animation: tkc-spin .7s linear infinite; }
+@keyframes tkc-spin { to { transform: rotate(360deg); } }
+
+.tkc-ai-menu { position: relative; display: inline-flex; }
+.tk-rte-bar .tkc-ai-btn { color: var(--primary); font-weight: 600; gap: 4px; }
+.tkc-pop { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; min-width: 200px; max-height: 320px; overflow: auto; padding: 4px; margin: 0; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-lg); }
+.tkc-pop[hidden] { display: none; }
+.tkc-pop button, .tkc-pop li { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; justify-content: flex-start; }
+.tkc-pop button:hover, .tkc-pop button:focus-visible, .tkc-pop li.active, .tkc-pop li:hover { background: var(--surface-3); outline: none; }
+.tkc-pop-sep { height: 1px; background: var(--border); margin: 4px 0; }
+.tkc-pop-label { display: block; padding: 4px 10px 2px; font-size: 11.5px; color: var(--muted); }
+.tk-rte-bar .tkc-macro { height: 28px; max-width: 150px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 12.5px; padding: 0 6px; }
+
+/* ακόλουθοι & ετικέτες */
+.tkc-people, .tkc-tags { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.tkc-people-chips:empty, .tkc-tag-chips:empty { display: none; }
+.tkc-people-chips, .tkc-tag-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tkc-tag { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--surface-3); font-size: 12.5px; overflow-wrap: anywhere; }
+.tkc-tag button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 2px 6px; border-radius: 99px; }
+.tkc-tag button:hover { color: var(--danger); background: var(--danger-soft); }
+.tkc-people-list { top: auto; margin-top: 2px; width: 100%; }
+.tkc-people .tkc-pop { top: 100%; }
+
+/* προθεσμία */
+.tkc-date { display: flex; gap: 6px; position: relative; }
+.tkc-date .input { flex: 1; }
+.tkc-date .btn-icon { flex: none; border: 1px solid var(--border-strong); border-radius: 8px; width: 38px; }
+.tkc-date-native { position: absolute; right: 0; bottom: 0; width: 38px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.tkc-quick { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.tkc-quick button { min-height: 26px; padding: 0 9px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; }
+.tkc-quick button:hover { border-color: var(--primary); color: var(--primary); }
+.tkc-quick-clear { color: var(--muted) !important; }
+[data-tkc-date-help].is-warn { color: var(--warning); }
+
+/* sticky υποβολή */
+.tkc-submit { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius, 12px); background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(8px); box-shadow: var(--shadow); }
+.tkc-submit-btns { display: flex; gap: 8px; }
+.tkc-submit-btns .btn-primary { flex: 1; justify-content: center; min-height: 40px; }
+.tkc-submit-btns .btn-ghost { flex: none; min-height: 40px; }
+.tkc-submit .is-busy { opacity: .7; cursor: progress; }
+.tkc-submit-summary:empty { display: none; }
+.tkc-kbd { text-align: center; }
+
+/* προεπισκόπηση email */
+.tkc-dialog { width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 40px); padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
+.tkc-dialog::backdrop { background: rgba(15, 23, 42, .45); }
+.tkc-dialog[open] { display: flex; flex-direction: column; }
+.tkc-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.tkc-dialog h2 { margin: 0; font-size: 15px; }
+.tkc-dialog-meta { padding: 10px 16px; display: grid; gap: 2px; font-size: 13px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.tkc-dialog-meta span.muted { display: inline-block; min-width: 46px; }
+.tkc-dialog iframe { flex: 1; width: 100%; min-height: 60vh; border: 0; background: #fff; }
+
+/* ---------------------------------------------------------------- πλήρης editor */
+.tk-rte-rich .tk-rte-bar { position: sticky; top: 0; z-index: 3; gap: 1px; }
+.tk-rte-rich .tk-rte-area { min-height: 220px; max-height: 60vh; }
+.tk-rte-block { height: 28px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 12.5px; padding: 0 4px; }
+.tk-rte-grow { flex: 1; }
+.tk-rte-menu { position: relative; display: inline-flex; }
+.tk-rte-a { font-weight: 700; border-bottom: 3px solid #dc2626; line-height: 1.1; }
+.tk-rte-pop { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; width: 212px; padding: 8px; display: flex; flex-wrap: wrap; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-lg); }
+.tk-rte-pop[hidden] { display: none; }
+.tk-rte-pop-label { width: 100%; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.tk-rte-swatches button[data-color], .tk-rte-swatches button[data-mark]:not(.tk-rte-pop-wide) { width: 24px; min-width: 24px; height: 24px; padding: 0; border-radius: 6px; background: var(--sw); border: 1px solid rgba(0, 0, 0, .12); }
+.tk-rte-swatches button:hover { outline: 2px solid var(--primary); outline-offset: 1px; background: var(--sw); }
+.tk-rte-pop .tk-rte-pop-wide { width: 100%; justify-content: flex-start; gap: 6px; font-size: 12.5px; }
+
+.tk-rte-area h2 { font-size: 18px; margin: 12px 0 6px; }
+.tk-rte-area h3 { font-size: 15.5px; margin: 10px 0 4px; }
+.tk-rte-area pre { background: var(--surface-3); border-radius: 8px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tk-rte-area code { background: var(--surface-3); border-radius: 4px; padding: 1px 4px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .92em; }
+.tk-rte-area hr { border: 0; border-top: 1px solid var(--border-strong); margin: 12px 0; }
+.tk-rte-area img { max-width: 100%; height: auto; border-radius: 6px; }
+.tk-rte-area table { border-collapse: collapse; margin: 8px 0; max-width: 100%; }
+.tk-rte-area th, .tk-rte-area td { border: 1px solid var(--border-strong); padding: 4px 8px; min-width: 60px; vertical-align: top; }
+.tk-rte-area th { background: var(--surface-2); font-weight: 600; }
+.tk-rte-area .tk-checklist, .tk-checklist { list-style: none; padding-left: 4px; }
+.tk-rte-area .tk-checklist > li { cursor: default; }
+.tk-rte-area.is-drop { background: var(--primary-soft); outline: 2px dashed var(--primary); outline-offset: -6px; }
+.tk-rte.is-busy { opacity: .6; pointer-events: none; }
+.tk-rte.is-note { border-color: color-mix(in srgb, var(--warning) 55%, var(--border-strong)); }
+.tk-rte.is-note .tk-rte-area { background: color-mix(in srgb, var(--warning-soft) 60%, var(--surface)); }
+
+/* πλήρης οθόνη */
+.tk-rte.is-full { position: fixed; inset: 0; z-index: 1000; border-radius: 0; display: flex; flex-direction: column; }
+.tk-rte.is-full .tk-rte-area { flex: 1; max-height: none; padding: 20px max(20px, calc((100vw - 860px) / 2)); font-size: 15px; }
+.tk-rte-noscroll, .tk-rte-noscroll body { overflow: hidden; }
+
+/* ---------------------------------------------------------------- tablet & mobile */
+@media (max-width: 1279px) {
+    /* μία στήλη για το κύριο μέρος· οι κάρτες της πλαϊνής στήλης γίνονται κελιά της φόρμας, ώστε η υποβολή
+       να μένει sticky σε όλο το ύψος της φόρμας */
+    .tkc { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .tkc-main { grid-column: 1 / -1; }
+    .tkc-side { display: contents; }
+    .tkc-side > .tkc-ai-card, .tkc-side > .tkc-submit { grid-column: 1 / -1; }
+    /* κάτω μπάρα πλοήγησης: η υποβολή μένει ορατή πάνω της */
+    .tkc-submit { position: sticky; bottom: calc(var(--bottom-nav-h, 64px) + 10px + env(safe-area-inset-bottom)); flex-direction: row; align-items: center; flex-wrap: wrap; }
+    .tkc-submit-summary { flex: 1; min-width: 0; }
+    .tkc-submit-btns { flex: none; }
+    .tkc-submit-btns .btn-primary { flex: none; }
+    .tkc-kbd { display: none; }
+}
+@media (max-width: 760px) {
+    .tkc { grid-template-columns: minmax(0, 1fr); }
+    .tkc-cols-2 { grid-template-columns: minmax(0, 1fr); }
+    .tkc-card-head { padding: 12px 14px 0; }
+    .tkc-card-body { padding: 12px 14px 14px; }
+    .tkc-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .tkc-stats > div { padding: 6px 8px; }
+    .tkc-submit { padding: 10px; }
+    .tkc-submit-summary { display: none; }
+    .tkc-submit-btns { flex: 1; }
+    .tkc-submit-btns .btn-primary { flex: 1; }
+    .tkc-submit-btns .btn-ghost span { display: none; }
+    .tkc-ai-list li { grid-template-columns: minmax(0, 1fr) auto; }
+    .tkc-ai-list li > span.muted { grid-column: 1 / -1; font-size: 11.5px; }
+    .tkc-head .actions { width: 100%; justify-content: space-between; }
+    .tk-rte-rich .tk-rte-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .tk-rte-rich .tk-rte-bar::-webkit-scrollbar { display: none; }
+    .tk-rte-rich .tk-rte-bar > * { flex: none; }
+    .tk-rte-rich .tk-rte-bar button { min-width: 34px; height: 34px; }
+    .tkc-ai-btn span { display: none; }
+    .tkc-pop, .tk-rte-pop { position: fixed; left: 8px !important; right: 8px; top: auto; bottom: calc(var(--bottom-nav-h, 64px) + 12px + env(safe-area-inset-bottom)); width: auto; max-height: 60vh; }
+    .tkc-people .tkc-pop { position: absolute; left: 0 !important; right: 0; bottom: auto; top: 100%; }
+    .tkc-chip, .tkc-quick button { min-height: 36px; }
+    .tkc-count { margin-left: 0; width: 100%; white-space: normal; }
+}
+
+.tk-rte-rich { overflow: visible; }
+.tk-rte-rich .tk-rte-bar { border-radius: 10px 10px 0 0; }
+.tk-rte-rich.is-full .tk-rte-bar { border-radius: 0; }

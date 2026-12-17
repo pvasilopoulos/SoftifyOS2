@@ -192,7 +192,7 @@
     }
     const createCf = createForm && $('[data-tk-cf]', createForm);
     if (createCf) {
-        const cf = initCustomFields(createCf, (f) => createForm.querySelector(`[name="${f}"]`)?.value ?? null);
+        const cf = initCustomFields(createCf, (f) => (createForm.querySelector(`[name="${f}"]:checked`) || createForm.querySelector(`[name="${f}"]:not([type=radio])`))?.value ?? null);
         createForm.addEventListener('change', cf.refresh);
         createForm.addEventListener('input', (e) => { if (e.target.closest('[data-tk-cf]')) cf.refresh(); });
     }

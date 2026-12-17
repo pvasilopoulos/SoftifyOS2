@@ -20,6 +20,7 @@ use App\Tickets\Lists;
 use App\Tickets\Macros;
 use App\Tickets\Outbound;
 use App\Tickets\Setup;
+use App\Tickets\Templates;
 use App\Tickets\Tickets;
 use App\Tickets\Time;
 use App\Tickets\Workflow;
@@ -242,6 +243,9 @@ final class TicketController extends CrmController
             'due_at'          => 'nullable|date',
             'parent_id'       => 'nullable|integer',
             'asset_id'        => 'nullable|integer',
+            'contract_id'     => 'nullable|integer',
+            'tags'            => 'nullable|max:500',
+            'cc_emails'       => 'nullable|max:1000',
             'body'            => 'nullable|max:500000',
         ]);
         $tid = $this->tid();
@@ -279,9 +283,23 @@ final class TicketController extends CrmController
         }
         $data['fields'] = array_filter($cf, static fn ($v, $k) => $v !== null && Fields::visible(Fields::defs($tid)[$k], $pseudo, $cf), ARRAY_FILTER_USE_BOTH);
         $data['confidential'] = input('confidential') === '1' && can('tickets.confidential');
+        if (!empty($data['cc_emails'])) {
+            foreach (preg_split('/[,;\s]+/', (string) $data['cc_emails']) ?: [] as $a) {
+                if (trim($a, " <>\"'") !== '' && !filter_var(trim($a, " <>\"'"), FILTER_VALIDATE_EMAIL)) {
+                    $this->fail(['cc_emails' => 'Μη έγκυρο email στους κοινοποιούμενους: ' . $a]);
+                }
+            }
+        }
         $kind = input('first_kind') === 'note' ? 'note' : 'customer';
+        // Εικόνες μέσα στο κείμενο: στο HTML υπάρχει {{inline.κλειδί}} και το αρχείο ανεβαίνει ως συνημμένο «inline-κλειδί.ext»
+        $cids = [];
+        foreach ((array) ($_FILES['files']['name'] ?? []) as $fname) {
+            if (preg_match('/^inline-([a-z0-9]{6,20})\.(png|jpe?g|gif|webp)$/i', (string) $fname, $fm) && str_contains((string) ($data['body'] ?? ''), '{{inline.' . strtolower($fm[1]) . '}}')) {
+                $cids[(string) $fname] = 'inline.' . strtolower($fm[1]);
+            }
+        }
         $first = trim(strip_tags((string) ($data['body'] ?? ''), '<img>')) !== '' || !empty($_FILES['files']['name'][0])
-            ? ['html' => ($data['body'] ?? '') ?: '<p></p>', 'kind' => $kind, 'files' => $this->uploads(), 'send' => false,
+            ? ['html' => ($data['body'] ?? '') ?: '<p></p>', 'kind' => $kind, 'files' => $this->uploads(), 'send' => false, 'cids' => $cids, 'max' => 100000,
                'from_email' => $kind === 'customer' ? ($data['requester_email'] ?? null) : null, 'from_name' => $kind === 'customer' ? ($data['requester_name'] ?? null) : null]
             : null;
         try {
@@ -289,12 +307,51 @@ final class TicketController extends CrmController
         } catch (RuntimeException $e) {
             $this->fail(['subject' => $e->getMessage()]);
         }
-        $t = db()->first('SELECT number FROM tickets WHERE id = ?', [$id]);
-        if (is_ajax()) {
-            json(['ok' => true, 'id' => $id, 'url' => url(Tickets::url($id))]);
+        if ($cids) {
+            $this->inlineImages($id);
         }
-        Session::toast('success', 'Δημιουργήθηκε το ticket ' . $t['number'] . '.');
-        redirect(Tickets::url($id));
+        // Ακόλουθοι (συνάδελφοι που ενημερώνονται)
+        $memberIds ??= [];
+        foreach (array_unique(array_map('intval', (array) input('follower_ids', []))) as $fu) {
+            if (in_array($fu, $memberIds, true)) {
+                Tickets::follow($id, $fu);
+            }
+        }
+        $t = db()->first('SELECT * FROM tickets WHERE id = ?', [$id]);
+        // Email παραλαβής (κατά «Ποιο πρότυπο φεύγει»), μόνο αν ζητήθηκε
+        $ack = null;
+        if (input('send_ack') === '1' && $t['requester_email'] && $t['channel'] !== 'internal') {
+            try {
+                $ack = Templates::sendAuto('ack', $t);
+            } catch (\Throwable) {
+                $ack = false;
+            }
+        }
+        $msg = 'Δημιουργήθηκε το ticket ' . $t['number'] . '.' . ($ack === true ? ' Στάλθηκε email παραλαβής.' : ($ack === false ? ' Το email παραλαβής δεν στάλθηκε.' : ''));
+        $next = input('after') === 'new' ? url('/tickets/create') : url(Tickets::url($id));
+        if (is_ajax()) {
+            json(['ok' => true, 'id' => $id, 'number' => $t['number'], 'url' => url(Tickets::url($id)), 'next' => $next, 'message' => $msg]);
+        }
+        Session::toast($ack === false ? 'warning' : 'success', $msg);
+        redirect(input('after') === 'new' ? '/tickets/create' : Tickets::url($id));
+    }
+
+    /** {{inline.κλειδί}} στο πρώτο μήνυμα → σύνδεσμος του αρχείου που ανέβηκε (δεν εμφανίζεται στα συνημμένα) */
+    private function inlineImages(int $ticketId): void
+    {
+        $m = db()->first('SELECT id, body_html FROM ticket_messages WHERE ticket_id = ? ORDER BY id LIMIT 1', [$ticketId]);
+        if (!$m) {
+            return;
+        }
+        $html = (string) $m['body_html'];
+        foreach (db()->all('SELECT file_id, inline_cid FROM ticket_message_files WHERE message_id = ? AND inline_cid LIKE ?', [$m['id'], 'inline.%']) as $f) {
+            $html = str_replace('{{' . $f['inline_cid'] . '}}', url('/tickets/files/' . (int) $f['file_id'] . '?inline=1'), $html);
+        }
+        // ό,τι έμεινε (π.χ. αρχείο που απορρίφθηκε) φεύγει
+        $html = (string) preg_replace('/<img[^>]*\{\{inline\.[a-z0-9]+\}\}[^>]*>/i', '', $html);
+        if ($html !== $m['body_html']) {
+            db()->update('ticket_messages', ['body_html' => $html], 'id = ?', [$m['id']]);
+        }
     }
 
     private function fail(array $errors): never
