@@ -23,6 +23,10 @@ $navActive = static function (string $href) use ($onSettingsPage): bool {
     if ($href === '/crm') {
         return current_path() === '/crm';
     }
+    // Οι αναφορές tickets έχουν δικό τους στοιχείο μενού
+    if ($href === '/tickets' && is_active('/tickets/reports')) {
+        return false;
+    }
     // Στοιχεία με query (π.χ. /crm/products?type=service): ενεργά μόνο όταν ταιριάζουν και οι παράμετροι
     if (str_contains($href, '?')) {
         parse_str((string) parse_url($href, PHP_URL_QUERY), $q);

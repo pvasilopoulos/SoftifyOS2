@@ -27,6 +27,7 @@ $qs = $_GET ? '?' . http_build_query($_GET) : '';
     </div>
     <div class="actions">
         <?php if (can('tickets.reports')): ?>
+            <a class="btn btn-ghost" href="<?= url('/tickets/reports') ?>"><?= icon('bar-chart', 16) ?> Αναφορές</a>
             <a class="btn btn-ghost" href="<?= e(url('/tickets/export') . $qs) ?>" title="Εξαγωγή CSV με τα τρέχοντα φίλτρα"><?= icon('download', 16) ?> CSV</a>
         <?php endif; ?>
         <?php if (can('tickets.settings')): ?>

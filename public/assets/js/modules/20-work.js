@@ -18,16 +18,17 @@
             return p ? p.value : (cur || '€');
         } catch { return cur || '€'; }
     };
-    const fmtFull = (v, money, cur) => {
-        if (!money) return nf(0).format(v);
+    // dec: δεκαδικά για μη χρηματικές τιμές (π.χ. ώρες)· sfx: μονάδα (π.χ. « ώ»)
+    const fmtFull = (v, money, cur, dec = 0, sfx = '') => {
+        if (!money) return nf(dec).format(v) + sfx;
         try { return new Intl.NumberFormat('el-GR', { style: 'currency', currency: cur || 'EUR', maximumFractionDigits: 0 }).format(v); } catch { return nf(0).format(v); }
     };
-    const fmtShort = (v, money, cur) => {
+    const fmtShort = (v, money, cur, dec = 0) => {
         const a = Math.abs(v);
         let s;
         if (a >= 1e6) s = nf(1).format(v / 1e6) + 'M';
         else if (a >= 1e4) s = nf(a >= 1e5 ? 0 : 1).format(v / 1e3) + 'K';
-        else s = nf(0).format(v);
+        else s = nf(dec).format(v);
         return money ? s + ' ' + curSymbol(cur) : s;
     };
     const niceStep = (raw) => {
@@ -68,8 +69,12 @@
         const W = Math.max(260, Math.floor(el.clientWidth));
         const H = parseInt(getComputedStyle(el).getPropertyValue('--h'), 10) || 240;
         const money = !!cfg.money, cur = cfg.currency;
+        const dec = cfg.decimals || 0, sfx = cfg.suffix || '';
         const max = Math.max(0, ...series.flatMap((s) => s.values.map(Number)));
-        const step = niceStep(max / 4 || 1);
+        // integer: πλήθη → βήμα άξονα τουλάχιστον 1 (όχι 0,5 tickets)
+        const step = cfg.integer ? Math.max(1, niceStep(max / 4 || 1)) : niceStep(max / 4 || 1);
+        // δεκαδικά άξονα από το βήμα (2,5 → «2,5», όχι «3»)
+        const axisDec = Number.isInteger(step) ? 0 : (Number.isInteger(+(step * 10).toFixed(6)) ? 1 : 2);
         const top = step * Math.max(1, Math.ceil(max / step));
         const ticks = Math.round(top / step);
         const axisW = Math.max(36, 8 + 6.2 * fmtShort(top, money, cur).length);
@@ -85,7 +90,7 @@
         for (let i = 0; i <= ticks; i++) {
             const v = step * i, yy = y(v);
             svg += `<line class="wc-grid${i === 0 ? ' wc-base' : ''}" x1="${padL}" x2="${W - padR}" y1="${yy}" y2="${yy}"/>`;
-            svg += `<text class="wc-axis" x="${padL - 8}" y="${yy + 3.5}" text-anchor="end">${esc(fmtShort(v, money, cur))}</text>`;
+            svg += `<text class="wc-axis" x="${padL - 8}" y="${yy + 3.5}" text-anchor="end">${esc(fmtShort(v, money, cur, axisDec))}</text>`;
         }
         labels.forEach((lab, i) => {
             const x0 = padL + i * band;
@@ -107,7 +112,11 @@
                 const i = +g.dataset.i;
                 g.classList.add('active');
                 let html = `<strong>${esc(labels[i])}</strong>`;
-                series.forEach((s) => { html += `<div class="wc-tip-row"><i style="background:${esc(s.color)}"></i>${esc(s.name)}<b>${esc(fmtFull(Number(s.values[i]) || 0, money, cur))}</b></div>`; });
+                series.forEach((s) => {
+                    const raw = s.values[i];
+                    const txt = raw === null || raw === undefined ? '—' : fmtFull(Number(raw) || 0, money, cur, dec, sfx);
+                    html += `<div class="wc-tip-row"><i style="background:${esc(s.color)}"></i>${esc(s.name)}<b>${esc(txt)}</b></div>`;
+                });
                 if (cfg.extra) html += `<div class="wc-tip-row muted">${esc(cfg.extra.name)}<b>${esc(nf(0).format(cfg.extra.values[i] || 0))}</b></div>`;
                 tip.innerHTML = html;
             });
@@ -121,6 +130,7 @@
         if (!items.length) { el.innerHTML = ''; return; }
         const W = Math.max(240, Math.floor(el.clientWidth));
         const money = !!cfg.money, cur = cfg.currency;
+        const dec = cfg.decimals || 0, sfx = cfg.suffix || '';
         const rowH = 32, barH = 12;
         const labelW = Math.min(170, Math.round(W * 0.34));
         const valueW = money ? 78 : 48;
@@ -139,7 +149,7 @@
             svg += `<text class="wc-label" x="0" y="${cy + 4}">${esc(truncate(String(it.label), Math.floor(labelW / 7)))}</text>`;
             svg += `<rect class="wc-track" x="${labelW}" y="${cy - barH / 2}" width="${barW}" height="${barH}" rx="${barH / 2}"/>`;
             if (w) svg += `<rect class="wc-hbar" x="${labelW}" y="${cy - barH / 2}" width="${w}" height="${barH}" rx="${barH / 2}" style="fill:${esc(it.color || 'var(--primary)')};animation-delay:${i * 40}ms"/>`;
-            svg += `<text class="wc-value" x="${W}" y="${cy + 4}" text-anchor="end">${esc(fmtShort(v, money, cur))}</text></g>`;
+            svg += `<text class="wc-value" x="${W}" y="${cy + 4}" text-anchor="end">${esc(fmtShort(v, money, cur, dec) + sfx)}</text></g>`;
         });
         el.innerHTML = svg + '</svg>';
 
@@ -149,7 +159,7 @@
                 const it = items[+g.dataset.i];
                 const v = Number(it.value) || 0;
                 g.classList.add('active');
-                tip.innerHTML = `<strong>${esc(it.label)}</strong><div class="wc-tip-row"><i style="background:${esc(it.color || 'var(--primary)')}"></i>${esc(fmtFull(v, money, cur))}<b>${total ? nf(1).format((v / total) * 100) : 0}%</b></div>${it.sub ? `<div class="wc-tip-row muted">${esc(it.sub)}</div>` : ''}`;
+                tip.innerHTML = `<strong>${esc(it.label)}</strong><div class="wc-tip-row"><i style="background:${esc(it.color || 'var(--primary)')}"></i>${esc(fmtFull(v, money, cur, dec, sfx))}<b>${total ? nf(1).format((v / total) * 100) : 0}%</b></div>${it.sub ? `<div class="wc-tip-row muted">${esc(it.sub)}</div>` : ''}`;
             });
             g.addEventListener('mousemove', (e) => moveTip(el, tip, e));
             g.addEventListener('mouseleave', () => { g.classList.remove('active'); tip.hidden = true; });

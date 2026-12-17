@@ -19,7 +19,7 @@ final class Widgets
 {
     public const SIZES = [3 => '¼', 4 => '⅓', 6 => '½', 8 => '⅔', 12 => 'Πλήρες'];
 
-    public const CATEGORIES = ['general' => 'Γενικά', 'crm' => 'Πωλήσεις & CRM', 'finance' => 'Οικονομικά', 'system' => 'Σύστημα & ασφάλεια'];
+    public const CATEGORIES = ['general' => 'Γενικά', 'crm' => 'Πωλήσεις & CRM', 'support' => 'Υποστήριξη', 'finance' => 'Οικονομικά', 'system' => 'Σύστημα & ασφάλεια'];
 
     /** κλειδί => [ετικέτα, περιγραφή, εικονίδιο, δικαιώματα (κάποιο), κατηγορία, προεπιλ. μέγεθος, χρειάζεται οργανισμό, ρυθμίσεις] */
     public const ALL = [
@@ -49,6 +49,16 @@ final class Widgets
         ]],
         'new_leads'      => ['Νέα leads', 'Επαφές σε στάδιο lead των τελευταίων ημερών.', 'users', ['crm.contacts.view'], 'crm', 6, true, [
             'days' => ['Ημέρες', 'number', 30, [1, 365]], 'limit' => ['Πλήθος', 'number', 8, [3, 30]],
+        ]],
+        'tickets_now'    => ['Tickets με μια ματιά', 'Ανοιχτά, χωρίς υπεύθυνο, εκπρόθεσμα, τα δικά σας και η κίνηση της ημέρας.', 'inbox', ['tickets.view'], 'support', 12, true, []],
+        'my_tickets'     => ['Τα tickets μου', 'Ανοιχτά tickets που σας έχουν ανατεθεί, τα πιο επείγοντα πρώτα.', 'inbox', ['tickets.view'], 'support', 6, true, [
+            'limit' => ['Πλήθος', 'number', 8, [3, 30]],
+        ]],
+        'tickets_workload' => ['Φόρτος ομάδας', 'Ανοιχτά tickets ανά υπεύθυνο (κάθε υπεύθυνος μετρά), με τα εκπρόθεσμα.', 'users', ['tickets.reports'], 'support', 6, true, [
+            'limit' => ['Πλήθος', 'number', 8, [3, 30]],
+        ]],
+        'tickets_trend'  => ['Νέα και επιλυμένα tickets', 'Νέα και επιλυμένα tickets ανά ημέρα.', 'bar-chart', ['tickets.reports'], 'support', 8, true, [
+            'days' => ['Ημέρες', 'number', 14, [7, 45]],
         ]],
         'unpaid_invoices' => ['Ανεξόφλητα τιμολόγια', 'Υπόλοιπα προς είσπραξη, με τα ληξιπρόθεσμα πρώτα.', 'alert', ['crm.invoices.view'], 'finance', 6, true, [
             'limit' => ['Πλήθος', 'number', 8, [3, 30]],
@@ -459,6 +469,73 @@ final class Widgets
                 url('/crm/invoices/' . $d['id']),
                 '<strong>' . e(money((float) $d['total'] - (float) $d['amount_paid'], $d['currency'])) . '</strong>'
             ), $rows));
+    }
+
+    // ------------------------------------------------------------------ υποστήριξη (tickets)
+
+    private static function tickets_now(array $s): string
+    {
+        $n = \App\Tickets\Reports::snapshot(self::uid());
+        $q = static fn (string $queue): string => url('/tickets', ['queue' => $queue]);
+        return '<div class="dw-kpis">'
+            . self::kpi('Ανοιχτά', number_el($n['open_now'] ?? 0), 'inbox', 'var(--tkr-open)', null, $q('open'))
+            . self::kpi('Δικά μου', number_el($n['mine'] ?? 0), 'user', 'var(--tkr-new)', null, $q('mine'))
+            . self::kpi('Χωρίς υπεύθυνο', number_el($n['unassigned'] ?? 0), 'users', 'var(--tkr-time)', null, $q('unassigned'))
+            . self::kpi('Εκπρόθεσμα / εκτός SLA', number_el($n['overdue'] ?? 0), 'alert', ($n['overdue'] ?? 0) ? 'var(--danger)' : 'var(--muted)', null, $q('overdue'))
+            . self::kpi('Σήμερα', number_el($n['today_new'] ?? 0) . ' <small class="muted">νέα</small>', 'calendar', 'var(--tkr-resolved)', number_el($n['today_resolved'] ?? 0) . ' επιλύθηκαν')
+            . '</div>';
+    }
+
+    private static function my_tickets(array $s): string
+    {
+        [$w, $p] = \App\Tickets\Tickets::visibleSql('t');
+        $rows = db()->all(
+            "SELECT t.id, t.number, t.subject, t.priority_id, t.sla_breached, COALESCE(t.next_response_due, t.resolution_due, t.due_at) AS due, co.name AS company_name
+             FROM tickets t LEFT JOIN crm_companies co ON co.id = t.company_id LEFT JOIN ticket_priorities pr ON pr.id = t.priority_id
+             WHERE {$w} AND t.merged_into_id IS NULL AND t.status_category IN ('new','open','pending') AND " . \App\Tickets\Assignees::sql('t') . "
+             ORDER BY t.sla_breached DESC, (COALESCE(t.next_response_due, t.resolution_due, t.due_at) IS NULL), COALESCE(t.next_response_due, t.resolution_due, t.due_at), pr.weight DESC, t.id DESC
+             LIMIT " . (int) $s['limit'],
+            [...$p, self::uid()]
+        );
+        if (!$rows) {
+            return self::empty('Κανένα ανοιχτό ticket δεν σας έχει ανατεθεί.', 'check');
+        }
+        return self::list(array_map(static function ($t) {
+            $late = (int) $t['sla_breached'] > 0 || ($t['due'] && strtotime((string) $t['due']) < time());
+            $due = $t['due'] ? ($late ? '<span class="text-danger">' . icon('alert', 12) . ' έληξε ' . e(format_date($t['due'], 'd/m H:i')) . '</span>' : 'έως ' . e(format_date($t['due'], 'd/m H:i'))) : ($late ? '<span class="text-danger">εκτός SLA</span>' : '');
+            $meta = e(self::join($t['number'], \App\Tickets\Lists::name('priorities', $t['priority_id'], ''), $t['company_name'] ?? null));
+            return self::item((string) $t['subject'], $meta . ($due !== '' ? ' · ' . $due : ''), url('/tickets/' . $t['id']));
+        }, $rows));
+    }
+
+    private static function tickets_workload(array $s): string
+    {
+        $rows = array_slice(\App\Tickets\Reports::workload(), 0, (int) $s['limit']);
+        if (!$rows) {
+            return self::empty('Κανένα ανοιχτό ticket με υπεύθυνο.', 'check');
+        }
+        $max = max(1, ...array_column($rows, 'open'));
+        $html = '<ul class="dw-tk-bars" aria-label="Ανοιχτά tickets ανά υπεύθυνο">';
+        foreach ($rows as $r) {
+            $html .= '<li><a class="dw-tk-name" href="' . e(url('/tickets', ['queue' => 'open', 'assignee' => $r['user_id']])) . '">' . e($r['name']) . '</a>'
+                . '<span class="dw-tk-track" aria-hidden="true"><i style="width:' . round(100 * $r['open'] / $max, 1) . '%"></i></span>'
+                . '<span><b>' . number_el($r['open']) . '</b>' . ($r['late'] ? '<small title="Εκπρόθεσμα / εκτός SLA">' . icon('alert', 11) . ' ' . number_el($r['late']) . '</small>' : '') . '</span></li>';
+        }
+        return $html . '</ul>';
+    }
+
+    private static function tickets_trend(array $s): string
+    {
+        $days = (int) $s['days'];
+        $f = \App\Tickets\Reports::filters(['range' => 'custom', 'from' => date('Y-m-d', strtotime('-' . ($days - 1) . ' days')), 'to' => date('Y-m-d')]);
+        $t = \App\Tickets\Reports::trend($f);
+        $cfg = ['type' => 'bar', 'integer' => true, 'labels' => $t['labels'], 'series' => [
+            ['name' => 'Νέα', 'color' => 'var(--tkr-new)', 'values' => $t['created']],
+            ['name' => 'Επιλυμένα', 'color' => 'var(--tkr-resolved)', 'values' => $t['resolved']],
+        ]];
+        return '<div class="wchart" style="--h:200px" data-wchart="' . e(json_encode($cfg, JSON_UNESCAPED_UNICODE)) . '" aria-label="Νέα και επιλυμένα tickets ανά ημέρα"></div>'
+            . '<div class="legend dw-legend"><span><i style="background:var(--tkr-new)"></i> Νέα ' . number_el(array_sum($t['created'])) . '</span><span><i style="background:var(--tkr-resolved)"></i> Επιλυμένα ' . number_el(array_sum($t['resolved'])) . '</span>'
+            . (can('tickets.reports') ? '<a href="' . e(url('/tickets/reports')) . '">Αναφορές</a>' : '') . '</div>';
     }
 
     private static function revenue(array $s): string

@@ -10,6 +10,8 @@ $mw = ['auth', 'tenant', 'can:tickets.view'];
 
 $router->get('/tickets', [T::class, 'index'], $mw);
 $router->get('/tickets/export', [T::class, 'export'], $mw);
+$router->get('/tickets/reports', [\App\Controllers\TicketReportController::class, 'index'], ['auth', 'tenant', 'can:tickets.reports']);
+$router->get('/tickets/reports/export', [\App\Controllers\TicketReportController::class, 'export'], ['auth', 'tenant', 'can:tickets.reports']);
 $router->get('/tickets/lookup', [T::class, 'lookup'], $mw);
 $router->post('/tickets/views', [T::class, 'saveView'], $mw);
 $router->post('/tickets/bulk', [T::class, 'bulk'], $mw);

@@ -82,6 +82,7 @@ final class MenuBuilder
             // Υποστήριξη πελατών (tickets)
             'Υποστήριξη' => \App\Core\Tenant::id() ? [
                 ['/tickets', 'inbox', 'Tickets', 'tickets.view'],
+                ['/tickets/reports', 'bar-chart', 'Αναφορές tickets', 'tickets.reports'],
                 ['/contracts', 'file', 'Συμβόλαια', 'tickets.contracts'],
                 ['/equipment', 'package', 'Εξοπλισμός', 'tickets.view'],
                 ['/kb', 'book', 'Γνωσιακή βάση', 'tickets.view'],
