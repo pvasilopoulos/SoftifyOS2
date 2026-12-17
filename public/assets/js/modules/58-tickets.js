@@ -353,6 +353,69 @@
         }
     }
 
+    // SoftiAI: σύνοψη, ταξινόμηση, ερώτηση στη γνώση
+    const aiCard = $('[data-tk-ai]', show);
+    if (aiCard) {
+        const st = JSON.parse($('[data-tk-ai-state]', aiCard).textContent || '{}');
+        const out = $('[data-tk-ai-out]', aiCard);
+        const sentEl = $('[data-tk-ai-sentiment]', aiCard);
+        const when = (s) => (s ? s.replace(/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d).*$/, '$3/$2 $4') : '');
+        const setSent = (s, label) => { if (!label) return; sentEl.hidden = false; sentEl.className = `tk-sentiment is-${s || ''}`; sentEl.textContent = label; };
+        const list = (title, items) => (items?.length ? `<div class="tk-ai-sec"><b>${esc(title)}</b><ul>${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></div>` : '');
+        const busy = (el) => { el.innerHTML = '<p class="muted small tk-ai-busy">SoftiAI…</p>'; };
+        const renderSummary = (r) => {
+            out.innerHTML = `<div class="tk-ai-box"><p>${esc(r.summary)}</p>${r.need ? `<p class="small"><b>Ζητά:</b> ${esc(r.need)}</p>` : ''}${list('Έγιναν', r.done)}${list('Εκκρεμούν', r.open)}`
+                + `${r.next_step ? `<p class="small"><b>Επόμενο βήμα:</b> ${esc(r.next_step)}</p>` : ''}<div class="muted small">${r.cached ? `Σύνοψη από ${esc(when(r.at))} · ` : ''}<button type="button" class="btn-link small" data-tk-ai-refresh>Ανανέωση</button></div></div>`;
+            setSent(r.sentiment, r.sentiment_label);
+        };
+        const renderClassify = (r) => {
+            const ch = Object.entries(r.changes || {});
+            out.innerHTML = `<div class="tk-ai-box">${ch.length
+                ? `<ul class="tk-ai-changes">${ch.map(([k, c]) => `<li><label class="check small"><input type="checkbox" value="${esc(k)}" data-id="${+c.id}" checked${st.canApply ? '' : ' disabled'}> ${esc(c.field)}: <b>${esc(c.label)}</b></label></li>`).join('')}</ul>`
+                : '<p class="small">Τα πεδία του ticket ταιριάζουν ήδη με την ταξινόμηση.</p>'}${r.reason ? `<p class="muted small">${esc(r.reason)}</p>` : ''}`
+                + `${ch.length && st.canApply ? '<button type="button" class="btn btn-sm btn-primary" data-tk-ai-apply>Εφαρμογή επιλεγμένων</button>' : ''}</div>`;
+            setSent(r.sentiment, r.sentiment_label);
+        };
+        if (st.classify) renderClassify(st.classify); else if (st.summary) renderSummary(st.summary);
+        const run = async (kind, refresh = false) => {
+            busy(out);
+            $$('[data-tk-ai-run]', aiCard).forEach((b) => { b.disabled = true; });
+            try {
+                const r = await post(`/ai/${kind}`, { refresh: refresh ? '1' : '0' });
+                (kind === 'summary' ? renderSummary : renderClassify)(r);
+            } catch (err) {
+                out.innerHTML = `<p class="tk-late small">${esc(err.message)}</p>`;
+            } finally { $$('[data-tk-ai-run]', aiCard).forEach((b) => { b.disabled = false; }); }
+        };
+        aiCard.addEventListener('click', async (e) => {
+            const b = e.target.closest('[data-tk-ai-run]');
+            if (b) { run(b.dataset.tkAiRun); return; }
+            if (e.target.closest('[data-tk-ai-refresh]')) { run('summary', true); return; }
+            const apply = e.target.closest('[data-tk-ai-apply]');
+            if (!apply) return;
+            apply.disabled = true;
+            const picked = $$('.tk-ai-changes input:checked', aiCard);
+            for (const box of picked) {
+                const r = await postRaw('/update', { [box.value]: box.dataset.id });
+                if (!r.ok) { toast(r.data.error || 'Σφάλμα', 'error'); break; }
+            }
+            location.reload();
+        });
+        $('[data-tk-ai-ask]', aiCard).addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const ans = $('[data-tk-ai-answer]', aiCard);
+            const q = e.target.question;
+            busy(ans);
+            try {
+                const r = await post('/ai/ask', { question: q.value });
+                ans.innerHTML = `<div class="tk-ai-box${r.found ? '' : ' is-muted'}"><p>${esc(r.answer).replace(/\n/g, '<br>')}</p>${r.sources?.length
+                    ? `<div class="small tk-ai-sources">${r.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a>`).join('')}</div>` : ''}</div>`;
+            } catch (err) {
+                ans.innerHTML = `<p class="tk-late small">${esc(err.message)}</p>`;
+            }
+        });
+    }
+
     // Χρόνος εργασίας
     const timeCard = $('[data-tk-time]', show);
     if (timeCard) {
@@ -577,6 +640,34 @@
                 macroSel.value = '';
                 macroSel.disabled = false;
             }
+        });
+
+        // SoftiAI: πρόταση απάντησης (μπαίνει μόνο ως πρόχειρο στον συνθέτη)
+        const aiDraft = $('[data-tk-ai-draft]', form);
+        if (aiDraft) $('[data-tk-ai-draft-go]', aiDraft).addEventListener('click', async (e) => {
+            const btn = e.currentTarget;
+            const info = $('[data-tk-ai-draft-info]', aiDraft);
+            btn.disabled = true;
+            info.hidden = false;
+            info.textContent = 'Το SoftiAI γράφει…';
+            try {
+                const r = await post('/ai/reply', { instruction: $('[data-tk-ai-instruction]', aiDraft).value, tone: $('[data-tk-ai-tone]', aiDraft).value });
+                if (editor.get() && !(await ask('Ο συνθέτης έχει ήδη κείμενο. Να αντικατασταθεί με την πρόταση;'))) { info.hidden = true; return; }
+                if (kindInput.value === 'note' && !$('[data-tk-kind="reply"]', form).dataset.noemail) setKind('reply');
+                editor.set(r.html);
+                editor.area.dispatchEvent(new Event('input'));
+                const parts = [];
+                if (r.needs_info?.length) parts.push('<b>Λείπουν:</b> ' + r.needs_info.map(esc).join(' · '));
+                if (r.sources?.length) parts.push('<b>Πηγές:</b> ' + r.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)}</a>`).join(' · '));
+                info.innerHTML = parts.join('<br>') || 'Η πρόταση μπήκε στον συνθέτη.';
+                info.hidden = !parts.length;
+                if (!parts.length) aiDraft.open = false;
+                toast('Η πρόταση μπήκε στον συνθέτη: ελέγξτε τη πριν την αποστολή.', 'success');
+                editor.focus();
+            } catch (err) {
+                info.hidden = true;
+                toast(err.message, 'error');
+            } finally { btn.disabled = false; }
         });
 
         // Παράθεση μηνύματος

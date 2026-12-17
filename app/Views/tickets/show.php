@@ -3,7 +3,7 @@
  * @var array $t  @var array $messages  @var array $files  @var array $events  @var ?array $company  @var ?array $contact
  * @var array $followers  @var array $history  @var array $children  @var ?array $parent  @var ?array $problem  @var array $links  @var bool $following
  * @var array $customFields  @var array $approvals  @var array $checklist  @var array $checklistTemplates  @var ?array $allowedStatuses
- * @var array $timeEntries  @var ?array $contract  @var array $contracts  @var array $assets  @var ?array $asset
+ * @var array $timeEntries  @var ?array $contract  @var array $contracts  @var array $assets  @var ?array $asset  @var ?array $ai
  */
 use App\Tickets\Approvals;
 use App\Tickets\Links;
@@ -79,6 +79,7 @@ $eventText = static function (array $ev) use ($memberName): string {
         'time_logged'         => 'Κατέγραψε χρόνο ' . $ev['to_value'],
         'time_deleted'        => 'Διέγραψε χρόνο ' . $ev['from_value'],
         'invoiced'            => 'Ο χρόνος τιμολογήθηκε (' . $ev['to_value'] . ')',
+        'ai_classified'       => 'Αυτόματη ταξινόμηση SoftiAI: ' . $ev['to_value'],
         default               => $ev['action'] . ($ev['to_value'] ? ': ' . $ev['to_value'] : ''),
     });
 };
@@ -250,6 +251,22 @@ $replyTo = $t['requester_email'] ?: '';
                                 <?php foreach ($macroList as $mc): ?><option value="<?= (int) $mc['id'] ?>" title="<?= e(mb_substr((string) $mc['body'], 0, 200)) ?>"><?= e($mc['name']) ?><?= $mc['actions'] && $mc['actions'] !== '[]' ? ' ⚡' : '' ?></option><?php endforeach; ?>
                             </select>
                         <?php endif; ?>
+                        <?php if ($ai !== null): ?>
+                            <details class="tk-ai-draft" data-tk-ai-draft>
+                                <summary class="btn btn-ghost btn-sm" title="Πρόταση απάντησης από το SoftiAI"><?= icon('sparkles', 14) ?> Πρόταση</summary>
+                                <div class="tk-ai-pop">
+                                    <b class="small">Πρόταση απάντησης</b>
+                                    <textarea class="input input-sm" rows="2" maxlength="1000" data-tk-ai-instruction placeholder="Τι θέλετε να πείτε; (προαιρετικό, π.χ. «ζήτα στιγμιότυπο οθόνης»)" aria-label="Οδηγία για την πρόταση"></textarea>
+                                    <div class="tk-ai-pop-row">
+                                        <select class="input input-sm" data-tk-ai-tone aria-label="Ύφος">
+                                            <?php foreach (\App\Tickets\Ai::TONES as $k => $l): ?><option value="<?= e($k) ?>" <?= Setup::get('ai_reply_tone', $tid) === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?>
+                                        </select>
+                                        <button type="button" class="btn btn-sm btn-primary" data-tk-ai-draft-go><?= icon('sparkles', 13) ?> Σύνταξη</button>
+                                    </div>
+                                    <div class="muted small" data-tk-ai-draft-info hidden></div>
+                                </div>
+                            </details>
+                        <?php endif; ?>
                         <?php if ($tracking !== 'off'): ?>
                             <label class="tk-time"><?= icon('clock', 14) ?> <input class="input input-sm" type="number" name="time_spent" min="0" max="1440" step="<?= max(1, (int) Setup::get('time_unit', $tid)) ?>" placeholder="λεπτά" aria-label="Χρόνος εργασίας σε λεπτά"<?= $tracking === 'required' ? ' data-required="1"' : '' ?>></label>
                             <input type="hidden" name="billable" value="0">
@@ -312,6 +329,8 @@ $replyTo = $t['requester_email'] ?: '';
                     </div>
                 </section>
             <?php endif; ?>
+
+            <?php if ($ai !== null): ?><?= partial('tickets/_ai', ['t' => $t, 'ai' => $ai, 'canEditFields' => $canEditFields]) ?><?php endif; ?>
 
             <?= partial('tickets/_time', ['t' => $t, 'entries' => $timeEntries, 'contract' => $contract, 'contracts' => $contracts, 'assets' => $assets, 'asset' => $asset, 'uid' => $uid, 'canReply' => $canReply, 'canManage' => $canManage, 'tracking' => $tracking]) ?>
 

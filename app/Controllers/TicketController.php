@@ -8,6 +8,7 @@ use App\Core\Audit;
 use App\Core\Session;
 use App\Files\Files;
 use App\Tickets\ApprovalRequired;
+use App\Tickets\Ai;
 use App\Tickets\Approvals;
 use App\Tickets\Assets;
 use App\Tickets\Checklist;
@@ -364,7 +365,8 @@ final class TicketController extends CrmController
             'checklistTemplates' => Checklist::templates($tid), 'allowedStatuses' => Workflow::allowed($t),
             'timeEntries' => Time::entries((int) $t['id']), 'contract' => $t['contract_id'] ? Contracts::find((int) $t['contract_id'], $tid) : null,
             'contracts' => Contracts::forCompany($tid, $t['company_id'] ? (int) $t['company_id'] : null), 'assets' => Assets::forCompany($tid, $t['company_id'] ? (int) $t['company_id'] : null),
-            'asset' => $t['asset_id'] ? Assets::find((int) $t['asset_id'], $tid) : null, 'following' => in_array($this->userId(), array_map('intval', array_column($followers, 'id')), true),
+            'asset' => $t['asset_id'] ? Assets::find((int) $t['asset_id'], $tid) : null,
+            'ai' => Ai::available() ? Ai::forPage($t) : null, 'following' => in_array($this->userId(), array_map('intval', array_column($followers, 'id')), true),
         ]);
     }
 

@@ -137,3 +137,12 @@ $router->get('/equipment/{id}', [AS_::class, 'show'], $mw);
 $router->get('/equipment/{id}/edit', [AS_::class, 'edit'], ['auth', 'tenant', 'can:tickets.assets']);
 $router->post('/equipment/{id}', [AS_::class, 'update'], ['auth', 'tenant', 'can:tickets.assets']);
 $router->post('/equipment/{id}/delete', [AS_::class, 'destroy'], ['auth', 'tenant', 'can:tickets.assets']);
+// Φάση 6: SoftiAI στα tickets
+use App\Controllers\TicketAiController as TAI;
+
+$router->post('/tickets/{id}/ai/summary', [TAI::class, 'summary'], $mw);
+$router->post('/tickets/{id}/ai/reply', [TAI::class, 'reply'], $mw);
+$router->post('/tickets/{id}/ai/classify', [TAI::class, 'classify'], $mw);
+$router->post('/tickets/{id}/ai/ask', [TAI::class, 'ask'], $mw);
+$router->get('/settings/tickets/ai', [TS::class, 'ai'], $ms);
+$router->post('/settings/tickets/ai', [TS::class, 'saveAi'], $ms);

@@ -41,7 +41,7 @@ final class TicketSettingsController extends CrmController
     ];
 
     /** Ενότητες που έχουν ήδη σελίδα (οι υπόλοιπες προστίθενται ανά φάση) */
-    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'templates', 'macros', 'hours', 'rules', 'fields', 'billing'];
+    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'templates', 'macros', 'hours', 'rules', 'fields', 'billing', 'ai'];
 
     private function nav(string $active, array $data = []): array
     {
@@ -73,7 +73,7 @@ final class TicketSettingsController extends CrmController
         $this->guard();
         $rules = [];
         $input = [];
-        foreach (array_diff_key(Setup::SETTINGS, array_flip(Setup::BILLING_KEYS)) as $k => [$def, , $rule]) {
+        foreach (array_diff_key(Setup::SETTINGS, array_flip(array_merge(Setup::BILLING_KEYS, Setup::AI_KEYS))) as $k => [$def, , $rule]) {
             $input[$k] = isset($_POST[$k]) ? trim((string) $_POST[$k]) : (str_contains($rule, 'in:0,1') ? '0' : $def);
             $rules[$k] = $rule;
         }
@@ -150,6 +150,51 @@ final class TicketSettingsController extends CrmController
         }
         Session::toast('success', 'Οι ρυθμίσεις αποθηκεύτηκαν.');
         redirect('/settings/tickets/billing');
+    }
+
+    // ================================================================== SoftiAI
+
+    public function ai(): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        $since = date('Y-m-d H:i:s', strtotime('-30 days'));
+        $usage = db()->all("SELECT feature, COUNT(*) n, SUM(status = 'error') errors, SUM(input_tokens) tin, SUM(output_tokens) tout FROM ai_requests
+            WHERE tenant_id = ? AND feature LIKE 'ticket\\_%' AND created_at >= ? GROUP BY feature ORDER BY n DESC", [$tid, $since]);
+        view('tickets/settings/ai', $this->nav('ai', ['title' => 'SoftiAI', 'values' => Setup::all($tid), 'usage' => $usage,
+            'global' => \App\Integrations\Claude::enabled(), 'fake' => \App\Integrations\Claude::fake()]));
+    }
+
+    public function saveAi(): void
+    {
+        $this->guard();
+        $rules = [];
+        $input = [];
+        foreach (Setup::AI_KEYS as $k) {
+            [$def, , $rule] = Setup::SETTINGS[$k];
+            $input[$k] = isset($_POST[$k]) ? trim((string) $_POST[$k]) : (str_contains($rule, 'in:0,1') ? '0' : $def);
+            $rules[$k] = $rule;
+        }
+        $v = new Validator($input, $rules);
+        if ($v->fails()) {
+            Session::flash('_errors', $v->errors());
+            Session::flash('_old', $input);
+            Session::toast('error', 'Ελέγξτε τα πεδία.');
+            back();
+        }
+        $tid = $this->tid();
+        $before = [];
+        foreach ($input as $k => $val) {
+            $before[$k] = Setup::get($k, $tid);
+            if ($before[$k] !== $val) {
+                Setup::set($k, $val, $tid);
+            }
+        }
+        if ($diff = Audit::diff($before, $input, array_keys($input))) {
+            Audit::log('tickets.settings', 'Ρυθμίσεις SoftiAI tickets', null, null, ['changes' => $diff]);
+        }
+        Session::toast('success', 'Οι ρυθμίσεις αποθηκεύτηκαν.');
+        redirect('/settings/tickets/ai');
     }
 
     // ================================================================== τμήματα

@@ -72,6 +72,37 @@ final class ClaudeFake
                 'action_items'   => [['owner' => 'Υπεύθυνος πωλήσεων', 'task' => 'Αποστολή προσφοράς'], ['owner' => '', 'task' => 'Κλείσιμο ραντεβού με τον πελάτη']],
                 'open_questions' => ['Ποια έκπτωση μπορεί να δοθεί;'],
             ],
+            'ticket_summary' => [
+                'summary'   => 'Ο πελάτης αναφέρει πρόβλημα και ζητά άμεση βοήθεια (δοκιμαστική σύνοψη). Η ομάδα απάντησε με πρώτα βήματα ελέγχου και περιμένει επιβεβαίωση.',
+                'need'      => 'Να λυθεί το πρόβλημα που αναφέρει στο πρώτο του μήνυμα.',
+                'done'      => ['Καταγράφηκε το αίτημα', 'Στάλθηκαν οδηγίες πρώτου ελέγχου'],
+                'open'      => ['Επιβεβαίωση από τον πελάτη ότι λύθηκε'],
+                'next_step' => 'Τηλεφωνική επικοινωνία αν δεν απαντήσει έως αύριο.',
+                'sentiment' => 'neutral',
+            ],
+            'ticket_reply' => [
+                'body'       => "Καλησπέρα σας,\n\nσας ευχαριστούμε για το μήνυμά σας. Εξετάζουμε το θέμα και θα σας ενημερώσουμε μόλις έχουμε νεότερα (δοκιμαστική πρόταση).\n\nΓια να προχωρήσουμε πιο γρήγορα, θα μας στείλετε ένα στιγμιότυπο οθόνης με το μήνυμα σφάλματος;\n\nΜε εκτίμηση",
+                'sources'    => preg_match('/\[(T-\d+|M\d+)\]/u', $input, $s) ? [$s[1]] : [],
+                'needs_info' => ['Στιγμιότυπο οθόνης του σφάλματος'],
+            ],
+            'ticket_classify' => (static function () use ($input): array {
+                // η πρώτη επιλογή κάθε λίστας (η τελευταία για την προτεραιότητα)
+                $pick = static function (string $label, bool $last = false) use ($input): string {
+                    if (!preg_match('/^' . $label . ': (.*)$/mu', $input, $m) || trim($m[1]) === '—') {
+                        return '';
+                    }
+                    $o = array_map('trim', explode(' | ', $m[1]));
+                    return $last ? end($o) : $o[0];
+                };
+                return ['department' => $pick('ΤΜΗΜΑΤΑ'), 'type' => $pick('ΤΥΠΟΙ'), 'category' => '', 'priority' => $pick('ΠΡΟΤΕΡΑΙΟΤΗΤΕΣ', true),
+                    'sentiment' => mb_stripos($input, 'απαράδεκτ') !== false ? 'angry' : 'negative', 'language' => 'el', 'reason' => 'Ο πελάτης αναφέρει διακοπή λειτουργίας (δοκιμαστική ταξινόμηση).'];
+            })(),
+            'ticket_ask' => [
+                'answer'  => preg_match('/\[(T-\d+|M\d+)\]/u', $input) ? 'Σε παρόμοιο ticket το θέμα λύθηκε με επανεκκίνηση της υπηρεσίας και ενημέρωση των οδηγών (δοκιμαστική απάντηση).' : 'Δεν βρέθηκε σχετική γνώση στα λυμένα tickets (δοκιμαστική απάντηση).',
+                'found'   => (bool) preg_match('/\[(T-\d+|M\d+)\]/u', $input),
+                'sources' => preg_match('/\[(T-\d+|M\d+)\]/u', $input, $s) ? [$s[1]] : [],
+            ],
+            'ticket_sentiment' => ['sentiment' => mb_stripos($input, 'απαράδεκτ') !== false ? 'angry' : (mb_stripos($input, 'ευχαριστ') !== false ? 'positive' : 'neutral')],
             default => [],
         };
     }

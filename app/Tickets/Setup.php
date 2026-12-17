@@ -41,10 +41,20 @@ final class Setup
         'invoice_product_id'   => ['', 'Υπηρεσία τιμολογίου', 'nullable|integer'],
         'asset_kinds'          => ['', 'Επιπλέον είδη εξοπλισμού', 'nullable|max:2000'],
         'warranty_alert_days'  => ['30', 'Σήμανση λήξης εγγύησης (ημέρες πριν)', 'integer|between:0,365'],
+        // SoftiAI (φάση 6)
+        'ai_enabled'           => ['1', 'SoftiAI στα tickets', 'in:0,1'],
+        'ai_classify'          => ['off', 'Ταξινόμηση νέων tickets', 'in:off,suggest,apply'],
+        'ai_sentiment'         => ['0', 'Διάθεση πελάτη σε κάθε νέο μήνυμα', 'in:0,1'],
+        'ai_reply_tone'        => ['formal', 'Ύφος προτεινόμενων απαντήσεων', 'in:formal,friendly,brief'],
+        'ai_instructions'      => ['', 'Οδηγίες για τις απαντήσεις', 'nullable|max:3000'],
+        'ai_kb'                => ['1', 'Γνώση από λυμένα tickets και macros', 'in:0,1'],
+        'ai_notes'             => ['1', 'Εσωτερικές σημειώσεις στο πλαίσιο', 'in:0,1'],
     ];
 
     /** Ρυθμίσεις της σελίδας «Χρόνος & χρέωση» (οι υπόλοιπες είναι στα «Γενικά») */
     public const BILLING_KEYS = ['time_tracking', 'time_unit', 'billable_default', 'hourly_rate', 'contract_auto', 'invoice_grouping', 'invoice_round', 'invoice_vat', 'invoice_product_id', 'asset_kinds', 'warranty_alert_days'];
+    /** Ρυθμίσεις της σελίδας «SoftiAI» */
+    public const AI_KEYS = ['ai_enabled', 'ai_classify', 'ai_sentiment', 'ai_reply_tone', 'ai_instructions', 'ai_kb', 'ai_notes'];
 
     private static array $done = [];
 

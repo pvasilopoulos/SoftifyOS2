@@ -633,3 +633,20 @@ SELECT r.id, p.id FROM roles r JOIN permissions p ON p.name IN ('tickets.contrac
 WHERE r.name IN ('manager', 'sales_manager')
   AND NOT EXISTS (SELECT 1 FROM role_permissions x JOIN permissions px ON px.id = x.permission_id JOIN roles rx ON rx.id = x.role_id
                   WHERE px.name IN ('tickets.contracts', 'tickets.assets') AND rx.name IN ('manager', 'sales_manager'));
+
+-- ------------------------------------------------------------------ SoftiAI στα tickets (Φάση 6)
+
+-- Τελευταίο αποτέλεσμα ανά ticket και λειτουργία (σύνοψη, ταξινόμηση): ξαναχρησιμοποιείται όσο δεν έρχεται νέο μήνυμα
+CREATE TABLE IF NOT EXISTS ticket_ai (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id     INT UNSIGNED NOT NULL,
+    ticket_id     INT UNSIGNED NOT NULL,
+    kind          VARCHAR(20) NOT NULL,
+    data          MEDIUMTEXT NOT NULL,
+    last_message_id INT UNSIGNED NULL,
+    applied       TINYINT(1) NOT NULL DEFAULT 0,
+    user_id       INT UNSIGNED NULL,
+    created_at    DATETIME NOT NULL,
+    UNIQUE KEY uq_tai_ticket_kind (ticket_id, kind),
+    KEY idx_tai_tenant (tenant_id, kind)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
