@@ -40,6 +40,8 @@ final class Tickets
         'requester_name'  => ['Όνομα αιτούντος', null],
         'parent_id'     => ['Γονικό ticket', null],
         'problem_id'    => ['Πρόβλημα', null],
+        'contract_id'   => ['Συμβόλαιο', null],
+        'asset_id'      => ['Εξοπλισμός', null],
     ];
 
     private static array $deptCache = [];
@@ -256,6 +258,8 @@ final class Tickets
             'problem_id'      => !empty($d['problem_id']) ? (int) $d['problem_id'] : null,
             'confidential'    => !empty($d['confidential']) ? 1 : 0,
             'mailbox_id'      => !empty($d['mailbox_id']) ? (int) $d['mailbox_id'] : null,
+            'contract_id'     => self::contractFor($tid, $companyId, $d['contract_id'] ?? null),
+            'asset_id'        => self::assetFor($tid, $companyId, $d['asset_id'] ?? null),
             'due_at'          => !empty($d['due_at']) ? date('Y-m-d H:i:s', (int) strtotime((string) $d['due_at'])) : null,
             'language'        => $d['language'] ?? null,
             'created_by'      => $actor,
@@ -293,6 +297,25 @@ final class Tickets
         self::notifyNew($t);
         Events::emit('ticket.created', 'ticket', $id, self::payload($t));
         return $id;
+    }
+
+    /** Συμβόλαιο νέου ticket: το ζητούμενο αν ανήκει στον πελάτη, αλλιώς το μοναδικό ενεργό του πελάτη */
+    private static function contractFor(int $tid, ?int $companyId, mixed $want): ?int
+    {
+        if ($want && $companyId && (int) db()->value('SELECT company_id FROM ticket_contracts WHERE id = ? AND tenant_id = ?', [(int) $want, $tid]) === $companyId) {
+            return (int) $want;
+        }
+        return Contracts::autoFor($tid, $companyId);
+    }
+
+    /** Εξοπλισμός νέου ticket: του ίδιου πελάτη ή χωρίς πελάτη */
+    private static function assetFor(int $tid, ?int $companyId, mixed $want): ?int
+    {
+        if (!$want) {
+            return null;
+        }
+        $a = db()->first('SELECT company_id FROM ticket_assets WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL', [(int) $want, $tid]);
+        return $a && (!$a['company_id'] || (int) $a['company_id'] === $companyId) ? (int) $want : null;
     }
 
     /** @var list<callable(array): void> Ενέργειες μετά τη δημιουργία (κανόνες, SLA) */
@@ -385,6 +408,18 @@ final class Tickets
                 $v = $v ? (int) $v : null;
                 if ($v && ($v === (int) $t['id'] || !db()->value('SELECT 1 FROM tickets WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL', [$v, $tid]))) {
                     throw new RuntimeException('Το συνδεδεμένο ticket δεν βρέθηκε.');
+                }
+            } elseif ($k === 'contract_id') {
+                $v = $v ? (int) $v : null;
+                if ($v) {
+                    Contracts::validFor($v, ['company_id' => array_key_exists('company_id', $in) ? $in['company_id'] : $t['company_id']] + $t);
+                }
+            } elseif ($k === 'asset_id') {
+                $v = $v ? (int) $v : null;
+                $company = array_key_exists('company_id', $in) ? (int) $in['company_id'] : (int) $t['company_id'];
+                $a = $v ? db()->first('SELECT company_id FROM ticket_assets WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL', [$v, $tid]) : null;
+                if ($v && (!$a || ($a['company_id'] && (int) $a['company_id'] !== $company))) {
+                    throw new RuntimeException($a ? 'Ο εξοπλισμός ανήκει σε άλλον πελάτη.' : 'Ο εξοπλισμός δεν βρέθηκε.');
                 }
             } elseif ($k === 'subject') {
                 $v = mb_substr(trim((string) $v), 0, 255);
@@ -504,6 +539,8 @@ final class Tickets
             'company_id'  => (string) (db()->value('SELECT name FROM crm_companies WHERE id = ?', [(int) $v]) ?: "#{$v}"),
             'contact_id'  => (string) (db()->value("SELECT CONCAT_WS(' ', first_name, last_name) FROM crm_contacts WHERE id = ?", [(int) $v]) ?: "#{$v}"),
             'parent_id', 'problem_id' => (string) (db()->value('SELECT number FROM tickets WHERE id = ?', [(int) $v]) ?: "#{$v}"),
+            'contract_id' => (string) (db()->value('SELECT name FROM ticket_contracts WHERE id = ?', [(int) $v]) ?: "#{$v}"),
+            'asset_id'    => (string) (db()->value('SELECT name FROM ticket_assets WHERE id = ?', [(int) $v]) ?: "#{$v}"),
             'confidential' => $v ? 'Ναι' : 'Όχι',
             'due_at' => format_date((string) $v),
             default => mb_substr((string) $v, 0, 255),
@@ -579,7 +616,9 @@ final class Tickets
             }
         }
         if ($time) {
-            $upd['time_spent_min'] = (int) $t['time_spent_min'] + $time;
+            // καταγραφή χρόνου (συμβόλαιο / τράπεζα ωρών / χρέωση) — ενημερώνει και το σύνολο του ticket
+            Time::log($t, min($time, Time::MAX_MINUTES), $uid, ['billable' => $o['billable'] ?? null, 'message_id' => $mid]);
+            $t['time_spent_min'] = (int) db()->value('SELECT time_spent_min FROM tickets WHERE id = ?', [$ticketId]);
         }
         db()->update('tickets', $upd, 'id = ?', [$ticketId]);
         $t = array_merge($t, $upd);

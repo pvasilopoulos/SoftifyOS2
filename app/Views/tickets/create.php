@@ -1,6 +1,6 @@
 <?php
 /**
- * @var ?array $company  @var ?array $contact  @var ?array $parent
+ * @var ?array $company  @var ?array $contact  @var ?array $parent  @var ?array $asset
  */
 use App\Tickets\Lists;
 use App\Tickets\Setup;
@@ -14,6 +14,10 @@ $cfOld = (array) old('cf', []);
 $cfVals = array_map(static fn ($v) => is_array($v) ? json_encode(array_values($v), JSON_UNESCAPED_UNICODE) : (string) $v, $cfOld);
 $cfTicket = ['id' => 0, 'tenant_id' => $tid, 'department_id' => $defDept, 'type_id' => old('type_id', Lists::defaultId('types')), 'priority_id' => old('priority_id', Lists::defaultId('priorities')),
     'category_id' => old('category_id'), 'status_id' => Lists::defaultId('statuses'), 'channel' => old('channel', 'phone')];
+// Εξοπλισμός του πελάτη (η λίστα ανανεώνεται όταν αλλάζει ο πελάτης)
+$assetCompany = (int) old('company_id', $company['id'] ?? 0);
+$assetList = App\Tickets\Assets::forCompany($tid, $assetCompany ?: null);
+$assetSel = (string) old('asset_id', $asset['id'] ?? '');
 $cfRows = array_map(static fn ($f) => ['f' => $f, 'v' => $cfVals[$f['key']] ?? null, 'visible' => App\Tickets\Fields::visible($f, $cfTicket, $cfVals)], array_values(App\Tickets\Fields::defs($tid)));
 ?>
 <div class="page-header">
@@ -43,6 +47,13 @@ $cfRows = array_map(static fn ($f) => ['f' => $f, 'v' => $cfVals[$f['key']] ?? n
                 <div class="field">
                     <label for="contact_id">Επαφή</label>
                     <?= lookup_field('contact_id', 'contacts', old('contact_id', $contact['id'] ?? null), $contact['name'] ?? null, ['placeholder' => 'Αναζήτηση επαφής…', 'filter' => ['company_id' => '#company_id']]) ?>
+                </div>
+                <div class="field"<?= $assetCompany ? '' : ' hidden' ?>>
+                    <label for="tk-asset">Εξοπλισμός</label>
+                    <select class="input" id="tk-asset" name="asset_id" data-tk-assets>
+                        <option value="">— Κανένας —</option>
+                        <?php foreach ($assetList as $a): ?><option value="<?= (int) $a['id'] ?>" <?= $assetSel === (string) $a['id'] ? 'selected' : '' ?>><?= e(App\Tickets\Assets::label($a)) ?></option><?php endforeach; ?>
+                    </select>
                 </div>
                 <div class="field">
                     <label for="tk-req-email">Email αιτούντος</label>

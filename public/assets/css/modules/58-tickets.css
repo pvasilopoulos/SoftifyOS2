@@ -270,3 +270,40 @@
 .tk-ap-comment { margin-top: 2px; white-space: normal; }
 .tk-ap-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .tks-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+
+/* ---------------------------------------------------------------- φάση 5: συμβόλαια, χρόνος, εξοπλισμός */
+.tk-pill.is-warn { background: var(--warning-soft, rgba(245, 158, 11, .14)); color: var(--warning, #b45309); }
+.tk-ct-usage { display: flex; flex-direction: column; gap: 4px; min-width: 160px; }
+.tk-ct-bar { height: 6px; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
+.tk-ct-bar i { display: block; height: 100%; background: var(--success, #16a34a); transition: width .2s; }
+.tk-ct-usage.is-warn .tk-ct-bar i { background: var(--warning, #f59e0b); }
+.tk-ct-usage.is-over .tk-ct-bar i { background: var(--danger, #dc2626); }
+.tk-ct-status { display: inline-flex; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--surface-3); color: var(--text-2); }
+.tk-ct-status.is-active { background: var(--success-soft); color: var(--success); }
+.tk-ct-status.is-suspended { background: var(--warning-soft, rgba(245, 158, 11, .14)); color: var(--warning, #b45309); }
+.tk-ct-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 16px; margin-top: 12px; }
+.tk-ct-facts > div { display: flex; flex-direction: column; }
+.tk-ct-coverage { margin: 10px 0 0; white-space: normal; }
+.tk-wr { white-space: nowrap; }
+.tk-wr.is-expired { color: var(--danger); }
+.tk-wr.is-soon { color: var(--warning, #b45309); }
+.tk-side-field { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted); margin: 6px 0; }
+.tk-contract .tk-ct-usage { margin: 2px 0 6px; }
+.tk-time-list { list-style: none; margin: 4px 0 6px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.tk-time-list li { display: grid; grid-template-columns: 52px 1fr auto; gap: 6px; align-items: start; padding: 4px 2px; border-radius: 6px; }
+.tk-time-list li:hover { background: var(--hover, rgba(127, 127, 127, .08)); }
+.tk-time-min { font-weight: 600; }
+.tk-time-meta .tk-pill { margin-top: 2px; }
+.tk-time-form { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.tk-time-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tk-billable { white-space: nowrap; }
+.tk-billing-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.tk-billing-link { display: flex; align-items: center; gap: 12px; padding: 14px 16px; color: var(--text); text-decoration: none; }
+.tk-billing-link:hover { border-color: var(--border-strong); }
+.tk-billing-link span { display: flex; flex-direction: column; }
+.tk-billing-link small { color: var(--muted); }
+.tk-bill-group { margin-top: 16px; }
+.tk-bill-group .card-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tk-bill-company { min-width: 240px; }
+.tk-bill-actions { display: flex; justify-content: flex-end; }
+.tk-check { width: 32px; }

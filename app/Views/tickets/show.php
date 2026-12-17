@@ -3,6 +3,7 @@
  * @var array $t  @var array $messages  @var array $files  @var array $events  @var ?array $company  @var ?array $contact
  * @var array $followers  @var array $history  @var array $children  @var ?array $parent  @var ?array $problem  @var array $links  @var bool $following
  * @var array $customFields  @var array $approvals  @var array $checklist  @var array $checklistTemplates  @var ?array $allowedStatuses
+ * @var array $timeEntries  @var ?array $contract  @var array $contracts  @var array $assets  @var ?array $asset
  */
 use App\Tickets\Approvals;
 use App\Tickets\Links;
@@ -75,6 +76,9 @@ $eventText = static function (array $ev) use ($memberName): string {
         'checklist_done'      => 'Ολοκλήρωσε το βήμα «' . $ev['to_value'] . '»',
         'checklist_undone'    => 'Άνοιξε ξανά το βήμα «' . $ev['to_value'] . '»',
         'checklist_template'  => 'Checklist από πρότυπο: ' . $ev['to_value'],
+        'time_logged'         => 'Κατέγραψε χρόνο ' . $ev['to_value'],
+        'time_deleted'        => 'Διέγραψε χρόνο ' . $ev['from_value'],
+        'invoiced'            => 'Ο χρόνος τιμολογήθηκε (' . $ev['to_value'] . ')',
         default               => $ev['action'] . ($ev['to_value'] ? ': ' . $ev['to_value'] : ''),
     });
 };
@@ -248,6 +252,8 @@ $replyTo = $t['requester_email'] ?: '';
                         <?php endif; ?>
                         <?php if ($tracking !== 'off'): ?>
                             <label class="tk-time"><?= icon('clock', 14) ?> <input class="input input-sm" type="number" name="time_spent" min="0" max="1440" step="<?= max(1, (int) Setup::get('time_unit', $tid)) ?>" placeholder="λεπτά" aria-label="Χρόνος εργασίας σε λεπτά"<?= $tracking === 'required' ? ' data-required="1"' : '' ?>></label>
+                            <input type="hidden" name="billable" value="0">
+                            <label class="check small tk-billable" title="<?= $t['contract_id'] ? 'Ο χρόνος πάει στην τράπεζα ωρών του συμβολαίου (ό,τι περισσεύει χρεώνεται)' : 'Ο χρόνος θα εμφανιστεί στον χρόνο προς τιμολόγηση' ?>"><input type="checkbox" name="billable" value="1" <?= $t['contract_id'] || Setup::get('billable_default', $tid) === '1' ? 'checked' : '' ?>> <?= $t['contract_id'] ? 'Συμβόλαιο' : 'Χρεώσιμο' ?></label>
                         <?php endif; ?>
                         <details class="tk-schedule" data-tk-schedule>
                             <summary class="btn btn-ghost btn-sm" title="Προγραμματισμένη αποστολή"><?= icon('calendar', 14) ?></summary>
@@ -306,6 +312,8 @@ $replyTo = $t['requester_email'] ?: '';
                     </div>
                 </section>
             <?php endif; ?>
+
+            <?= partial('tickets/_time', ['t' => $t, 'entries' => $timeEntries, 'contract' => $contract, 'contracts' => $contracts, 'assets' => $assets, 'asset' => $asset, 'uid' => $uid, 'canReply' => $canReply, 'canManage' => $canManage, 'tracking' => $tracking]) ?>
 
             <?= partial('tickets/_work', ['t' => $t, 'approvals' => $approvals, 'checklist' => $checklist, 'templates' => $checklistTemplates, 'members' => $members, 'uid' => $uid, 'canReply' => $canReply, 'canManage' => $canManage]) ?>
 

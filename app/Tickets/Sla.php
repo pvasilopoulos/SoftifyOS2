@@ -27,7 +27,7 @@ final class Sla
     {
         Tickets::$onCreate[] = static fn (array $t) => Tickets::asSystem(static fn () => self::apply($t));
         Tickets::$onUpdate[] = static function (array $before, array $after, array $changes): void {
-            if (array_intersect_key($changes, array_flip(['priority_id', 'department_id', 'type_id', 'category_id', 'company_id', 'contact_id']))) {
+            if (array_intersect_key($changes, array_flip(['priority_id', 'department_id', 'type_id', 'category_id', 'company_id', 'contact_id', 'contract_id']))) {
                 self::apply($after);
                 $after = db()->first('SELECT * FROM tickets WHERE id = ?', [$after['id']]) ?? $after;
             }
@@ -43,6 +43,14 @@ final class Sla
 
     public static function policyFor(array $t): ?array
     {
+        // το SLA του συμβολαίου υπερισχύει των γενικών πολιτικών
+        if (!empty($t['contract_id'])) {
+            $p = db()->first('SELECT p.* FROM ticket_contracts c JOIN ticket_sla_policies p ON p.id = c.sla_policy_id AND p.active = 1 AND p.tenant_id = c.tenant_id
+                WHERE c.id = ? AND c.status = \'active\'', [$t['contract_id']]);
+            if ($p) {
+                return $p;
+            }
+        }
         foreach (db()->all('SELECT * FROM ticket_sla_policies WHERE tenant_id = ? AND active = 1 AND is_ola = 0 ORDER BY sort, id', [$t['tenant_id']]) as $p) {
             if (Rules::matches($t, json_decode((string) $p['conditions'], true) ?: [], true)) {
                 return $p;

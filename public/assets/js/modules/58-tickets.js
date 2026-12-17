@@ -197,6 +197,38 @@
         createForm.addEventListener('input', (e) => { if (e.target.closest('[data-tk-cf]')) cf.refresh(); });
     }
 
+    // Νέο ticket: ο εξοπλισμός ακολουθεί τον πελάτη
+    const assetSel = createForm && $('[data-tk-assets]', createForm);
+    if (assetSel) {
+        $('#company_id', createForm)?.addEventListener('change', async (e) => {
+            const cid = e.target.value;
+            const keep = assetSel.value;
+            assetSel.innerHTML = '<option value="">— Κανένας —</option>';
+            assetSel.closest('.field').hidden = !cid;
+            if (!cid) return;
+            try {
+                const r = await api(u(`/equipment/for-company?company_id=${encodeURIComponent(cid)}`));
+                (r.assets || []).forEach((a) => assetSel.insertAdjacentHTML('beforeend', `<option value="${a.id}"${String(a.id) === keep ? ' selected' : ''}>${esc(a.label)}</option>`));
+            } catch (err) { /* χωρίς λίστα εξοπλισμού */ }
+        });
+    }
+
+    // Χρόνος προς τιμολόγηση: επιλογή όλων και σύνολο ανά πελάτη
+    $$('[data-tk-bill]').forEach((form) => {
+        const boxes = () => $$('input[name="entries[]"]', form);
+        const fmt = new Intl.NumberFormat(document.documentElement.lang || 'el', { style: 'currency', currency: 'EUR' });
+        const sum = () => {
+            const total = boxes().filter((b) => b.checked).reduce((s, b) => s + (+b.dataset.amount || 0), 0);
+            const out = $('[data-tk-bill-total]', form);
+            if (out) out.textContent = fmt.format(total);
+            const btn = $('.tk-bill-actions button', form);
+            if (btn) btn.disabled = !boxes().some((b) => b.checked);
+        };
+        $('[data-tk-bill-all]', form)?.addEventListener('change', (e) => { boxes().forEach((b) => { b.checked = e.target.checked; }); sum(); });
+        form.addEventListener('change', (e) => { if (e.target.name === 'entries[]') sum(); });
+        form.addEventListener('submit', (e) => { if (!boxes().some((b) => b.checked)) e.preventDefault(); });
+    });
+
     // ------------------------------------------------------------ προβολή ticket
     const show = $('[data-tk-show]');
     if (!show) return;
@@ -230,7 +262,7 @@
             }
             if (!r.ok) throw new Error(r.data.error || 'Σφάλμα επικοινωνίας');
             toast('Αποθηκεύτηκε.', 'success');
-            if (['status_id', 'assignee_id', 'department_id', 'type_id', 'category_id'].includes(field)) setTimeout(() => location.reload(), 350);
+            if (['status_id', 'assignee_id', 'department_id', 'type_id', 'category_id', 'contract_id', 'asset_id'].includes(field)) setTimeout(() => location.reload(), 350);
             else showCf?.refresh();
         } catch (err) {
             toast(err.message, 'error');
@@ -319,6 +351,22 @@
                 });
             });
         }
+    }
+
+    // Χρόνος εργασίας
+    const timeCard = $('[data-tk-time]', show);
+    if (timeCard) {
+        $('[data-tk-time-add]', timeCard)?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = $('button', e.target);
+            btn.disabled = true;
+            try { await api(base + '/time', { method: 'POST', body: new FormData(e.target) }); toast('Καταγράφηκε.', 'success'); setTimeout(() => location.reload(), 350); } catch (err) { toast(err.message, 'error'); btn.disabled = false; }
+        });
+        timeCard.addEventListener('click', async (e) => {
+            const del = e.target.closest('[data-tk-time-del]');
+            if (!del || !(await ask('Να διαγραφεί η καταγραφή χρόνου;'))) return;
+            try { await api(u(`/tickets/time/${del.dataset.tkTimeDel}/delete`), { method: 'POST', body: {} }); location.reload(); } catch (err) { toast(err.message, 'error'); }
+        });
     }
 
     // Εγκρίσεις

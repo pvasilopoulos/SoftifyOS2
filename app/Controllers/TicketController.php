@@ -9,7 +9,9 @@ use App\Core\Session;
 use App\Files\Files;
 use App\Tickets\ApprovalRequired;
 use App\Tickets\Approvals;
+use App\Tickets\Assets;
 use App\Tickets\Checklist;
+use App\Tickets\Contracts;
 use App\Tickets\Fields;
 use App\Tickets\Links;
 use App\Tickets\Lists;
@@ -17,6 +19,7 @@ use App\Tickets\Macros;
 use App\Tickets\Outbound;
 use App\Tickets\Setup;
 use App\Tickets\Tickets;
+use App\Tickets\Time;
 use App\Tickets\Workflow;
 use RuntimeException;
 
@@ -211,7 +214,11 @@ final class TicketController extends CrmController
             $company = db()->first('SELECT id, name FROM crm_companies WHERE id = ?', [$contact['company_id']]);
         }
         $parent = $prefill['parent_id'] ? Tickets::find($prefill['parent_id']) : null;
-        view('tickets/create', ['title' => 'Νέο ticket', 'company' => $company, 'contact' => $contact, 'parent' => $parent]);
+        $asset = (int) input('asset_id', 0) ? Assets::find((int) input('asset_id', 0), $this->tid()) : null;
+        if ($asset && !$company && $asset['company_id']) {
+            $company = ['id' => (int) $asset['company_id'], 'name' => $asset['company_name']];
+        }
+        view('tickets/create', ['title' => 'Νέο ticket', 'company' => $company, 'contact' => $contact, 'parent' => $parent, 'asset' => $asset]);
     }
 
     public function store(): void
@@ -231,6 +238,7 @@ final class TicketController extends CrmController
             'channel'         => 'nullable|in:' . implode(',', array_keys(Lists::CHANNELS)),
             'due_at'          => 'nullable|date',
             'parent_id'       => 'nullable|integer',
+            'asset_id'        => 'nullable|integer',
             'body'            => 'nullable|max:500000',
         ]);
         $tid = $this->tid();
@@ -353,7 +361,10 @@ final class TicketController extends CrmController
             'company' => $company, 'contact' => $contact, 'followers' => $followers, 'history' => $history, 'children' => $children,
             'parent' => $parent, 'problem' => $problem, 'links' => Links::of((int) $t['id']),
             'customFields' => Fields::forTicket($t), 'approvals' => Approvals::forTicket((int) $t['id']), 'checklist' => Checklist::items((int) $t['id']),
-            'checklistTemplates' => Checklist::templates($tid), 'allowedStatuses' => Workflow::allowed($t), 'following' => in_array($this->userId(), array_map('intval', array_column($followers, 'id')), true),
+            'checklistTemplates' => Checklist::templates($tid), 'allowedStatuses' => Workflow::allowed($t),
+            'timeEntries' => Time::entries((int) $t['id']), 'contract' => $t['contract_id'] ? Contracts::find((int) $t['contract_id'], $tid) : null,
+            'contracts' => Contracts::forCompany($tid, $t['company_id'] ? (int) $t['company_id'] : null), 'assets' => Assets::forCompany($tid, $t['company_id'] ? (int) $t['company_id'] : null),
+            'asset' => $t['asset_id'] ? Assets::find((int) $t['asset_id'], $tid) : null, 'following' => in_array($this->userId(), array_map('intval', array_column($followers, 'id')), true),
         ]);
     }
 
@@ -388,7 +399,7 @@ final class TicketController extends CrmController
         if ($kind !== 'note' && !$to) {
             json(['error' => $kind === 'forward' ? 'Συμπληρώστε τον παραλήπτη της προώθησης.' : 'Το ticket δεν έχει email αιτούντος: συμπληρώστε παραλήπτη ή γράψτε εσωτερική σημείωση.'], 422);
         }
-        $time = (int) input('time_spent', 0);
+        $time = Time::parse((string) input('time_spent', ''));
         $tracking = Setup::get('time_tracking', $this->tid());
         if ($tracking === 'required' && $kind !== 'note' && $time <= 0) {
             json(['error' => 'Συμπληρώστε τον χρόνο εργασίας.'], 422);
@@ -401,7 +412,7 @@ final class TicketController extends CrmController
             'status' => ctype_digit($status) && Lists::one('statuses', (int) $status) ? (int) $status : null,
             'subject' => $kind === 'forward' ? 'Fwd: ' . $t['subject'] : null,
             'file_ids' => $kind === 'forward' ? array_map('intval', (array) input('forward_files', [])) : [],
-            'billable' => input('billable') === '1',
+            'billable' => input('billable') === null ? null : input('billable') === '1',
         ];
         try {
             $mid = Tickets::addMessage((int) $t['id'], $kind, $html, $o);
@@ -490,6 +501,7 @@ final class TicketController extends CrmController
                     'assignee_id' => can('tickets.assign') || (string) $in[$k] === (string) $this->userId() || ($in[$k] === '' && (int) $t['assignee_id'] === $this->userId()),
                     'status_id', 'priority_id', 'category_id', 'resolution_id', 'type_id' => $mine && can('tickets.reply'),
                     'department_id' => can('tickets.assign'),
+                    'contract_id', 'asset_id' => can('tickets.reply'),
                     'confidential' => can('tickets.confidential'),
                     default => false,
                 };

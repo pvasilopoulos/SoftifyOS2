@@ -71,19 +71,6 @@ $sample = Tickets::formatNumber($v('number_format') ?: 'T-{0000}', 42);
         </section>
 
         <section class="card">
-            <div class="card-header"><h3>Χρόνος εργασίας</h3></div>
-            <div class="card-body tks-rows">
-                <?= $sel('time_tracking', 'Καταγραφή χρόνου στις απαντήσεις', 'Πεδίο λεπτών δίπλα στο κουμπί αποστολής.', ['optional' => 'Προαιρετική', 'required' => 'Υποχρεωτική στις απαντήσεις', 'off' => 'Απενεργοποιημένη']) ?>
-                <?= $num('time_unit', 'Ελάχιστη μονάδα', 'Βήμα του πεδίου λεπτών (π.χ. 15 για τέταρτα).', 'λεπτά', 60) ?>
-                <?= $sw('billable_default', 'Χρεώσιμος χρόνος από προεπιλογή', 'Ο χρόνος σημειώνεται ως χρεώσιμος, εκτός αν αλλάξει.') ?>
-                <label class="tks-row">
-                    <span class="tks-row-text"><b>Τιμή ώρας</b><small>Προεπιλογή για χρεώσεις χωρίς συμβόλαιο.</small></span>
-                    <span class="st-num"><input class="input<?= invalid('hourly_rate') ?>" name="hourly_rate" value="<?= e($v('hourly_rate')) ?>" inputmode="decimal"><span class="st-unit">€</span></span>
-                </label>
-            </div>
-        </section>
-
-        <section class="card">
             <div class="card-header"><h3>Διατήρηση δεδομένων</h3></div>
             <div class="card-body tks-rows">
                 <?= $num('retention_months', 'Διαγραφή κλειστών tickets', 'Κλειστά tickets (με μηνύματα και συνημμένα) διαγράφονται μετά από τόσους μήνες (0 = ποτέ).', 'μήνες', 600) ?>

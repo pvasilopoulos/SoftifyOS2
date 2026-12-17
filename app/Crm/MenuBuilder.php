@@ -82,6 +82,8 @@ final class MenuBuilder
             // Υποστήριξη πελατών (tickets)
             'Υποστήριξη' => \App\Core\Tenant::id() ? [
                 ['/tickets', 'inbox', 'Tickets', 'tickets.view'],
+                ['/contracts', 'file', 'Συμβόλαια', 'tickets.contracts'],
+                ['/equipment', 'package', 'Εξοπλισμός', 'tickets.view'],
             ] : [],
             // Μαζικές εργασίες στο παρασκήνιο
             'Εργασίες' => $crm && \App\Integrations\Registry::available() ? [

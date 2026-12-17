@@ -7,12 +7,14 @@ use App\Controllers\Crm\CrmController;
 use App\Tickets\Approvals;
 use App\Tickets\Checklist;
 use App\Tickets\Fields;
+use App\Tickets\Setup;
 use App\Tickets\Tickets;
+use App\Tickets\Time;
 use App\Tickets\Workflow;
 use RuntimeException;
 
 /**
- * Ticket, φάση 4: τιμές πρόσθετων πεδίων, εγκρίσεις, checklist (κλήσεις AJAX από τη σελίδα του ticket).
+ * Ticket, φάσεις 4-5: τιμές πρόσθετων πεδίων, εγκρίσεις, checklist, χρόνος εργασίας (κλήσεις AJAX από τη σελίδα του ticket).
  */
 final class TicketWorkController extends CrmController
 {
@@ -186,6 +188,47 @@ final class TicketWorkController extends CrmController
             json(['error' => 'Δεν έχετε δικαίωμα.'], 403);
         }
         Checklist::sort((int) $t['id'], (array) input('ids', []));
+        json(['ok' => true]);
+    }
+
+    // ================================================================== χρόνος εργασίας
+
+    public function logTime(string $id): void
+    {
+        $t = $this->ticket($id);
+        if (!can('tickets.reply')) {
+            json(['error' => 'Δεν έχετε δικαίωμα.'], 403);
+        }
+        if (Setup::get('time_tracking', $this->tid()) === 'off') {
+            json(['error' => 'Η καταγραφή χρόνου είναι απενεργοποιημένη.'], 422);
+        }
+        $minutes = Time::parse((string) input('minutes', ''));
+        $billable = input('billable');
+        try {
+            Time::log($t, $minutes, $this->userId(), [
+                'note' => (string) input('note', ''), 'worked_on' => (string) input('worked_on', ''),
+                'billable' => $billable === null ? null : $billable === '1',
+            ]);
+        } catch (RuntimeException $e) {
+            json(['error' => $e->getMessage()], 422);
+        }
+        json(['ok' => true]);
+    }
+
+    public function deleteTime(string $eid): void
+    {
+        $e = ctype_digit($eid) ? Time::find((int) $eid, $this->tid()) : null;
+        if (!$e || !Tickets::find((int) $e['ticket_id'])) {
+            json(['error' => 'Η καταγραφή δεν βρέθηκε.'], 404);
+        }
+        if ((int) $e['user_id'] !== $this->userId() && !can('tickets.manage')) {
+            json(['error' => 'Μόνο όποιος την κατέγραψε (ή διαχειριστής) διαγράφει μια καταγραφή.'], 403);
+        }
+        try {
+            Time::delete($e, $this->userId());
+        } catch (RuntimeException $ex) {
+            json(['error' => $ex->getMessage()], 422);
+        }
         json(['ok' => true]);
     }
 }

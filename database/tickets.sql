@@ -611,3 +611,25 @@ CREATE TABLE IF NOT EXISTS ticket_assets (
     KEY idx_ta_company (tenant_id, company_id, deleted_at),
     KEY idx_ta_serial (tenant_id, serial)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Τράπεζα ωρών ανά περίοδο: total (όλη η διάρκεια), monthly, yearly
+ALTER TABLE ticket_contracts ADD COLUMN IF NOT EXISTS period VARCHAR(10) NOT NULL DEFAULT 'total' AFTER hours_included;
+ALTER TABLE ticket_assets ADD COLUMN IF NOT EXISTS asset_tag VARCHAR(60) NULL AFTER serial;
+ALTER TABLE ticket_assets ADD COLUMN IF NOT EXISTS contract_id INT UNSIGNED NULL AFTER contact_id;
+
+INSERT IGNORE INTO permissions (name, label, description, module, is_system) VALUES
+('tickets.contracts', 'Συμβόλαια υποστήριξης', 'Προβολή και διαχείριση συμβολαίων, τραπεζών ωρών και τιμών', 'tickets', 1),
+('tickets.assets',    'Διαχείριση εξοπλισμού', 'Καταχώριση και αλλαγή εξοπλισμού / αδειών πελατών', 'tickets', 1),
+('tickets.billing',   'Τιμολόγηση χρόνου',     'Δημιουργία τιμολογίων από χρεώσιμο χρόνο εργασίας', 'tickets', 1);
+
+-- Νέα δικαιώματα φάσης 5: σε διαχειριστές / ιδιοκτήτες (και εξοπλισμός / συμβόλαια σε managers), μόνο την πρώτη φορά
+INSERT IGNORE INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r JOIN permissions p ON p.name IN ('tickets.contracts', 'tickets.assets', 'tickets.billing')
+WHERE r.name IN ('admin', 'org_owner')
+  AND NOT EXISTS (SELECT 1 FROM role_permissions x JOIN permissions px ON px.id = x.permission_id WHERE px.name IN ('tickets.contracts', 'tickets.assets', 'tickets.billing'));
+
+INSERT IGNORE INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r JOIN permissions p ON p.name IN ('tickets.contracts', 'tickets.assets')
+WHERE r.name IN ('manager', 'sales_manager')
+  AND NOT EXISTS (SELECT 1 FROM role_permissions x JOIN permissions px ON px.id = x.permission_id JOIN roles rx ON rx.id = x.role_id
+                  WHERE px.name IN ('tickets.contracts', 'tickets.assets') AND rx.name IN ('manager', 'sales_manager'));

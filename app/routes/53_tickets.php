@@ -26,12 +26,14 @@ $router->post('/tickets/approvals/{id}/decide', [TW::class, 'decideApproval'], $
 $router->post('/tickets/approvals/{id}/cancel', [TW::class, 'cancelApproval'], $mw);
 $router->post('/tickets/checklist/{id}/toggle', [TW::class, 'toggleChecklist'], $mw);
 $router->post('/tickets/checklist/{id}/delete', [TW::class, 'deleteChecklist'], $mw);
+$router->post('/tickets/time/{id}/delete', [TW::class, 'deleteTime'], $mw);
 
 $router->get('/tickets/{id}', [T::class, 'show'], $mw);
 $router->post('/tickets/{id}/fields', [TW::class, 'fields'], $mw);
 $router->post('/tickets/{id}/approvals', [TW::class, 'requestApproval'], $mw);
 $router->post('/tickets/{id}/checklist', [TW::class, 'addChecklist'], $mw);
 $router->post('/tickets/{id}/checklist/sort', [TW::class, 'sortChecklist'], $mw);
+$router->post('/tickets/{id}/time', [TW::class, 'logTime'], $mw);
 $router->post('/tickets/{id}/reply', [T::class, 'reply'], $mw);
 $router->post('/tickets/{id}/update', [T::class, 'update'], $mw);
 $router->post('/tickets/{id}/macro', [T::class, 'macro'], $mw);
@@ -106,3 +108,32 @@ $router->post('/settings/tickets/fields/checklists/{id}', [TF::class, 'saveTempl
 $router->post('/settings/tickets/fields/checklists/{id}/delete', [TF::class, 'deleteTemplate'], $ms);
 $router->post('/settings/tickets/fields/{id}', [TF::class, 'saveField'], $ms);
 $router->post('/settings/tickets/fields/{id}/delete', [TF::class, 'deleteField'], $ms);
+
+// Χρόνος & χρέωση (ρυθμίσεις)
+$router->get('/settings/tickets/billing', [TS::class, 'billing'], $ms);
+$router->post('/settings/tickets/billing', [TS::class, 'saveBilling'], $ms);
+
+// Φάση 5: συμβόλαια, τιμολόγηση χρόνου, εξοπλισμός
+use App\Controllers\AssetController as AS_;
+use App\Controllers\ContractController as CT;
+
+$mc = ['auth', 'tenant', 'can:tickets.contracts'];
+$mb = ['auth', 'tenant', 'can:tickets.billing'];
+$router->get('/contracts', [CT::class, 'index'], $mc);
+$router->get('/contracts/create', [CT::class, 'create'], $mc);
+$router->post('/contracts', [CT::class, 'store'], $mc);
+$router->get('/contracts/billing', [CT::class, 'billing'], $mb);
+$router->post('/contracts/billing', [CT::class, 'invoice'], $mb);
+$router->get('/contracts/{id}', [CT::class, 'show'], $mc);
+$router->get('/contracts/{id}/edit', [CT::class, 'edit'], $mc);
+$router->post('/contracts/{id}', [CT::class, 'update'], $mc);
+$router->post('/contracts/{id}/delete', [CT::class, 'destroy'], $mc);
+
+$router->get('/equipment', [AS_::class, 'index'], $mw);
+$router->get('/equipment/for-company', [AS_::class, 'forCompany'], $mw);
+$router->get('/equipment/create', [AS_::class, 'create'], ['auth', 'tenant', 'can:tickets.assets']);
+$router->post('/equipment', [AS_::class, 'store'], ['auth', 'tenant', 'can:tickets.assets']);
+$router->get('/equipment/{id}', [AS_::class, 'show'], $mw);
+$router->get('/equipment/{id}/edit', [AS_::class, 'edit'], ['auth', 'tenant', 'can:tickets.assets']);
+$router->post('/equipment/{id}', [AS_::class, 'update'], ['auth', 'tenant', 'can:tickets.assets']);
+$router->post('/equipment/{id}/delete', [AS_::class, 'destroy'], ['auth', 'tenant', 'can:tickets.assets']);

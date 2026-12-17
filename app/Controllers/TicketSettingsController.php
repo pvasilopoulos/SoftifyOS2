@@ -41,7 +41,7 @@ final class TicketSettingsController extends CrmController
     ];
 
     /** Ενότητες που έχουν ήδη σελίδα (οι υπόλοιπες προστίθενται ανά φάση) */
-    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'templates', 'macros', 'hours', 'rules', 'fields'];
+    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'templates', 'macros', 'hours', 'rules', 'fields', 'billing'];
 
     private function nav(string $active, array $data = []): array
     {
@@ -73,7 +73,7 @@ final class TicketSettingsController extends CrmController
         $this->guard();
         $rules = [];
         $input = [];
-        foreach (Setup::SETTINGS as $k => [$def, , $rule]) {
+        foreach (array_diff_key(Setup::SETTINGS, array_flip(Setup::BILLING_KEYS)) as $k => [$def, , $rule]) {
             $input[$k] = isset($_POST[$k]) ? trim((string) $_POST[$k]) : (str_contains($rule, 'in:0,1') ? '0' : $def);
             $rules[$k] = $rule;
         }
@@ -91,7 +91,6 @@ final class TicketSettingsController extends CrmController
         if ($input['default_department'] !== '' && !Lists::one('departments', (int) $input['default_department'])) {
             $input['default_department'] = '';
         }
-        $input['hourly_rate'] = (string) parse_decimal($input['hourly_rate']);
         $tid = $this->tid();
         foreach ($input as $k => $val) {
             if (Setup::get($k, $tid) !== $val) {
@@ -100,6 +99,57 @@ final class TicketSettingsController extends CrmController
         }
         Session::toast('success', 'Οι ρυθμίσεις αποθηκεύτηκαν.');
         redirect('/settings/tickets');
+    }
+
+    // ================================================================== χρόνος & χρέωση
+
+    public function billing(): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        $products = db()->all("SELECT id, name, sku, price FROM crm_products WHERE tenant_id = ? AND active = 1 AND type <> 'product' ORDER BY name", [$tid]);
+        $stats = [
+            'contracts' => (int) db()->value("SELECT COUNT(*) FROM ticket_contracts WHERE tenant_id = ? AND status = 'active'", [$tid]),
+            'assets'    => (int) db()->value('SELECT COUNT(*) FROM ticket_assets WHERE tenant_id = ? AND deleted_at IS NULL', [$tid]),
+            'unbilled'  => count(\App\Tickets\Invoicing::unbilled($tid)),
+        ];
+        view('tickets/settings/billing', $this->nav('billing', ['title' => 'Χρόνος & χρέωση', 'values' => Setup::all($tid), 'products' => $products, 'stats' => $stats]));
+    }
+
+    public function saveBilling(): void
+    {
+        $this->guard();
+        $rules = [];
+        $input = [];
+        foreach (Setup::BILLING_KEYS as $k) {
+            [$def, , $rule] = Setup::SETTINGS[$k];
+            $input[$k] = isset($_POST[$k]) ? trim((string) $_POST[$k]) : (str_contains($rule, 'in:0,1') ? '0' : $def);
+            $rules[$k] = $rule;
+        }
+        foreach (['hourly_rate', 'invoice_vat'] as $k) {
+            if ($input[$k] !== '') {
+                $input[$k] = (string) parse_decimal($input[$k]);
+            }
+        }
+        $input['hourly_rate'] = $input['hourly_rate'] === '' ? '0' : $input['hourly_rate'];
+        $v = new Validator($input, $rules);
+        if ($v->fails()) {
+            Session::flash('_errors', $v->errors());
+            Session::flash('_old', $input);
+            Session::toast('error', 'Ελέγξτε τα πεδία.');
+            back();
+        }
+        $tid = $this->tid();
+        if ($input['invoice_product_id'] !== '' && !db()->value('SELECT 1 FROM crm_products WHERE id = ? AND tenant_id = ? AND active = 1', [(int) $input['invoice_product_id'], $tid])) {
+            $input['invoice_product_id'] = '';
+        }
+        foreach ($input as $k => $val) {
+            if (Setup::get($k, $tid) !== $val) {
+                Setup::set($k, $val, $tid);
+            }
+        }
+        Session::toast('success', 'Οι ρυθμίσεις αποθηκεύτηκαν.');
+        redirect('/settings/tickets/billing');
     }
 
     // ================================================================== τμήματα

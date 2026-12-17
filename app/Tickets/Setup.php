@@ -34,7 +34,17 @@ final class Setup
         'time_unit'            => ['1', 'Ελάχιστη μονάδα χρόνου (λεπτά)', 'integer|between:1,60'],
         'billable_default'     => ['0', 'Χρεώσιμος χρόνος από προεπιλογή', 'in:0,1'],
         'hourly_rate'          => ['0', 'Τιμή ώρας (€)', 'numeric'],
+        'contract_auto'        => ['1', 'Αυτόματη σύνδεση του ενεργού συμβολαίου', 'in:0,1'],
+        'invoice_grouping'     => ['ticket', 'Γραμμές τιμολογίου', 'in:ticket,entry,total'],
+        'invoice_round'        => ['1', 'Στρογγυλοποίηση χρόνου τιμολόγησης (λεπτά)', 'integer|between:1,60'],
+        'invoice_vat'          => ['', 'ΦΠΑ γραμμών χρόνου', 'nullable|numeric'],
+        'invoice_product_id'   => ['', 'Υπηρεσία τιμολογίου', 'nullable|integer'],
+        'asset_kinds'          => ['', 'Επιπλέον είδη εξοπλισμού', 'nullable|max:2000'],
+        'warranty_alert_days'  => ['30', 'Σήμανση λήξης εγγύησης (ημέρες πριν)', 'integer|between:0,365'],
     ];
+
+    /** Ρυθμίσεις της σελίδας «Χρόνος & χρέωση» (οι υπόλοιπες είναι στα «Γενικά») */
+    public const BILLING_KEYS = ['time_tracking', 'time_unit', 'billable_default', 'hourly_rate', 'contract_auto', 'invoice_grouping', 'invoice_round', 'invoice_vat', 'invoice_product_id', 'asset_kinds', 'warranty_alert_days'];
 
     private static array $done = [];
 

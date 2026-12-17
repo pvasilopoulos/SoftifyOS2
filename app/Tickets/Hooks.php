@@ -35,6 +35,8 @@ final class Hooks
         Workflow::register();
         Approvals::register();
         Checklist::register();
+        // Φάση 5: συμβόλαια (λήξη, αλλαγή πελάτη)
+        Contracts::register();
         Tickets::$closeChecks[] = static function (array $t): ?string {
             if (Setup::get('block_close_blocked', (int) $t['tenant_id']) !== '1') {
                 return null;
