@@ -83,6 +83,7 @@ final class Events
         'ticket.sla_warning'     => ['Κίνδυνος παραβίασης SLA', 'ticket'],
         'ticket.sla_breached'    => ['Παραβίαση SLA', 'ticket'],
         'ticket.csat'            => ['Αξιολόγηση πελάτη (CSAT)', 'ticket'],
+        'ticket.automation'      => ['Αυτοματισμός ticket (ενέργεια «Webhook»)', 'ticket'],
     ];
 
     /** Συμβάντα που παράγονται από τις αλλαγές ενός «.updated»: συμβάν => πεδία (ένα αρκεί) */

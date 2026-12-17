@@ -47,7 +47,7 @@ final class Macros
     public static function apply(array $m, array $t, int $uid): array
     {
         $html = trim((string) $m['body']) !== '' ? self::renderBody((string) $m['body'], $t, $uid) : '';
-        $actions = Rules::cleanActions(json_decode((string) $m['actions'], true) ?: []);
+        $actions = Rules::cleanActions(json_decode((string) $m['actions'], true) ?: [], false);
         $changes = [];
         if ($actions) {
             // πρώτα ο έλεγχος κλεισίματος, ώστε να μην εφαρμοστεί τίποτα μισό

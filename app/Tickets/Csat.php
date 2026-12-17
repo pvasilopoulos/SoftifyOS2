@@ -116,6 +116,11 @@ final class Csat
         if ($first || (int) $s['score'] !== $score) {
             Tickets::asSystem(static fn () => Tickets::event((int) $s['ticket_id'], 'csat', 'csat_score', $s['score'] !== null ? (string) $s['score'] : null, (string) $score));
         }
+        // αρνητική αξιολόγηση (1–2 στα 5, ή «μη ικανοποιημένος»): κανόνες αυτοματισμού
+        if (($first || (int) $s['score'] !== $score) && $score <= 2 && ($t = db()->first('SELECT * FROM tickets WHERE id = ?', [$s['ticket_id']]))) {
+            Tickets::boot();
+            Rules::fire('csat_negative', $t);
+        }
     }
 
     public static function label(?int $score, string $scale = '5'): string

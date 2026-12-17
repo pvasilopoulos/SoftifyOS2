@@ -305,7 +305,7 @@ final class Sla
             $label = self::TARGETS[$k] . ($min < 0 ? ', ' . self::span(-$min) . ' πριν τη λήξη' : ($min > 0 ? ', ' . self::span($min) . ' μετά τη λήξη' : ''));
             Tickets::event((int) $t['id'], $min < 0 ? 'sla_warning' : 'sla_escalated', null, null, mb_substr($label, 0, 190));
             db()->query('UPDATE tickets SET escalation_level = GREATEST(escalation_level, ?) WHERE id = ?', [min(255, $i + 1), $t['id']]);
-            Rules::run($t, Rules::cleanActions($esc['actions'] ?? []), ($min < 0 ? 'Κίνδυνος SLA: ' : 'Κλιμάκωση SLA: ') . $label);
+            Rules::run($t, Rules::cleanActions($esc['actions'] ?? [], false), ($min < 0 ? 'Κίνδυνος SLA: ' : 'Κλιμάκωση SLA: ') . $label);
             $t = db()->first('SELECT * FROM tickets WHERE id = ?', [$t['id']]) ?? $t;
             $n++;
         }

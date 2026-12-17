@@ -94,6 +94,8 @@ final class VarContext
                     'department' => Lists::name('departments', $t['department_id'], ''), 'resolution' => Lists::name('resolutions', $t['resolution_id'] ?? null, ''),
                     'channel' => ['email' => 'Email', 'portal' => 'Πύλη', 'form' => 'Φόρμα', 'phone' => 'Τηλέφωνο', 'web' => 'Εφαρμογή'][$t['channel'] ?? ''] ?? (string) ($t['channel'] ?? ''),
                     'cc' => (string) ($t['cc_emails'] ?? ''),
+                    'tags' => (string) ($t['tags'] ?? ''),
+                    'csat_score' => isset($t['csat_score']) && $t['csat_score'] !== null ? (string) $t['csat_score'] : '',
                     'assignees' => !empty($t['id']) ? Assignees::names((int) $t['id']) : '',
                     'primary_assignee' => !empty($t['assignee_id']) ? (string) db()->value('SELECT name FROM users WHERE id = ?', [(int) $t['assignee_id']]) : '',
                     'sla_status' => !empty($t['sla_breached']) ? 'Εκπρόθεσμο' : (!empty($t['resolution_due']) ? 'Εντός χρόνου' : ''),

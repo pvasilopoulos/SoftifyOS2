@@ -1,0 +1,62 @@
+/* Αυτοματισμοί tickets: «Πότε / Αν / Τότε» */
+.tka-form { display: grid; gap: 14px; }
+.tka-step { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); min-width: 0; }
+.tka-step > header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.tka-step > .btn { justify-self: start; }
+.tka-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; line-height: 1.6; vertical-align: 1px; border: 1px solid transparent; }
+.tka-when { color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, transparent); border-color: color-mix(in srgb, var(--primary) 30%, transparent); }
+.tka-if { color: var(--warning, #b7791f); background: color-mix(in srgb, var(--warning, #b7791f) 12%, transparent); border-color: color-mix(in srgb, var(--warning, #b7791f) 30%, transparent); }
+.tka-then { color: var(--success, #2f855a); background: color-mix(in srgb, var(--success, #2f855a) 12%, transparent); border-color: color-mix(in srgb, var(--success, #2f855a) 30%, transparent); }
+.tka-when-row, .tka-when-opts, .tka-when-opts > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tka-when-row > select.input { width: auto; max-width: 320px; }
+.tka-num { width: 90px; }
+.tka-top { display: flex; align-items: center; gap: 6px; }
+.tka-top select.input, .tka-group-head select.input { width: auto; max-width: 260px; }
+.tka-groups { display: grid; gap: 8px; }
+.tka-group { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); min-width: 0; }
+.tka-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tka-group-head > .btn:last-child { margin-left: auto; }
+.tka-group > .btn { justify-self: start; }
+.tka-rows, .tka-acts { display: grid; gap: 6px; min-width: 0; }
+.tka-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.tka-row select.input { width: auto; max-width: 260px; }
+.tka-op, .tka-val { display: contents; }
+.tka-val .input:not(select) { width: auto; min-width: 170px; flex: 1; max-width: 360px; }
+.tka-row.is-wide .tka-val textarea.input { max-width: none; flex-basis: 100%; order: 5; }
+.tka-move { display: inline-flex; margin-left: auto; }
+.tka-days { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.tka-day { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border: 1px solid var(--border); border-radius: 6px; font-size: 12.5px; cursor: pointer; }
+.tka-time { display: inline-flex; align-items: center; gap: 4px; }
+.tka-time .input { width: 110px; }
+.tka-empty { margin: 0; }
+.tka-flags { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.tka-test { display: grid; gap: 8px; padding: 10px 14px; border: 1px dashed var(--border-strong, var(--border)); border-radius: 12px; }
+.tka-test-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tka-test-row .input { width: 220px; }
+.tka-test-out { display: grid; gap: 6px; }
+.tka-result { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; border-left: 3px solid var(--border-strong, var(--border)); background: var(--surface-2); }
+.tka-result.is-ok { border-left-color: var(--success, #2f855a); }
+.tka-result.is-no { border-left-color: var(--danger, #c53030); }
+.tka-result-groups { display: grid; gap: 6px; }
+.tka-result-group { display: grid; gap: 2px; padding-left: 8px; }
+.tka-mark { display: inline-block; width: 1.2em; text-align: center; font-weight: 700; }
+.tka-mark.is-ok { color: var(--success, #2f855a); }
+.tka-mark.is-no { color: var(--danger, #c53030); }
+.tka-err { color: var(--danger, #c53030); font-size: 12.5px; }
+.tka-table tr.is-off .tka-sum { opacity: .6; }
+.tka-sum > div { margin-top: 2px; }
+.tka-count { white-space: nowrap; }
+.tka-tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.tka-tpl { display: grid; gap: 4px; align-content: start; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.tka-tpl > .btn { justify-self: start; margin-top: 4px; }
+.tka-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.tka-filter .input { width: auto; }
+.tka-runs .tka-subj { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tka-status { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 6px; font-size: 11.5px; font-weight: 600; background: var(--surface-2); }
+.tka-status-ok { color: var(--success, #2f855a); }
+.tka-status-error { color: var(--danger, #c53030); }
+.tka-status-limit { color: var(--warning, #b7791f); }
+@media (max-width: 720px) {
+    .tka-row select.input, .tka-val .input:not(select) { max-width: none; flex: 1 1 100%; }
+    .tka-move { margin-left: 0; }
+}

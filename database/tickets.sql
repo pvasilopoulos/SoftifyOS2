@@ -829,3 +829,42 @@ CREATE TABLE IF NOT EXISTS ticket_assignees (
 
 INSERT IGNORE INTO ticket_assignees (ticket_id, tenant_id, user_id, is_primary, assigned_at, assigned_by)
 SELECT id, tenant_id, assignee_id, 1, COALESCE(assigned_at, created_at), NULL FROM tickets WHERE assignee_id IS NOT NULL;
+
+-- ------------------------------------------------------------------ αυτοματισμοί (επέκταση των κανόνων)
+-- Ετικέτες ticket (χωρισμένες με κόμμα) για κανόνες / φίλτρα
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS tags VARCHAR(500) NULL AFTER language;
+-- Κανόνες: περιγραφή, ρυθμίσεις του «Πότε» (πεδίο από→σε, ώρες, μέρες, λεπτά), σφάλματα
+ALTER TABLE ticket_rules ADD COLUMN IF NOT EXISTS description VARCHAR(255) NULL AFTER name;
+ALTER TABLE ticket_rules ADD COLUMN IF NOT EXISTS trigger_opts TEXT NULL AFTER event;
+ALTER TABLE ticket_rules ADD COLUMN IF NOT EXISTS error_count INT UNSIGNED NOT NULL DEFAULT 0 AFTER run_count;
+ALTER TABLE ticket_rules ADD COLUMN IF NOT EXISTS last_error VARCHAR(255) NULL AFTER last_run_at;
+ALTER TABLE ticket_rules ADD COLUMN IF NOT EXISTS updated_by INT UNSIGNED NULL AFTER updated_at;
+
+-- Ιστορικό εκτελέσεων: πότε, σε ποιο ticket, τι έκανε, σφάλματα (κρατιούνται 90 ημέρες)
+CREATE TABLE IF NOT EXISTS ticket_rule_runs (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    rule_id     INT UNSIGNED NOT NULL,
+    ticket_id   INT UNSIGNED NOT NULL,
+    event       VARCHAR(20) NOT NULL,
+    status      VARCHAR(10) NOT NULL DEFAULT 'ok',
+    summary     VARCHAR(500) NULL,
+    error       VARCHAR(255) NULL,
+    depth       TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    created_at  DATETIME NOT NULL,
+    KEY idx_trr_rule (rule_id, id),
+    KEY idx_trr_ticket (ticket_id, created_at),
+    KEY idx_trr_tenant (tenant_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Χρονικοί κανόνες: μία εκτέλεση ανά ticket για κάθε «αφετηρία» (π.χ. το τελευταίο μήνυμα πελάτη)
+CREATE TABLE IF NOT EXISTS ticket_rule_fired (
+    rule_id     INT UNSIGNED NOT NULL,
+    ticket_id   INT UNSIGNED NOT NULL,
+    anchor      VARCHAR(40) NOT NULL,
+    fired_at    DATETIME NOT NULL,
+    PRIMARY KEY (rule_id, ticket_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Πότε άλλαξε τελευταία φορά η κατηγορία κατάστασης (για «σε αναμονή για Χ ημέρες»)
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS status_changed_at DATETIME NULL AFTER status_category;
+UPDATE tickets SET status_changed_at = COALESCE(updated_at, created_at) WHERE status_changed_at IS NULL;

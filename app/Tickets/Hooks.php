@@ -24,11 +24,20 @@ final class Hooks
             Rules::fire('updated', $after, ['changes' => $changes]);
         };
         Tickets::$onMessage[] = static function (array $t, array $m): void {
-            // το πρώτο μήνυμα ανήκει στη δημιουργία· «νέο μήνυμα πελάτη» είναι τα επόμενα
-            if ($m['kind'] === 'customer' && (int) db()->value("SELECT COUNT(*) FROM ticket_messages WHERE ticket_id = ? AND kind = 'customer'", [$t['id']]) > 1) {
-                Rules::fire('customer_reply', $t, ['message' => $m]);
+            if ($m['kind'] === 'customer') {
+                // το πρώτο μήνυμα ανήκει στη δημιουργία· «νέο μήνυμα πελάτη» είναι τα επόμενα
+                if ((int) db()->value("SELECT COUNT(*) FROM ticket_messages WHERE ticket_id = ? AND kind = 'customer'", [$t['id']]) > 1) {
+                    Rules::fire('customer_reply', $t, ['message' => $m]);
+                }
+                // κάθε εισερχόμενο email, και το πρώτο
+                if (($m['via'] ?? '') === 'email') {
+                    Rules::fire('email_in', $t, ['message' => $m]);
+                }
+            } elseif ($m['kind'] === 'reply' && ($m['via'] ?? '') !== 'rule') {
+                Rules::fire('agent_reply', $t, ['message' => $m]);
             }
         };
+        Automation::register();
         Sla::register();
         // Φάση 4: πρόσθετα πεδία, ροές, εγκρίσεις, checklist, μπλοκαρίσματα
         Fields::register();

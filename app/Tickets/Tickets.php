@@ -42,6 +42,7 @@ final class Tickets
         'problem_id'    => ['Πρόβλημα', null],
         'contract_id'   => ['Συμβόλαιο', null],
         'asset_id'      => ['Εξοπλισμός', null],
+        'tags'          => ['Ετικέτες', null],
     ];
 
     private static array $deptCache = [];
@@ -247,6 +248,7 @@ final class Tickets
             'type_id'         => !empty($d['type_id']) ? (int) $d['type_id'] : Lists::defaultId('types'),
             'status_id'       => $status,
             'status_category' => Lists::one('statuses', $status)['category'] ?? 'new',
+            'status_changed_at' => now(),
             'priority_id'     => !empty($d['priority_id']) ? (int) $d['priority_id'] : Lists::defaultId('priorities'),
             'category_id'     => !empty($d['category_id']) ? (int) $d['category_id'] : null,
             'assignee_id'     => !empty($d['assignee_id']) ? (int) $d['assignee_id'] : null,
@@ -442,6 +444,8 @@ final class Tickets
                 }
             } elseif ($k === 'requester_name') {
                 $v = $v ? mb_substr(trim((string) $v), 0, 190) : null;
+            } elseif ($k === 'tags') {
+                $v = self::normalizeTags((string) $v);
             }
             $old = $t[$k];
             if ((string) $old !== (string) $v) {
@@ -470,6 +474,9 @@ final class Tickets
         if (isset($data['status_id'])) {
             $cat = Lists::one('statuses', $data['status_id'])['category'];
             $data['status_category'] = $cat;
+            if ($cat !== $t['status_category']) {
+                $data['status_changed_at'] = $now;
+            }
             if ($cat === 'solved' && !$t['resolved_at']) {
                 $data['resolved_at'] = $now;
             }
@@ -747,6 +754,19 @@ final class Tickets
     }
 
     /** Απλό κείμενο σε ασφαλές HTML */
+    /** Ετικέτες: χωρισμένες με κόμμα, χωρίς διπλές (χωρίς διάκριση πεζών), έως 20 των 40 χαρακτήρων· κενό → null */
+    public static function normalizeTags(string $raw): ?string
+    {
+        $out = [];
+        foreach (explode(',', $raw) as $tag) {
+            $tag = mb_substr(trim((string) preg_replace('/\s+/u', ' ', $tag)), 0, 40);
+            if ($tag !== '' && !isset($out[mb_strtolower($tag)])) {
+                $out[mb_strtolower($tag)] = $tag;
+            }
+        }
+        return $out ? mb_substr(implode(', ', array_slice(array_values($out), 0, 20)), 0, 500) : null;
+    }
+
     public static function textToHtml(string $text): string
     {
         return '<p>' . str_replace("\n", '<br>', e(trim($text))) . '</p>';

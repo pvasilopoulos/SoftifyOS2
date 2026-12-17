@@ -38,6 +38,26 @@ final class Assign
         return $uid;
     }
 
+    /**
+     * Επιλογή συνεργάτη του τμήματος με συγκεκριμένο τρόπο (κανόνες αυτοματισμού): round_robin | load.
+     * Δεν αναθέτει· για round_robin ενημερώνει τον «τελευταίο» του τμήματος.
+     */
+    public static function choose(array $t, string $mode): ?int
+    {
+        if (!$t['department_id']) {
+            return null;
+        }
+        $dept = db()->first('SELECT * FROM ticket_departments WHERE id = ? AND tenant_id = ?', [$t['department_id'], $t['tenant_id']]);
+        if (!$dept) {
+            return null;
+        }
+        $uid = self::pick(['assign_mode' => $mode === 'round_robin' ? 'round_robin' : 'load'] + $dept, $t);
+        if ($uid && $mode === 'round_robin') {
+            db()->update('ticket_departments', ['last_assigned_id' => $uid], 'id = ?', [$dept['id']]);
+        }
+        return $uid;
+    }
+
     /** Υποψήφιοι: ενεργά μέλη (agents και υπεύθυνοι) που είναι διαθέσιμοι και κάτω από το όριό τους */
     public static function candidates(array $dept): array
     {

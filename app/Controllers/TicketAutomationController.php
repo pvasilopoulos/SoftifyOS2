@@ -14,7 +14,7 @@ use App\Tickets\Setup;
 use App\Tickets\Sla;
 
 /**
- * Ρυθμίσεις tickets, φάση 3: ωράρια & πολιτικές SLA (με κλιμακώσεις), κανόνες δρομολόγησης, macros.
+ * Ρυθμίσεις tickets, φάση 3: ωράρια & πολιτικές SLA (με κλιμακώσεις), macros (οι αυτοματισμοί στο TicketRulesController).
  * Μοιράζεται το μενού και τις κεφαλίδες του TicketSettingsController.
  */
 final class TicketAutomationController extends CrmController
@@ -173,7 +173,7 @@ final class TicketAutomationController extends CrmController
             if (!isset(Sla::TARGETS[$k]) || $min === null) {
                 continue;
             }
-            $actions = Rules::cleanActions($esc['actions'] ?? []);
+            $actions = Rules::cleanActions($esc['actions'] ?? [], false);
             if (!$actions) {
                 continue;
             }
@@ -231,60 +231,7 @@ final class TicketAutomationController extends CrmController
         json(['ok' => true]);
     }
 
-    // ================================================================== κανόνες
-
-    public function rules(): void
-    {
-        $this->guard();
-        $tid = $this->tid();
-        $rules = db()->all('SELECT * FROM ticket_rules WHERE tenant_id = ? ORDER BY event, sort, id', [$tid]);
-        view('tickets/settings/rules', ['section' => 'rules', 'title' => 'Κανόνες δρομολόγησης', 'rules' => $rules, 'schema' => Rules::schema($tid)]);
-    }
-
-    public function saveRule(string $id = '0'): void
-    {
-        $this->guard();
-        $tid = $this->tid();
-        $r = (int) $id ? (db()->first('SELECT * FROM ticket_rules WHERE id = ? AND tenant_id = ?', [(int) $id, $tid]) ?? abort(404)) : null;
-        $data = $this->validate(['name' => 'required|max:120', 'event' => 'required|in:' . implode(',', array_keys(Rules::EVENTS))]);
-        $conds = Rules::cleanConditions((string) input('conditions', '[]'));
-        $actions = Rules::cleanActions((string) input('actions', '[]'));
-        if (!$actions) {
-            $this->failWith('actions', 'Προσθέστε τουλάχιστον μία ενέργεια.');
-        }
-        if ($data['event'] === 'updated' && !$conds) {
-            $this->failWith('conditions', 'Οι κανόνες «Αλλαγή ticket» χρειάζονται τουλάχιστον μία συνθήκη (π.χ. «Άλλαξε το πεδίο»), ώστε να μην τρέχουν σε κάθε αλλαγή.');
-        }
-        $row = [
-            'name' => $data['name'], 'event' => $data['event'], 'match_all' => input('match_all', '1') === '1' ? 1 : 0,
-            'conditions' => json_encode($conds, JSON_UNESCAPED_UNICODE), 'actions' => json_encode($actions, JSON_UNESCAPED_UNICODE),
-            'stop' => input('stop') === '1' ? 1 : 0, 'active' => input('active') === '1' ? 1 : 0, 'updated_at' => now(),
-        ];
-        if ($r) {
-            db()->update('ticket_rules', $row, 'id = ?', [$r['id']]);
-        } else {
-            db()->insert('ticket_rules', $row + ['tenant_id' => $tid, 'sort' => (int) db()->value('SELECT COALESCE(MAX(sort), 0) + 1 FROM ticket_rules WHERE tenant_id = ?', [$tid]), 'created_at' => now()]);
-        }
-        Audit::log($r ? 'tickets.rule_updated' : 'tickets.rule_created', ($r ? 'Αλλαγή' : 'Νέος') . " κανόνας «{$row['name']}»");
-        Session::toast('success', 'Ο κανόνας αποθηκεύτηκε.');
-        redirect('/settings/tickets/rules');
-    }
-
-    public function deleteRule(string $id): void
-    {
-        $this->guard();
-        $r = db()->first('SELECT * FROM ticket_rules WHERE id = ? AND tenant_id = ?', [(int) $id, $this->tid()]) ?? abort(404);
-        db()->query('DELETE FROM ticket_rules WHERE id = ?', [$r['id']]);
-        Audit::log('tickets.rule_deleted', "Διαγραφή κανόνα «{$r['name']}»");
-        Session::toast('success', 'Ο κανόνας διαγράφηκε.');
-        redirect('/settings/tickets/rules');
-    }
-
-    public function sortRules(): void
-    {
-        $this->guard();
-        $this->sortRows('ticket_rules');
-    }
+    // Οι κανόνες αυτοματισμού είναι στο TicketRulesController.
 
     // ================================================================== macros
 
@@ -305,7 +252,7 @@ final class TicketAutomationController extends CrmController
             'name' => 'required|max:120', 'scope' => 'required|in:' . implode(',', array_keys(Macros::SCOPES)),
             'department_id' => 'nullable|integer', 'owner_id' => 'nullable|integer', 'body' => 'nullable|max:20000',
         ]);
-        $actions = Rules::cleanActions((string) input('actions', '[]'));
+        $actions = Rules::cleanActions((string) input('actions', '[]'), false);
         if (trim((string) ($data['body'] ?? '')) === '' && !$actions) {
             $this->failWith('body', 'Γράψτε κείμενο ή προσθέστε ενέργειες.');
         }

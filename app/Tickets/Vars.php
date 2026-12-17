@@ -78,6 +78,7 @@ final class Vars
             'ticket.assignees' => ['Υπεύθυνοι (όλοι)', 'text'], 'ticket.primary_assignee' => ['Κύριος υπεύθυνος', 'text'],
             'ticket.department' => ['Τμήμα', 'text'], 'ticket.resolution' => ['Αιτία κλεισίματος', 'text'], 'ticket.channel' => ['Κανάλι', 'text'],
             'ticket.requester_name' => ['Όνομα αιτούντος', 'text'], 'ticket.requester_email' => ['Email αιτούντος', 'email'], 'ticket.cc' => ['Κοινοποίηση (CC)', 'text'],
+            'ticket.tags' => ['Ετικέτες', 'text'], 'ticket.csat_score' => ['Βαθμός CSAT', 'text'],
             'ticket.created_at' => ['Άνοιξε', 'datetime'], 'ticket.updated_at' => ['Τελευταία ενημέρωση', 'datetime'], 'ticket.resolved_at' => ['Επιλύθηκε', 'datetime'],
             'ticket.closed_at' => ['Έκλεισε', 'datetime'], 'ticket.due_at' => ['Προθεσμία', 'datetime'], 'ticket.first_response_due' => ['SLA πρώτης απάντησης', 'datetime'],
             'ticket.resolution_due' => ['SLA επίλυσης', 'datetime'], 'ticket.sla_status' => ['Κατάσταση SLA', 'text'], 'ticket.time_spent' => ['Χρόνος εργασίας', 'text'],
