@@ -670,18 +670,27 @@
         }
         function peoplePicker(people, multi, exclude) {
             exclude = exclude || [];
-            return '<div class="msg-search msg-search-in"><input type="search" placeholder="Αναζήτηση συναδέλφου…" data-ppl-filter></div><div class="msg-people" data-ppl>'
-                + people.filter(function (p) { return p.id !== boot.me.id && exclude.indexOf(p.id) < 0; }).map(function (p) {
-                    return '<label class="msg-person" data-name="' + esc(p.name.toLowerCase()) + '">'
+            var list = people.filter(function (p) { return p.id !== boot.me.id && exclude.indexOf(p.id) < 0; });
+            if (!list.length) {
+                return '<p class="msg-ppl-empty muted">' + (exclude.length ? 'Όλοι οι ενεργοί συνάδελφοι είναι ήδη μέλη.' : 'Δεν υπάρχουν άλλοι ενεργοί χρήστες στον οργανισμό. Προσθέστε ή ενεργοποιήστε χρήστες από τη Διαχείριση χρηστών.') + '</p>';
+            }
+            return '<div class="msg-search msg-search-in"><input type="search" placeholder="Αναζήτηση συναδέλφου (όνομα ή email)…" data-ppl-filter aria-label="Αναζήτηση συναδέλφου"></div><div class="msg-people" data-ppl>'
+                + list.map(function (p) {
+                    return '<label class="msg-person" data-name="' + esc(fold(p.name + ' ' + (p.email || '') + ' ' + (p.title || ''))) + '">'
                         + (multi ? '<input type="checkbox" value="' + p.id + '">' : '<input type="radio" name="ppl" value="' + p.id + '">')
                         + avatar(p, 'msg-av-sm') + '<span><strong>' + esc(p.name) + '</strong><small class="muted">' + esc(p.title || PRESENCE[p.presence]) + '</small></span></label>';
-                }).join('') + '</div>';
+                }).join('') + '<p class="msg-ppl-empty muted" data-ppl-none hidden>Δεν βρέθηκε συνάδελφος.</p></div>';
         }
         function wirePeople(m) {
             var f = m.querySelector('[data-ppl-filter]');
             if (f) f.addEventListener('input', function () {
-                var q = f.value.trim().toLowerCase();
-                m.querySelectorAll('.msg-person').forEach(function (l) { l.hidden = q && l.dataset.name.indexOf(q) < 0; });
+                // Κάθε λέξη πρέπει να ταιριάζει, χωρίς τόνους και κεφαλαία
+                var words = fold(f.value).split(/\s+/).filter(Boolean), shown = 0;
+                m.querySelectorAll('.msg-person').forEach(function (l) {
+                    l.hidden = !words.every(function (w) { return l.dataset.name.indexOf(w) >= 0; });
+                    if (!l.hidden) shown++;
+                });
+                m.querySelector('[data-ppl-none]').hidden = shown > 0;
             });
         }
         function picked(m) { return Array.prototype.map.call(m.querySelectorAll('[data-ppl] input:checked'), function (i) { return parseInt(i.value, 10); }); }

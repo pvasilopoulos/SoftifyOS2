@@ -67,7 +67,8 @@ final class Messenger
              ORDER BY u.name",
             [self::tid()]
         );
-        return array_map(static fn ($u) => self::person($u), $rows);
+        // Το email μόνο εδώ (για αναζήτηση συναδέλφου), όχι σε κάθε μήνυμα
+        return array_map(static fn ($u) => self::person($u) + ['email' => (string) $u['email']], $rows);
     }
 
     public static function person(array $u): array
