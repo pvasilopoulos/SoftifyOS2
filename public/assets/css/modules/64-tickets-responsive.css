@@ -1,0 +1,332 @@
+/* =====================================================================
+   Tickets σε κινητό (≤640) και tablet (641–1279)
+   Όλοι οι κανόνες είναι μέσα σε media queries < 1280px· στο desktop
+   κρύβονται μόνο τα στοιχεία που υπάρχουν για τις στενές οθόνες.
+   ===================================================================== */
+.tk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+.tk-head-more, .tk-pane-switch, .tks-nav-pick, .tk-sheet-head { display: none; }
+/* Κλειστά popovers δεν πιάνουν χώρο (έβγαζαν οριζόντιο scroll στο κινητό) */
+.tk-ai-draft:not([open]) > .tk-ai-pop { display: none; }
+
+/* ---------- Touch: στόχοι ≥ 44px (κινητό, ή tablet με αφή) */
+@media (max-width: 640px), (max-width: 1279px) and (pointer: coarse) {
+    .tk-layout .input, .tk-layout .btn, .tk-show .input:not(.tk-rte-area), .tk-show .btn,
+    .tks-layout .input, .tks-layout .btn, .tks-nav-pick .input, .tk-head-more .btn { min-height: 44px; }
+    .tk-layout .btn-sm, .tk-show .btn-sm, .tks-layout .btn-sm { padding: 0 14px; }
+    .tk-layout .input-sm, .tk-show .input-sm, .tks-layout .input-sm { height: 44px; font-size: 15px; }
+    .tk-show .btn-icon, .tk-layout .btn-icon, .tks-layout .btn-icon { min-width: 44px; min-height: 44px; }
+    .tk-rte-bar button { min-width: 40px; height: 40px; }
+    .tk-composer-tabs button { min-height: 40px; }
+    .tk-show .dropdown-menu a, .tk-show .dropdown-menu button,
+    .tk-layout .dropdown-menu a, .tk-page-head .dropdown-menu a { min-height: 44px; }
+    .tk-check input, .tk-side input[type=checkbox] { width: 20px; height: 20px; }
+    .tk-queue { min-height: 44px; }
+    .tk-side details > summary { min-height: 44px; display: flex; align-items: center; gap: 6px; }
+    .tk-side .tk-asg-add, .tk-side [data-asg-add] { min-height: 36px; }
+}
+
+/* =====================================================================
+   Λίστα tickets
+   ===================================================================== */
+@media (max-width: 1279px) {
+    .tk-toolbar .search-box { flex: 1 1 0; min-width: 0; }
+    .tk-toolbar .search-box .input { min-width: 0; width: 100%; }
+    .tk-toolbar .filters-toggle { min-width: 44px; }
+    /* Στήλη «Κίνηση»: φαίνεται στον τίτλο της γραμμής (hover) — εδώ κερδίζουμε πλάτος */
+    .tk-table th:last-child, .tk-table td.tk-c-act { display: none; }
+}
+@media (min-width: 1101px) and (max-width: 1279px) {
+    .tk-table-wrap { overflow-x: auto; }
+    .tk-asg-first { display: none; }
+}
+
+/* Ουρές ως chips με οριζόντια κύλιση (χωρίς μπάρα κύλισης) */
+@media (max-width: 860px) {
+    .tk-layout { gap: 12px; }
+    .tk-queues {
+        display: flex; gap: 6px; padding: 2px 0; background: none; border: 0; box-shadow: none; border-radius: 0;
+        overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .tk-queues::-webkit-scrollbar { display: none; }
+    .tk-queues.fade-end { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+    .tk-queues.fade-start { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
+    .tk-queues.fade-start.fade-end { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+    .tk-queues nav { display: flex; gap: 6px; }
+    .tk-queue {
+        flex: none; scroll-snap-align: start; gap: 7px; height: 40px; padding: 0 14px; white-space: nowrap;
+        border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2);
+    }
+    .tk-queue span:not(.count) { overflow: visible; }
+    .tk-queue.active { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); color: var(--primary); }
+    .tk-queue .count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--surface-3); display: inline-grid; place-items: center; font-size: 11.5px; }
+    .tk-queue.active .count { background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--primary); }
+    .tk-queue.is-alert .count { background: var(--danger-soft); }
+    /* Αποθηκευμένες προβολές: chips στη σειρά, χωρίς κουμπί διαγραφής */
+    .tk-queues .tk-view-row { display: flex; flex: none; }
+    .tk-queues .tk-view-row .btn-icon { display: none; }
+}
+
+@media (max-width: 760px) {
+    /* Κεφαλίδα: τίτλος + «Νέο ticket» + «⋯» σε μία γραμμή */
+    .tk-page-head { flex-direction: row; flex-wrap: nowrap; align-items: flex-end; margin-bottom: 12px; }
+    .tk-page-head .actions .btn { min-height: 44px; }
+    .tk-page-head > div:first-child { flex: 1 1 auto; }
+    .tk-page-head h1 { font-size: 22px; }
+    .tk-page-head .subtitle { display: none; }
+    .page-header.tk-page-head .actions { width: auto; flex: none; flex-wrap: nowrap; gap: 6px; }
+    .page-header.tk-page-head .actions > a.btn-ghost { display: none; }
+    .page-header.tk-page-head .actions > .btn-primary { flex: none; padding: 0 14px; }
+    .page-header.tk-page-head .actions > .dropdown.tk-head-more { display: block; flex: none; }
+    .tk-head-more .btn { width: 44px; padding: 0; justify-content: center; }
+
+    /* Γραμμή εργαλείων: αναζήτηση + «Φίλτρα» σε μία γραμμή */
+    .tk-list-card > .tk-toolbar { padding: 10px 12px; gap: 8px; }
+    .tk-toolbar .filters-toggle { height: 44px; padding: 0 12px; }
+
+    /* Πάνελ φίλτρων → bottom sheet */
+    .tk-toolbar.has-filters:not(.filters-collapsed)::before {
+        content: ""; position: fixed; inset: 0; z-index: 58; background: rgba(15, 23, 42, .45); animation: tkFade .15s ease;
+    }
+    .tk-toolbar.has-filters:not(.filters-collapsed) > .filters-panel {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 59;
+        grid-template-columns: minmax(0, 1fr); gap: 12px; max-height: 82dvh; overflow-y: auto; overscroll-behavior: contain;
+        margin: 0; padding: 6px 16px calc(16px + env(safe-area-inset-bottom));
+        border: 0; border-top: 1px solid var(--border); border-radius: 18px 18px 0 0;
+        background: var(--surface); box-shadow: 0 -16px 40px -12px rgba(15, 23, 42, .4);
+        animation: sheetUp .22s cubic-bezier(.2, .8, .2, 1);
+    }
+    .filters-panel > .tk-sheet-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        position: sticky; top: -6px; z-index: 1; margin: 0 -16px; padding: 14px 16px 8px; background: var(--surface);
+    }
+    .filters-panel > .tk-sheet-head::before { content: ""; position: absolute; top: 6px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: var(--border-strong); }
+    .filters-panel > .tk-sheet-head b { font-size: 16px; }
+    .tk-toolbar .filters-panel .ff-field .input { height: 44px; font-size: 16px; }
+
+    /* Σελιδοποίηση */
+    .tk-list-card .pagination { padding: 12px; }
+}
+@keyframes tkFade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Γραμμές πίνακα → κάρτες (κινητό και tablet) */
+@media (max-width: 1100px) {
+    .tk-table-wrap { overflow: visible; }
+    .tk-table, .tk-table > tbody { display: block; width: 100%; }
+    .tk-table > thead { display: none; }
+    .tk-table > tbody > tr {
+        position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+        padding: 12px 14px 12px 52px; border-bottom: 1px solid var(--border);
+    }
+    .tk-table > tbody > tr:last-child { border-bottom: 0; }
+    .tk-table > tbody > tr:hover { background: transparent; }
+    .tk-table > tbody > tr:active { background: var(--surface-2); }
+    .tk-table > tbody > tr > td { display: block; padding: 0 !important; border: 0 !important; min-width: 0; }
+    .tk-table > tbody > tr > td.tk-check {
+        position: absolute; z-index: 2; left: 0; top: 0; bottom: 0; width: 48px;
+        display: flex; justify-content: center; padding-top: 14px !important; cursor: pointer;
+    }
+    .tk-table > tbody > tr > td.tk-subject-cell { flex: 1 1 100%; min-width: 0; }
+    .tk-table .tk-subject { display: block; font-size: 15px; line-height: 1.35; }
+    .tk-table .tk-subject .tk-number { display: block; margin: 0 0 2px; font-size: 11.5px; }
+    /* Όλη η κάρτα ανοίγει το ticket */
+    .tk-table .tk-subject::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+    .tk-table .tk-meta { margin-top: 4px; font-size: 12.5px; }
+    .tk-table > tbody > tr > td.tk-c-cust { flex: 1 1 100%; order: 1; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tk-table > tbody > tr > td.tk-c-status { order: 2; }
+    .tk-table > tbody > tr > td.tk-c-prio { order: 3; }
+    .tk-table > tbody > tr > td.tk-c-due { order: 4; display: inline-flex; align-items: center; gap: 4px; }
+    .tk-table > tbody > tr > td.tk-c-due.is-none { display: none; }
+    .tk-table > tbody > tr > td.tk-c-asg { order: 5; margin-left: auto; }
+    .tk-table .tk-asg-first { display: none; }
+    .tk-table .tk-c-asg > .muted { display: none; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+    .tk-table > tbody > tr { padding-right: 18px; }
+    .tk-table > tbody > tr > td.tk-c-cust { flex: 1 1 auto; }
+}
+@media (max-width: 760px) {
+    /* Μαζικές ενέργειες: πλωτή μπάρα πάνω από το κάτω μενού */
+    .tk-bulk {
+        position: fixed; z-index: 35; left: 8px; right: 8px; bottom: calc(var(--bottom-nav-h, 64px) + 8px + env(safe-area-inset-bottom));
+        flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 8px; padding: 8px 10px;
+        background: var(--surface); border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--border)); border-radius: 14px;
+        box-shadow: 0 12px 32px -8px rgba(15, 23, 42, .4);
+    }
+    .tk-bulk::-webkit-scrollbar { display: none; }
+    .tk-bulk > * { flex: none; }
+    .tk-bulk > span { padding: 0 4px; white-space: nowrap; }
+    .tk-bulk select.input { max-width: 190px; }
+    .tk-list-card:has(.tk-bulk:not([hidden])) { padding-bottom: 76px; }
+}
+
+/* =====================================================================
+   Σελίδα ticket
+   ===================================================================== */
+/* Tablet οριζόντια: συνομιλία + στενότερη στήλη πεδίων */
+@media (min-width: 901px) and (max-width: 1279px) {
+    .tk-show-grid { grid-template-columns: minmax(0, 1fr) 290px; }
+    .tk-side {
+        position: sticky; top: calc(var(--topbar-h, 64px) + 12px);
+        max-height: calc(100dvh - var(--topbar-h, 64px) - var(--bottom-nav-h, 64px) - 28px); overflow: auto;
+    }
+    html.has-app-tabs .tk-side { top: calc(var(--topbar-h, 64px) + var(--tabs-h, 40px) + 12px); max-height: calc(100dvh - var(--topbar-h, 64px) - var(--tabs-h, 40px) - var(--bottom-nav-h, 64px) - 28px); }
+}
+
+/* Κινητό & tablet κάθετα: «Συνομιλία | Στοιχεία» */
+@media (max-width: 900px) {
+    .tk-pane-switch {
+        display: flex; position: sticky; z-index: 20; top: calc(var(--topbar-h, 64px) + 8px);
+        margin: 0 0 12px; padding: 4px; box-shadow: var(--shadow-sm);
+    }
+    html.has-app-tabs .tk-pane-switch { top: calc(var(--topbar-h, 64px) + var(--tabs-h, 40px) + 8px); }
+    .tk-pane-switch { background: color-mix(in srgb, var(--surface-3) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--border); border-radius: 12px; }
+    .tk-pane-switch button {
+        flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 12px;
+        border: 0; border-radius: 9px; background: none; color: var(--text-2); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent;
+    }
+    .tk-pane-switch button.active { background: var(--surface); color: var(--primary); box-shadow: var(--shadow-sm); }
+    .tk-pane-switch button:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+    .tk-show-grid { grid-template-columns: minmax(0, 1fr); }
+    .tk-show-grid.is-side > .tk-main { display: none; }
+    .tk-show-grid:not(.is-side) > .tk-side { display: none; }
+    .tk-side { position: static; max-height: none; overflow: visible; padding-bottom: 0; }
+
+    /* Συντάκτης απάντησης: κολλάει πάνω από το κάτω μενού */
+    .tk-composer {
+        position: sticky; z-index: 15; bottom: calc(var(--bottom-nav-h, 64px) + 8px + env(safe-area-inset-bottom));
+        box-shadow: 0 -10px 30px -14px rgba(15, 23, 42, .45);
+        max-height: calc(100dvh - var(--topbar-h, 64px) - var(--bottom-nav-h, 64px) - 32px - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain;
+    }
+    .tk-composer.is-mini { gap: 8px; padding: 8px; }
+    .tk-composer.is-mini > .tk-addr, .tk-composer.is-mini > .tk-note-hint, .tk-composer.is-mini > .tk-file-list,
+    .tk-composer.is-mini > .tk-composer-foot, .tk-composer.is-mini > .tk-collision, .tk-composer.is-mini .tk-rte-bar { display: none; }
+    .tk-composer.is-mini .tk-rte-area { min-height: 44px; max-height: 44px; overflow: hidden; padding: 11px 12px; }
+    .tk-composer:not(.is-mini) .tk-rte-area { min-height: 120px; max-height: 40dvh; }
+}
+
+@media (max-width: 640px) {
+    .tk-head { margin-bottom: 10px; }
+    .tk-head h1 { font-size: 19px; line-height: 1.3; }
+    .tk-head .tk-number { display: block; font-size: 12px; margin-bottom: 2px; }
+    .tk-head .actions { gap: 6px; }
+    .tk-head .actions > .btn { flex: 1 1 0; }
+    .tk-head .actions > .dropdown { flex: none; }
+    .tk-head .actions .btn-icon-only { width: 44px; padding: 0; justify-content: center; }
+    .tk-presence:empty { display: none; }
+
+    /* Μηνύματα: λιγότερη εσοχή, όνομα σε όλο το πλάτος */
+    .tk-thread { gap: 10px; }
+    .tk-msg > header { padding: 10px 6px 0 12px; gap: 8px; align-items: center; }
+    .tk-msg > header .avatar { width: 32px; height: 32px; font-size: 12px; flex: none; }
+    .tk-msg-who { flex: 1 1 0; line-height: 1.3; }
+    .tk-msg-who { overflow-wrap: anywhere; }
+    .tk-msg-who > span.muted { display: block; font-size: 12px; }
+    .tk-msg-side { gap: 0; flex-wrap: nowrap; }
+    .tk-msg-side time { font-size: 11.5px; white-space: nowrap; }
+    .tk-msg-body, .tk-attachments, .tk-edited { padding-left: 12px; padding-right: 12px; }
+    .tk-msg-body { font-size: 15px; }
+    .tk-attachments li span { max-width: 170px; }
+    .tk-event { padding: 0 4px; flex-wrap: wrap; }
+
+    /* Συντάκτης */
+    .tk-composer { padding: 10px; margin-top: 12px; }
+    .tk-composer-tabs { display: flex; flex-wrap: nowrap; }
+    .tk-composer-tabs button { flex: 1 1 auto; justify-content: center; padding: 6px 8px; font-size: 13px; white-space: nowrap; }
+    .tk-composer-tabs button .icon { display: none; }
+    .tk-composer.is-mini > .tk-composer-tabs button { min-height: 36px; }
+    .tk-addr label { grid-template-columns: 44px minmax(0, 1fr); }
+    .tk-addr-toggles { padding-left: 52px; }
+    .tk-addr-toggles .btn-link { min-height: 32px; }
+    .tk-rte-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .tk-rte-bar::-webkit-scrollbar { display: none; }
+    .tk-rte-area { font-size: 16px; }
+    .tk-composer-foot { gap: 6px; }
+    /* Δευτερεύοντα κουμπιά: μόνο εικονίδιο (το κείμενο μένει για αναγνώστες οθόνης) */
+    .tk-composer-foot > label.btn, .tk-composer-foot > details > summary.btn, .tk-composer-foot > [data-tk-preview] {
+        font-size: 0; gap: 0; width: 44px; padding: 0; justify-content: center;
+    }
+    .tk-composer-foot .spacer { flex: 1 1 100%; height: 0; }
+    .tk-composer-foot > select[name="status_id"], .tk-composer-foot > .fsel:has(select[name="status_id"]) { flex: 1 1 100%; min-width: 0; }
+    .tk-composer-foot .tk-macro-select { flex: 1 1 140px; min-width: 0; }
+    .tk-send-group { flex: 1 1 auto; display: flex; }
+    .tk-send-group [data-tk-send] { height: 44px; flex: 1; justify-content: center; }
+    .tk-composer .dropdown:not(.open) > .dropdown-menu { display: none; }
+    /* Popovers (Άρθρο, Πρόταση) ως φύλλο πάνω από το κάτω μενού */
+    .tk-ai-draft[open] > .tk-ai-pop {
+        position: fixed; left: 8px; right: 8px; width: auto; z-index: 40;
+        bottom: calc(var(--bottom-nav-h, 64px) + 8px + env(safe-area-inset-bottom)); max-height: 60dvh; overflow: auto;
+    }
+    .tk-schedule[open] { flex: 1 1 100%; }
+
+    /* Στοιχεία */
+    .tk-side { gap: 10px; }
+}
+
+/* =====================================================================
+   Αναφορές
+   ===================================================================== */
+@media (max-width: 1279px) {
+    /* Οι κρυφές ετικέτες ωρών (position: absolute) έβγαιναν έξω από την κύλιση του πίνακα */
+    .table-wrap:has(> .tkr-heat) { position: relative; overflow-x: auto; scrollbar-width: thin; }
+}
+
+/* =====================================================================
+   Ρυθμίσεις tickets
+   ===================================================================== */
+@media (max-width: 860px) {
+    .tks-nav-pick { display: block; }
+    .tks-nav-pick .input { width: 100%; font-weight: 600; }
+    .tks-layout > .tks-nav { display: none; }
+    .tks-savebar { bottom: calc(var(--bottom-nav-h, 64px) + env(safe-area-inset-bottom)); }
+}
+
+/* «Ποιο πρότυπο φεύγει»: γραμμές πίνακα → κάρτες με ετικέτα ανά γεγονός */
+@media (max-width: 760px) {
+    .tkt-matrix, .tkt-matrix > tbody { display: block; width: 100%; }
+    .tkt-matrix > thead { display: none; }
+    .tkt-matrix > tbody > tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+    .tkt-matrix > tbody > tr > th, .tkt-matrix > tbody > tr > td { display: block; padding: 0 !important; border: 0 !important; min-width: 0 !important; }
+    .tkt-matrix > tbody > tr > th[scope="row"], .tkt-matrix > tbody > tr.tkt-group > th, .tkt-matrix > tbody > tr > td[colspan] { grid-column: 1 / -1; }
+    .tkt-matrix > tbody > tr.tkt-group { padding: 10px 14px 6px; background: var(--surface-2); }
+    .tkt-matrix > tbody > tr > td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+    .tkt-matrix > tbody > tr > td.tkt-na { display: none; }
+    .tkt-matrix .tkt-cell { width: 100%; }
+}
+
+/* Email builder: λίστα μπλοκ και προεπισκόπηση σε μία στήλη */
+@media (max-width: 640px) {
+    .eb-page-header { flex-wrap: wrap; }
+    .eb-page-header .actions { width: 100%; }
+}
+
+/* Κουμπιά αποθήκευσης που κολλάνε κάτω: πάνω από το κάτω μενού (tablet & κινητό) */
+@media (max-width: 1279px) {
+    .tkt-matrix-foot, .tks-savebar { bottom: calc(var(--bottom-nav-h, 64px) + env(safe-area-inset-bottom)); }
+}
+
+/* ---------- Builder αυτοματισμών: τα select με μεγάλες επιλογές να μη φαρδαίνουν τη σελίδα */
+@media (max-width: 760px) {
+    .tka-row > select.input, .tka-row .tka-val .input, .tka-row > .fsel { min-width: 0; max-width: 100%; }
+    .tka-row > .btn-icon { flex: none; }
+}
+
+/* ---------- Email Builder: η προεπισκόπηση κειμένου στον τίτλο του block (nowrap) φάρδαινε τη στήλη */
+@media (max-width: 1279px) {
+    .eb-blocks { grid-template-columns: minmax(0, 1fr); }
+    .eb-block-title > .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 640px) {
+    .eb-block-head .btn-icon, .eb-block-head button:not(.eb-block-title) { min-width: 36px; min-height: 40px; }
+    .eb-block-title > .muted { display: none; }
+}
+
+/* ---------- Ρυθμίσεις: μεγάλες διαδρομές/διευθύνσεις σε <code> να σπάνε */
+@media (max-width: 860px) {
+    .tks-main code, .tks-main .alert { overflow-wrap: anywhere; }
+}
+@media (max-width: 760px) {
+    .tks-list { grid-template-columns: minmax(0, 1fr); }
+    .tks-list > li { min-width: 0; }
+    .tks-list-form { min-width: 0; flex: 1 1 0; }
+    .tks-list-form .input { min-width: 0; }
+}

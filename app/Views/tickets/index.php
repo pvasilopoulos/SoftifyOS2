@@ -20,7 +20,7 @@ $dueOf = static function (array $t): ?string {
 };
 $qs = $_GET ? '?' . http_build_query($_GET) : '';
 ?>
-<div class="page-header">
+<div class="page-header tk-page-head">
     <div>
         <h1>Tickets</h1>
         <p class="subtitle">Αιτήματα υποστήριξης από email, τηλέφωνο, πύλη και φόρμες</p>
@@ -35,6 +35,18 @@ $qs = $_GET ? '?' . http_build_query($_GET) : '';
         <?php endif; ?>
         <?php if (can('tickets.create')): ?>
             <a class="btn btn-primary" href="<?= url('/tickets/create') ?>"><?= icon('plus', 16) ?> Νέο ticket</a>
+        <?php endif; ?>
+        <?php if (can('tickets.reports') || can('tickets.settings')): ?>
+            <div class="dropdown tk-head-more" data-dropdown>
+                <button type="button" class="btn btn-ghost btn-icon-only" data-dropdown-toggle aria-label="Περισσότερες ενέργειες" title="Περισσότερες ενέργειες"><?= icon('more', 18) ?></button>
+                <div class="dropdown-menu dropdown-menu-right">
+                    <?php if (can('tickets.reports')): ?>
+                        <a href="<?= url('/tickets/reports') ?>"><?= icon('bar-chart', 15) ?> Αναφορές</a>
+                        <a href="<?= e(url('/tickets/export') . $qs) ?>"><?= icon('download', 15) ?> Εξαγωγή CSV</a>
+                    <?php endif; ?>
+                    <?php if (can('tickets.settings')): ?><a href="<?= url('/settings/tickets') ?>"><?= icon('settings', 15) ?> Ρυθμίσεις tickets</a><?php endif; ?>
+                </div>
+            </div>
         <?php endif; ?>
     </div>
 </div>
@@ -64,7 +76,7 @@ $qs = $_GET ? '?' . http_build_query($_GET) : '';
     </aside>
 
     <div class="card tk-list-card">
-        <form class="toolbar tk-toolbar" method="get" action="<?= url('/tickets') ?>">
+        <form class="toolbar tk-toolbar" method="get" action="<?= url('/tickets') ?>" data-tk-toolbar>
             <input type="hidden" name="queue" value="<?= e($f['queue']) ?>">
             <div class="search-box">
                 <?= icon('search', 16) ?>
@@ -136,8 +148,8 @@ $qs = $_GET ? '?' . http_build_query($_GET) : '';
         </div>
 
         <?php if ($page['items']): ?>
-            <div class="table-wrap">
-                <table class="table tk-table">
+            <div class="table-wrap tk-table-wrap">
+                <table class="table tk-table" data-no-cards>
                     <thead>
                         <tr>
                             <th class="tk-check"><input type="checkbox" data-tk-check-all aria-label="Επιλογή όλων"></th>
@@ -172,10 +184,10 @@ $qs = $_GET ? '?' . http_build_query($_GET) : '';
                                         <?php if ($unread): ?> · <span class="tk-await-pill">Περιμένει απάντηση</span><?php endif; ?>
                                     </div>
                                 </td>
-                                <td class="small"><?= e($t['company_name'] ?: ($t['requester_name'] ?: ($t['requester_email'] ?: '—'))) ?></td>
-                                <td><?= Lists::badge('statuses', $t['status_id']) ?></td>
-                                <td><?= Lists::badge('priorities', $t['priority_id']) ?></td>
-                                <td class="small"><?php $as = $assignees[(int) $t['id']] ?? ($t['assignee_name'] ? [['id' => (int) $t['assignee_id'], 'name' => $t['assignee_name'], 'email' => null]] : []); ?>
+                                <td class="small tk-c-cust"><?= e($t['company_name'] ?: ($t['requester_name'] ?: ($t['requester_email'] ?: '—'))) ?></td>
+                                <td class="tk-c-status"><?= Lists::badge('statuses', $t['status_id']) ?></td>
+                                <td class="tk-c-prio"><?= Lists::badge('priorities', $t['priority_id']) ?></td>
+                                <td class="small tk-c-asg"><?php $as = $assignees[(int) $t['id']] ?? ($t['assignee_name'] ? [['id' => (int) $t['assignee_id'], 'name' => $t['assignee_name'], 'email' => null]] : []); ?>
                                     <?php if ($as): ?>
                                         <span class="tk-asg-stack" title="<?= e(implode(', ', array_column($as, 'name'))) ?>">
                                             <span class="avatar-stack"><?php foreach (array_slice($as, 0, 3) as $a) echo avatar($a, 'avatar-sm'); ?><?php if (count($as) > 3): ?><span class="avatar avatar-sm avatar-more">+<?= count($as) - 3 ?></span><?php endif; ?></span>
@@ -183,10 +195,10 @@ $qs = $_GET ? '?' . http_build_query($_GET) : '';
                                         </span>
                                     <?php else: ?><span class="muted">—</span><?php endif; ?>
                                 </td>
-                                <td class="small<?= $late || $t['sla_breached'] ? ' tk-late' : '' ?>">
+                                <td class="small tk-c-due<?= $due ? '' : ' is-none' ?><?= $late || $t['sla_breached'] ? ' tk-late' : '' ?>">
                                     <?php if ($due): ?><?= $late ? icon('alert', 12) . ' ' : '' ?><?= e(format_date($due)) ?><?php else: ?><span class="muted">—</span><?php endif; ?>
                                 </td>
-                                <td class="small muted" title="<?= e(format_date($t['last_activity_at'])) ?>"><?= e(time_ago($t['last_activity_at'])) ?></td>
+                                <td class="small muted tk-c-act" title="<?= e(format_date($t['last_activity_at'])) ?>"><?= e(time_ago($t['last_activity_at'])) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

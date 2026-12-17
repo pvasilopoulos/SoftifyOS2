@@ -140,3 +140,31 @@ aside .hc-contact { flex-direction: column; align-items: flex-start; }
 }
 
 .hc-form-intro { margin: 4px 0 18px; }
+
+/* ---------- Κινητό: συμπαγής κεφαλίδα σε μία γραμμή, στόχοι αφής ≥ 44px, safe-area */
+@media (max-width: 640px) {
+    .hc-wrap { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+    .hc-top-inner { flex-wrap: nowrap; gap: 8px; min-height: 56px; }
+    .hc-brand { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+    .hc-brand > span:last-child { min-width: 0; overflow: hidden; }
+    .hc-brand b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hc-brand small { display: none; }
+    .hc-logo { width: 32px; height: 32px; flex: none; }
+    .hc-nav { flex-wrap: nowrap; gap: 2px; flex: none; }
+    .hc-nav > a:not(.btn), .hc-nav button:not(.btn) { min-width: 44px; min-height: 44px; justify-content: center; padding: 0; }
+    .hc-nav > .btn { height: 44px; width: 44px; padding: 0; justify-content: center; }
+    .hc-nav > .btn span { display: none; }
+    .hc-main { padding-top: 16px; padding-bottom: calc(24px + env(safe-area-inset-bottom)); gap: 14px; }
+    .hc-hero { padding: 24px 14px 20px; }
+    .hc-hero h1 { font-size: 22px; }
+    .hc-search { padding: 4px 4px 4px 12px; }
+    .hc-search .btn { min-height: 40px; }
+    .hc-box { padding: 16px; }
+    .hc-box .input, .hc-main .input, .hc-main select, .hc-main textarea { font-size: 16px; }
+    .hc-box .input:not(textarea), .hc-main select.input { min-height: 44px; }
+    .hc-main .btn { min-height: 44px; }
+    .hc-box form .btn-primary { width: 100%; justify-content: center; }
+    .hc-ticket { padding: 14px; min-height: 56px; }
+    .hc-msg { padding: 12px 14px; }
+    .hc-foot { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+}

@@ -33,13 +33,13 @@ $__title = (string) ($s['portal_title'] ?? 'Κέντρο υποστήριξης'
             <?php if ($portalOn): ?>
                 <?php if ($customer): ?>
                     <a href="<?= url($base . '/tickets') ?>"><?= icon('inbox', 15) ?> <span>Τα αιτήματά μου</span></a>
-                    <?php if (($s['portal_new_tickets'] ?? '1') === '1'): ?><a class="btn btn-primary btn-sm" href="<?= url($base . '/tickets/new') ?>"><?= icon('plus', 14) ?> Νέο αίτημα</a><?php endif; ?>
+                    <?php if (($s['portal_new_tickets'] ?? '1') === '1'): ?><a class="btn btn-primary btn-sm" href="<?= url($base . '/tickets/new') ?>" aria-label="Νέο αίτημα"><?= icon('plus', 14) ?> <span>Νέο αίτημα</span></a><?php endif; ?>
                     <form method="post" action="<?= url($base . '/logout') ?>" class="hc-logout">
                         <?= csrf_field() ?>
                         <button class="btn-icon" title="Αποσύνδεση (<?= e($customer['email']) ?>)" aria-label="Αποσύνδεση"><?= icon('logout', 16) ?></button>
                     </form>
                 <?php else: ?>
-                    <a class="btn btn-ghost btn-sm" href="<?= url($base . '/login') ?>"><?= icon('user', 14) ?> Σύνδεση πελάτη</a>
+                    <a class="btn btn-ghost btn-sm" href="<?= url($base . '/login') ?>" aria-label="Σύνδεση πελάτη"><?= icon('user', 14) ?> <span>Σύνδεση πελάτη</span></a>
                 <?php endif; ?>
             <?php endif; ?>
             <button class="btn-icon" type="button" data-hc-theme aria-label="Εναλλαγή θέματος"><span class="theme-light"><?= icon('moon', 16) ?></span><span class="theme-dark"><?= icon('sun', 16) ?></span></button>

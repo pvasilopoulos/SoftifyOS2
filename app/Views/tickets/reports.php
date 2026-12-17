@@ -419,7 +419,7 @@ if ($csat['comments']) {
         <div class="tkr-heat-legend" aria-hidden="true"><span>0</span><?php for ($i = 1; $i <= 5; $i++): ?><i class="tkr-h<?= $i ?>"></i><?php endfor; ?><span><?= $num($maxHeat) ?></span></div>
     </div>
     <div class="table-wrap">
-        <table class="tkr-heat" aria-labelledby="tkr-heat-title">
+        <table class="tkr-heat" aria-labelledby="tkr-heat-title" data-no-cards>
             <thead><tr><th scope="col"><span class="tkr-sr">Ημέρα</span></th><?php for ($h = 0; $h < 24; $h++): ?><th scope="col"><?= $h % 3 === 0 ? sprintf('%02d', $h) : '<span class="tkr-sr">' . sprintf('%02d', $h) . '</span>' ?></th><?php endfor; ?><th scope="col" class="num">Σύνολο</th></tr></thead>
             <tbody>
             <?php foreach ($heatmap as $d => $hours): ?>

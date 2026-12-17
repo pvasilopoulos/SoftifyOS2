@@ -129,7 +129,12 @@ $replyTo = $t['requester_email'] ?: '';
         </div>
     </div>
 
-    <div class="tk-show-grid">
+    <div class="tk-pane-switch segmented" role="tablist" aria-label="Προβολή ticket" data-tk-panes>
+        <button type="button" role="tab" class="active" aria-selected="true" data-tk-pane="main"><?= icon('message', 15) ?> Συνομιλία</button>
+        <button type="button" role="tab" aria-selected="false" data-tk-pane="side"><?= icon('info', 15) ?> Στοιχεία</button>
+    </div>
+
+    <div class="tk-show-grid" data-tk-grid>
         <div class="tk-main">
             <?php if ($parent || $problem): ?>
                 <div class="tk-relation-note card">

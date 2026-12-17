@@ -161,7 +161,7 @@ $stepVal = static fn ($v) => match (true) { $v === null => 'συνέχεια', $
                     <label class="check small"><input type="checkbox" data-tkt-only-set> Μόνο γραμμές με ανάθεση</label>
                 </div>
                 <div class="table-wrap">
-                    <table class="table tkt-matrix">
+                    <table class="table tkt-matrix" data-no-cards>
                         <thead><tr><th scope="col">Γραμμή</th><?php foreach ($events as $ev): ?><th scope="col"><?= e($evLabel($ev)) ?></th><?php endforeach; ?><th scope="col"><?= e($evLabel('portal_link')) ?></th></tr></thead>
                         <?php foreach (array_merge(['set' => $setRows], $groups) as $scope => $items): $n = $countSet($scope, $items); ?>
                             <tbody data-tkt-group>
@@ -175,8 +175,8 @@ $stepVal = static fn ($v) => match (true) { $v === null => 'συνέχεια', $
                                 <?php foreach ($items as [$ref, $name, $inactive]): $row = $scope . '|' . $ref; ?>
                                     <tr class="<?= isset($map[$row]) ? 'has-set' : 'is-empty' ?>" <?= $scope === 'set' ? 'id="set-' . e($ref) . '"' : '' ?>>
                                         <th scope="row"><?= e($name) ?><?= $inactive ? ' <span class="muted small">(ανενεργό)</span>' : '' ?></th>
-                                        <?php foreach ($events as $ev): ?><td><?= $select($row, $ev, true, $name . ': ' . $evLabel($ev)) ?></td><?php endforeach; ?>
-                                        <td><?= $scope === 'department' ? $select($row, 'portal_link', true, $name . ': ' . $evLabel('portal_link')) : '<span class="muted" aria-hidden="true">—</span>' ?></td>
+                                        <?php foreach ($events as $ev): ?><td data-label="<?= e($evLabel($ev)) ?>"><?= $select($row, $ev, true, $name . ': ' . $evLabel($ev)) ?></td><?php endforeach; ?>
+                                        <td<?= $scope === 'department' ? ' data-label="' . e($evLabel('portal_link')) . '"' : ' class="tkt-na"' ?>><?= $scope === 'department' ? $select($row, 'portal_link', true, $name . ': ' . $evLabel('portal_link')) : '<span class="muted" aria-hidden="true">—</span>' ?></td>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
