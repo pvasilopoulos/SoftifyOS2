@@ -110,6 +110,8 @@ final class UploadPolicy
 
             return [
                 'max_bytes'  => (int) min($server, $mb << 20),
+                // Χωρίς το όριο upload της PHP: για αρχεία που δεν ήρθαν με HTTP upload (π.χ. συνημμένα email)
+                'policy_bytes' => (int) min(self::HARD_MAX_MB << 20, $mb << 20),
                 'max_files'  => max(1, min(self::HARD_MAX_FILES, $files)),
                 'allowed'    => $allowed,
                 'blocked'    => $blocked,
@@ -133,8 +135,10 @@ final class UploadPolicy
     public static function check(string $context, string $name, string $ext, int $size): void
     {
         $p = self::effective($context);
-        if ($size > $p['max_bytes']) {
-            throw new RuntimeException('Το αρχείο ξεπερνά το μέγιστο μέγεθος (' . format_bytes($p['max_bytes']) . ').');
+        // Το όριο upload της PHP (upload_max_filesize / post_max_size) το επιβάλλει ήδη η ίδια η PHP στα HTTP uploads·
+        // εδώ ισχύει μόνο το όριο των ρυθμίσεων, ώστε π.χ. τα συνημμένα των email να μην κόβονται στα 2 MB του php.ini
+        if ($size > $p['policy_bytes']) {
+            throw new RuntimeException('Το αρχείο ξεπερνά το μέγιστο μέγεθος (' . format_bytes($p['policy_bytes']) . ').');
         }
         if ($ext !== '' && in_array($ext, $p['blocked'], true)) {
             throw new RuntimeException('Δεν επιτρέπονται αρχεία τύπου .' . $ext . '.');
