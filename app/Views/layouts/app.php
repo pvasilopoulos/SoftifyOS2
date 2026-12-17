@@ -157,6 +157,9 @@ $toasts = Session::getFlash('_toasts', []);
                     <?= icon('sparkles', 16) ?><span>SoftiAI</span>
                 </button>
                 <?php endif; ?>
+                <?php if (App\Core\Tenant::id() && can('org.messages.use')): ?>
+                <a class="btn-icon msg-trigger" href="<?= url('/messages') ?>" data-msg-badge title="Μηνύματα" aria-label="Μηνύματα"><?= icon('message') ?></a>
+                <?php endif; ?>
                 <button class="btn-icon" data-theme-toggle title="Εναλλαγή θέματος" aria-label="Εναλλαγή θέματος">
                     <span class="theme-light"><?= icon('moon') ?></span>
                     <span class="theme-dark"><?= icon('sun') ?></span>

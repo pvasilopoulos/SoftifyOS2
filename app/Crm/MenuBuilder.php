@@ -46,6 +46,7 @@ final class MenuBuilder
         $nav = [
             'Γενικά' => [
                 ['/', 'home', 'Πίνακας ελέγχου', null],
+                ...(\App\Core\Tenant::id() ? [['/messages', 'message', 'Μηνύματα', 'org.messages.use']] : []),
                 // Microsoft 365 (όταν ο connector είναι ενεργός)
                 ...(\App\Integrations\Microsoft::connectorEnabled() ? [
                     ['/m365/mail', 'mail', 'Email', 'm365.mail'],
