@@ -69,7 +69,7 @@ final class FileController extends Controller
             'title'   => 'Αρχεία',
             'users'   => $users,
             'scope'   => input('scope') === 'org' ? 'org' : 'all',
-            'maxSize' => Files::maxBytes(),
+            'maxSize' => Files::maxBytes('files'),
         ]);
     }
 
@@ -153,8 +153,9 @@ final class FileController extends Controller
         if (!$uploads) {
             json(['ok' => false, 'error' => 'Δεν επιλέχθηκε αρχείο (ή το συνολικό μέγεθος ξεπερνά το όριο του διακομιστή).'], 422);
         }
-        if (count($uploads) > 20) {
-            json(['ok' => false, 'error' => 'Έως 20 αρχεία τη φορά.'], 422);
+        $maxFiles = \App\Files\UploadPolicy::effective('files')['max_files'];
+        if (count($uploads) > $maxFiles) {
+            json(['ok' => false, 'error' => 'Έως ' . $maxFiles . ' αρχεία τη φορά.'], 422);
         }
         $now = date('Y-m-d H:i:s');
         $uid = Auth::id();

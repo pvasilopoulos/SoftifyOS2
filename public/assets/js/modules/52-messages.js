@@ -490,12 +490,20 @@
             }
         });
         $('[data-msg-composer]').addEventListener('submit', function (e) { e.preventDefault(); submit(); });
+        // Όρια συνημμένων (Ρυθμίσεις → Αρχεία & ανεβάσματα)· ο server ελέγχει ξανά
+        var UP = boot.upload || { maxBytes: 0, maxFiles: 5, accept: '' };
+        if (UP.accept) fileInput.accept = UP.accept;
+        function addPending(f) {
+            if (state.pending.length >= UP.maxFiles) { toast('Έως ' + UP.maxFiles + ' αρχεία ανά μήνυμα.'); return; }
+            if (UP.maxBytes && f.size > UP.maxBytes) { toast('Το «' + f.name + '» ξεπερνά το όριο των ' + Math.round(UP.maxBytes / 1048576) + ' MB.'); return; }
+            if (UP.allowed) {
+                var m = /\.([a-z0-9]{1,15})$/i.exec(f.name);
+                if (!m || UP.allowed.indexOf(m[1].toLowerCase()) < 0) { toast('Ο τύπος του «' + f.name + '» δεν επιτρέπεται στα μηνύματα.'); return; }
+            }
+            state.pending.push(f);
+        }
         fileInput.addEventListener('change', function () {
-            Array.prototype.forEach.call(fileInput.files, function (f) {
-                if (state.pending.length >= boot.maxFiles) { toast('Έως ' + boot.maxFiles + ' αρχεία ανά μήνυμα.'); return; }
-                if (f.size > boot.maxBytes) { toast('Το «' + f.name + '» είναι πολύ μεγάλο.'); return; }
-                state.pending.push(f);
-            });
+            Array.prototype.forEach.call(fileInput.files, addPending);
             fileInput.value = '';
             renderFiles();
         });
@@ -503,7 +511,7 @@
         input.addEventListener('paste', function (e) {
             var items = (e.clipboardData && e.clipboardData.files) || [];
             if (!items.length || state.editing) return;
-            Array.prototype.forEach.call(items, function (f) { if (state.pending.length < boot.maxFiles) state.pending.push(f); });
+            Array.prototype.forEach.call(items, addPending);
             renderFiles();
         });
         // Σύρσιμο αρχείων πάνω στη συνομιλία
@@ -512,7 +520,7 @@
         conv.addEventListener('drop', function (e) {
             if (!e.dataTransfer || !e.dataTransfer.files.length) return;
             e.preventDefault(); conv.classList.remove('drop');
-            Array.prototype.forEach.call(e.dataTransfer.files, function (f) { if (state.pending.length < boot.maxFiles && f.size <= boot.maxBytes) state.pending.push(f); });
+            Array.prototype.forEach.call(e.dataTransfer.files, addPending);
             renderFiles();
         });
         function renderFiles() {

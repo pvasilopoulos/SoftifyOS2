@@ -35,6 +35,7 @@ $directory = [
     'Οργανισμός' => $hasTenant ? [
         ['/organization#members', 'users', 'Μέλη & ρόλοι', 'Προσκλήσεις, ρόλοι και πρόσβαση των μελών του οργανισμού.', 'org.members', 'χρήστες ομάδα πρόσκληση'],
         ['/organization#settings', 'briefcase', 'Στοιχεία εταιρείας', 'Επωνυμία, ΑΦΜ, ΔΟΥ, διεύθυνση, IBAN και νόμισμα.', 'org.settings', 'αφμ λογότυπο iban νόμισμα παραστατικά'],
+        ['/settings/uploads#org', 'folder', 'Αρχεία & ανεβάσματα', 'Μέγεθος, πλήθος και τύποι αρχείων στις εγγραφές και στο chat, και χώρος του οργανισμού.', 'org.settings', 'αρχεία ανέβασμα upload μέγεθος τύποι καταλήξεις συνημμένα chat χώρος quota'],
     ] : [],
     'Τιμολόγηση' => $hasTenant ? [
         ['/crm/billing/settings#numbering', 'list', 'Αρίθμηση', 'Προθέματα και ψηφία προσφορών/τιμολογίων, με προεπισκόπηση.', 'crm.billing.customize', 'σειρά αριθμός πρόθεμα'],
@@ -71,6 +72,7 @@ $directory = [
     'Πλατφόρμα' => array_merge([
         ['/tenants', 'globe', 'Οργανισμοί', 'Όλοι οι οργανισμοί της πλατφόρμας (multi-tenant).', 'tenants.view', 'tenants'],
         ['/users', 'user', 'Χρήστες', 'Λογαριασμοί, κατάσταση, επαναφορά κωδικού.', 'users.view', 'accounts'],
+        ['/settings/uploads#global', 'folder', 'Αρχεία & ανεβάσματα (γενικά)', 'Γενικά όρια αρχείων, χώρος ανά οργανισμό και φάκελος αποθήκευσης στον διακομιστή.', 'settings.view', 'αρχεία ανέβασμα upload μέγεθος τύποι φάκελος αποθήκευσης storage path quota'],
         ['/roles', 'shield', 'Ρόλοι', 'Ρόλοι και επίπεδα πρόσβασης.', 'roles.view', 'roles'],
         ['/permissions', 'key', 'Δικαιώματα', 'Πίνακας δικαιωμάτων ανά ρόλο.', 'permissions.view', 'permissions matrix'],
         ['/audit', 'activity', 'Καταγραφή ενεργειών', 'Ποιος έκανε τι και πότε.', 'audit.view', 'audit log ιστορικό'],

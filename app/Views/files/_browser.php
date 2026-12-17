@@ -15,7 +15,7 @@ $icons = ['folder', 'folder-plus', 'file', 'image', 'download', 'upload', 'eye',
 ?>
 <div class="fb<?= $all ? ' fb-all' : '' ?>" data-fb
      data-type="<?= e($type) ?>" data-id="<?= (int) $id ?>" data-all="<?= $all ? '1' : '0' ?>"
-     data-base="<?= e(url('/files')) ?>" data-max="<?= App\Files\Files::maxBytes() ?>">
+     data-base="<?= e(url('/files')) ?>" data-max="<?= App\Files\Files::maxBytes('files') ?>" data-accept="<?= e(App\Files\UploadPolicy::effective('files')['accept']) ?>">
 
     <div class="fb-drop" data-fb-drop hidden>
         <div><?= icon('upload', 32) ?><strong>Αφήστε τα αρχεία εδώ</strong><span data-fb-drop-where></span></div>

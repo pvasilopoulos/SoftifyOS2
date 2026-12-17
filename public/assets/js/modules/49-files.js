@@ -82,6 +82,10 @@
         var base = root.dataset.base;
         var type = root.dataset.type, id = root.dataset.id, all = root.dataset.all === '1';
         var maxBytes = parseInt(root.dataset.max, 10) || 0;
+        // Επιτρεπόμενοι τύποι (Ρυθμίσεις → Αρχεία & ανεβάσματα)· κενό = όλοι. Ο server ελέγχει ξανά.
+        var accept = (root.dataset.accept || '').split(',').filter(Boolean);
+        if (accept.length) $$('[data-fb-input]').forEach(function (i) { i.accept = accept.join(','); });
+        function typeOk(name) { if (!accept.length) return true; var m = /\.([a-z0-9]{1,15})$/i.exec(name); return !!m && accept.indexOf('.' + m[1].toLowerCase()) >= 0; }
         var ICONS = {};
         $$('[data-fb-icons] [data-i]').forEach(function (s) { ICONS[s.dataset.i] = s.innerHTML; });
         var ic = function (n) { return ICONS[n] || ''; };
@@ -272,6 +276,7 @@
             if (!data.can.upload) return;
             Array.prototype.forEach.call(fileList, function (file) {
                 if (maxBytes && file.size > maxBytes) { failed.push(file.name + ': μεγαλύτερο από ' + size(maxBytes)); return; }
+                if (file.size && !typeOk(file.name)) { failed.push(file.name + ': ο τύπος δεν επιτρέπεται'); return; }
                 if (!file.size && !file.type) { failed.push(file.name + ': οι φάκελοι δεν ανεβαίνουν, επιλέξτε τα αρχεία τους'); return; }
                 queue.push({ file: file, folder: folder == null ? state.cwd : folder, replace: replaceId || null });
             });

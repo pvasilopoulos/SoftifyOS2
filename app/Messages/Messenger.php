@@ -542,11 +542,12 @@ final class Messenger
         if ($body === '' && !$files) {
             throw new RuntimeException('Γράψτε μήνυμα ή επισυνάψτε αρχείο.');
         }
-        if (count($files) > self::MAX_FILES) {
-            throw new RuntimeException('Έως ' . self::MAX_FILES . ' αρχεία ανά μήνυμα.');
+        $maxFiles = \App\Files\UploadPolicy::effective('messages')['max_files'];
+        if (count($files) > $maxFiles) {
+            throw new RuntimeException('Έως ' . $maxFiles . ' αρχεία ανά μήνυμα.');
         }
         // Πρώτα αποθηκεύονται τα αρχεία: αν κάποιο απορριφθεί, δεν στέλνεται τίποτα
-        $stored = array_map([Files::class, 'storeUpload'], $files);
+        $stored = array_map(static fn (array $f) => Files::storeUpload($f, 'messages'), $files);
         $now = now();
         $id = db()->insert('msg_messages', [
             'tenant_id' => (int) $ch['tenant_id'], 'channel_id' => $channelId, 'parent_id' => $root ? (int) $root['id'] : null, 'user_id' => self::uid(),

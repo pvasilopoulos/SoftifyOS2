@@ -48,15 +48,16 @@ final class Files
 
     private static array $cache = [];
 
-    public static function maxBytes(): int
+    /** Μέγιστο μέγεθος αρχείου για μια περιοχή (ρυθμίσεις ανεβάσματος + όριο διακομιστή) */
+    public static function maxBytes(string $context = 'files'): int
     {
-        $ini = static function (string $v): int {
-            $v = trim($v);
-            $n = (int) $v;
-            return match (strtolower(substr($v, -1))) { 'g' => $n << 30, 'm' => $n << 20, 'k' => $n << 10, default => $n };
-        };
-        $limits = array_filter([$ini((string) ini_get('upload_max_filesize')), $ini((string) ini_get('post_max_size')) - 65536]);
-        return (int) min(50 << 20, ...($limits ?: [50 << 20]));
+        return UploadPolicy::effective($context)['max_bytes'];
+    }
+
+    /** Επεκτάσεις που δεν επιτρέπονται ποτέ */
+    public static function blockedExtensions(): array
+    {
+        return self::BLOCKED;
     }
 
     public static function kind(string $ext): string
@@ -138,12 +139,12 @@ final class Files
      * Ελέγχει και αποθηκεύει ένα ανεβασμένο αρχείο ($_FILES[...]).
      * @return array{name:string, ext:string, mime:string, size:int, sha256:string, path:string}
      */
-    public static function storeUpload(array $up): array
+    public static function storeUpload(array $up, string $context = 'files'): array
     {
         $err = (int) ($up['error'] ?? UPLOAD_ERR_NO_FILE);
         if ($err !== UPLOAD_ERR_OK) {
             throw new RuntimeException(match ($err) {
-                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Το αρχείο ξεπερνά το μέγιστο μέγεθος (' . format_bytes(self::maxBytes()) . ').',
+                UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'Το αρχείο ξεπερνά το μέγιστο μέγεθος (' . format_bytes(self::maxBytes($context)) . ').',
                 UPLOAD_ERR_PARTIAL => 'Το ανέβασμα διακόπηκε. Δοκιμάστε ξανά.',
                 UPLOAD_ERR_NO_FILE => 'Δεν επιλέχθηκε αρχείο.',
                 default            => 'Σφάλμα στο ανέβασμα (κωδικός ' . $err . ').',
@@ -157,20 +158,19 @@ final class Files
         if ($size <= 0) {
             throw new RuntimeException('Το αρχείο είναι κενό.');
         }
-        if ($size > self::maxBytes()) {
-            throw new RuntimeException('Το αρχείο ξεπερνά το μέγιστο μέγεθος (' . format_bytes(self::maxBytes()) . ').');
-        }
         $name = self::cleanName((string) ($up['name'] ?? 'αρχείο'));
         $ext = self::ext($name);
         if (in_array($ext, self::BLOCKED, true) || preg_match('/\.(php\d?|phtml|phar)\./i', $name)) {
             throw new RuntimeException('Δεν επιτρέπονται αρχεία τύπου .' . $ext . ' για λόγους ασφαλείας.');
         }
+        // Μέγεθος, επιτρεπόμενοι / απαγορευμένοι τύποι και χώρος οργανισμού (Ρυθμίσεις → Αρχεία & ανεβάσματα)
+        UploadPolicy::check($context, $name, $ext, $size);
         $mime = (string) ((new \finfo(FILEINFO_MIME_TYPE))->file($tmp) ?: 'application/octet-stream');
         if (in_array($mime, ['application/x-php', 'text/x-php', 'application/x-httpd-php', 'application/x-dosexec', 'application/x-msdownload', 'application/x-executable', 'application/x-sharedlib'], true)) {
             throw new RuntimeException('Ο τύπος του αρχείου δεν επιτρέπεται για λόγους ασφαλείας.');
         }
         $rel = 'files/' . (int) Tenant::id() . '/' . date('Y/m');
-        $dir = BASE_PATH . '/storage/' . $rel;
+        $dir = UploadPolicy::writeRoot() . '/' . $rel;
         if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
             throw new RuntimeException('Δεν ήταν δυνατή η αποθήκευση του αρχείου.');
         }
@@ -186,6 +186,11 @@ final class Files
     {
         if (!preg_match('#^files/\d+/\d{4}/\d{2}/[a-f0-9]{32}\.bin$#', $rel)) {
             throw new RuntimeException('Μη έγκυρη διαδρομή αρχείου.');
+        }
+        // Με ρυθμισμένο φάκελο αποθήκευσης, τα παλιά αρχεία μένουν στον αρχικό φάκελο και βρίσκονται κι εκεί
+        $root = UploadPolicy::storageRoot();
+        if ($root !== '' && is_file($root . '/' . $rel)) {
+            return $root . '/' . $rel;
         }
         return BASE_PATH . '/storage/' . $rel;
     }
