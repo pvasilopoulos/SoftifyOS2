@@ -12,7 +12,7 @@ $last = count($messages) - 1;
 <div class="hc-head hc-head-row">
     <div>
         <h1><?= e($t['subject']) ?></h1>
-        <p class="muted small"><?= e($t['number']) ?> · Άνοιξε <?= e(format_date((string) $t['created_at'])) ?></p>
+        <p class="muted small"><?= e($t['number']) ?> · Άνοιξε <?= e(format_date((string) $t['created_at'])) ?><?php if (!empty($handlers)): ?> · Το χειρίζ<?= count($handlers) > 1 ? 'ονται' : 'εται' ?>: <?= e(implode(', ', $handlers)) ?><?php endif; ?></p>
     </div>
     <span class="hc-status hc-status-<?= e($t['status_category']) ?>"><?= e($status['name'] ?? '') ?></span>
 </div>

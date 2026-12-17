@@ -44,7 +44,8 @@ final class Assign
         $tid = (int) $dept['tenant_id'];
         $rows = db()->all(
             "SELECT u.id, u.name, a.skills, a.max_open, a.status, a.away_until, a.backup_id, a.shift,
-                    (SELECT COUNT(*) FROM tickets t WHERE t.tenant_id = ? AND t.assignee_id = u.id AND t.deleted_at IS NULL AND t.status_category IN ('new','open','pending')) AS open_count
+                    (SELECT COUNT(*) FROM ticket_assignees ta JOIN tickets t ON t.id = ta.ticket_id
+                      WHERE ta.tenant_id = ? AND ta.user_id = u.id AND t.deleted_at IS NULL AND t.status_category IN ('new','open','pending')) AS open_count
              FROM ticket_department_members m
              JOIN users u ON u.id = m.user_id AND u.status = 'active' AND u.deleted_at IS NULL
              LEFT JOIN ticket_agents a ON a.tenant_id = ? AND a.user_id = u.id
@@ -135,17 +136,25 @@ final class Assign
     }
 
     /**
-     * Απουσία: τα ανοιχτά tickets του χρήστη περνούν στον αναπληρωτή του (αν έχει), αλλιώς ξαναμπαίνουν στην ουρά.
+     * Απουσία: σε όσα ανοιχτά tickets είναι υπεύθυνος (κύριος ή όχι), τη θέση του παίρνει ο αναπληρωτής του.
+     * Χωρίς αναπληρωτή απλώς αφαιρείται· αν δεν μείνει κανείς υπεύθυνος, το ticket ξαναμπαίνει στην αυτόματη ανάθεση.
      * @return int πόσα tickets άλλαξαν
      */
     public static function handOver(int $uid, ?int $backup, ?int $tid = null): int
     {
         $tid ??= (int) \App\Core\Tenant::id();
+        $backup = $backup && $backup !== $uid ? $backup : null;
         $n = 0;
-        foreach (db()->all("SELECT * FROM tickets WHERE tenant_id = ? AND assignee_id = ? AND deleted_at IS NULL AND status_category IN ('new','open')", [$tid, $uid]) as $t) {
-            Tickets::update($t, ['assignee_id' => $backup], null);
-            if (!$backup) {
-                self::auto(db()->first('SELECT * FROM tickets WHERE id = ?', [$t['id']]));
+        foreach (db()->all("SELECT t.* FROM tickets t WHERE t.tenant_id = ? AND t.deleted_at IS NULL AND t.status_category IN ('new','open')
+            AND (t.assignee_id = ? OR EXISTS (SELECT 1 FROM ticket_assignees a WHERE a.ticket_id = t.id AND a.user_id = ?))", [$tid, $uid, $uid]) as $t) {
+            if (Assignees::ids((int) $t['id'])) {
+                Assignees::replace($t, $uid, $backup, null, true);
+            } else {
+                Tickets::update($t, ['assignee_id' => $backup], null);
+            }
+            $after = db()->first('SELECT * FROM tickets WHERE id = ?', [$t['id']]);
+            if (!$after['assignee_id']) {
+                self::auto($after);
             }
             $n++;
         }

@@ -557,15 +557,18 @@ final class TicketSettingsController extends CrmController
         $this->guard();
         $tid = $this->tid();
         $rows = [];
-        $open = array_column(db()->all("SELECT assignee_id, COUNT(*) n FROM tickets WHERE tenant_id = ? AND deleted_at IS NULL AND status_category IN ('new','open','pending') AND assignee_id IS NOT NULL GROUP BY assignee_id", [$tid]), 'n', 'assignee_id');
+        // κάθε υπεύθυνος μετράει (ticket με δύο υπευθύνους μετράει και στους δύο)
+        $open = array_column(db()->all("SELECT a.user_id, COUNT(*) n FROM ticket_assignees a JOIN tickets t ON t.id = a.ticket_id WHERE a.tenant_id = ? AND t.deleted_at IS NULL AND t.status_category IN ('new','open','pending') GROUP BY a.user_id", [$tid]), 'n', 'user_id');
         $deps = [];
         foreach (db()->all('SELECT m.user_id, d.name FROM ticket_department_members m JOIN ticket_departments d ON d.id = m.department_id AND d.tenant_id = ? ORDER BY d.sort', [$tid]) as $r) {
             $deps[(int) $r['user_id']][] = $r['name'];
         }
+        $stats = \App\Tickets\Assignees::stats($tid, date('Y-m-d H:i:s', strtotime('-30 days')), date('Y-m-d H:i:s', time() + 1));
         foreach (tenant_members() as $m) {
-            $rows[] = ['user' => $m, 'agent' => Assign::agent((int) $m['id']), 'open' => (int) ($open[$m['id']] ?? 0), 'departments' => $deps[(int) $m['id']] ?? []];
+            $rows[] = ['user' => $m, 'agent' => Assign::agent((int) $m['id']), 'open' => (int) ($open[$m['id']] ?? 0), 'departments' => $deps[(int) $m['id']] ?? [],
+                'stats' => $stats['agents'][(int) $m['id']] ?? null];
         }
-        view('tickets/settings/agents', $this->nav('agents', ['title' => 'Συνεργάτες', 'rows' => $rows]));
+        view('tickets/settings/agents', $this->nav('agents', ['title' => 'Συνεργάτες', 'rows' => $rows, 'team' => $stats['team']]));
     }
 
     public function saveAgent(string $uid): void

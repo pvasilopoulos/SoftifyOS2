@@ -813,3 +813,19 @@ CREATE TABLE IF NOT EXISTS ticket_email_layout_versions (
 
 -- Πλαίσιο ανά mailbox (αλλιώς το προεπιλεγμένο του οργανισμού)
 ALTER TABLE ticket_mailboxes ADD COLUMN IF NOT EXISTS layout_id INT UNSIGNED NULL AFTER signature;
+
+-- ------------------------------------------------------------------ πολλαπλοί υπεύθυνοι
+-- tickets.assignee_id = ο κύριος υπεύθυνος (συμβατότητα)· εδώ όλοι, μαζί με τον κύριο. Κάθε υπεύθυνος μετράει στις αναφορές του.
+CREATE TABLE IF NOT EXISTS ticket_assignees (
+    ticket_id   INT UNSIGNED NOT NULL,
+    tenant_id   INT UNSIGNED NOT NULL,
+    user_id     INT UNSIGNED NOT NULL,
+    is_primary  TINYINT(1) NOT NULL DEFAULT 0,
+    assigned_at DATETIME NOT NULL,
+    assigned_by INT UNSIGNED NULL,
+    PRIMARY KEY (ticket_id, user_id),
+    KEY idx_tas_user (tenant_id, user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO ticket_assignees (ticket_id, tenant_id, user_id, is_primary, assigned_at, assigned_by)
+SELECT id, tenant_id, assignee_id, 1, COALESCE(assigned_at, created_at), NULL FROM tickets WHERE assignee_id IS NOT NULL;

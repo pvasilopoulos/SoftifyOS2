@@ -11,6 +11,7 @@ use App\Tickets\ApprovalRequired;
 use App\Tickets\Ai;
 use App\Tickets\Approvals;
 use App\Tickets\Assets;
+use App\Tickets\Assignees;
 use App\Tickets\Checklist;
 use App\Tickets\Contracts;
 use App\Tickets\Fields;
@@ -82,7 +83,7 @@ final class TicketController extends CrmController
         $depts = array_keys(Tickets::myDepartments());
         $in = $depts ? implode(',', array_map('intval', $depts)) : '0';
         return match ($queue) {
-            'mine'       => ["$open AND t.assignee_id = ?", [$uid]],
+            'mine'       => ["$open AND " . Assignees::sql('t'), [$uid]],
             'unassigned' => ["$open AND t.assignee_id IS NULL AND t.merged_into_id IS NULL", []],
             'team'       => ["$open AND t.department_id IN ($in)", []],
             'following'  => ["$open AND EXISTS (SELECT 1 FROM ticket_followers f WHERE f.ticket_id = t.id AND f.user_id = ?)", [$uid]],
@@ -117,9 +118,9 @@ final class TicketController extends CrmController
         }
         if ($f['assignee'] === 'none') {
             $sql .= ' AND t.assignee_id IS NULL';
-        } elseif (ctype_digit($f['assignee'])) {
-            $sql .= ' AND t.assignee_id = ?';
-            $p[] = (int) $f['assignee'];
+        } elseif ($f['assignee'] === 'me' || ctype_digit($f['assignee'])) {
+            $sql .= ' AND ' . Assignees::sql('t');
+            $p[] = $f['assignee'] === 'me' ? $this->userId() : (int) $f['assignee'];
         }
         if (isset(Lists::CHANNELS[$f['channel']])) {
             $sql .= ' AND t.channel = ?';
@@ -157,7 +158,8 @@ final class TicketController extends CrmController
             $counts[$k] = (int) db()->value("SELECT COUNT(*) FROM tickets t LEFT JOIN crm_companies co ON co.id = t.company_id WHERE $base AND $qs", array_merge($bp, $qp));
         }
         $views = db()->all('SELECT * FROM ticket_views WHERE tenant_id = ? AND (user_id = ? OR shared = 1) ORDER BY sort, name', [$this->tid(), $this->userId()]);
-        view('tickets/index', ['title' => 'Tickets', 'page' => $page, 'filters' => $f, 'counts' => $counts, 'views' => $views]);
+        $assignees = Assignees::map(array_column($page['items'], 'id'));
+        view('tickets/index', ['title' => 'Tickets', 'page' => $page, 'filters' => $f, 'counts' => $counts, 'views' => $views, 'assignees' => $assignees]);
     }
 
     /** Αποθήκευση / διαγραφή προβολής λίστας */
@@ -187,11 +189,11 @@ final class TicketController extends CrmController
         $this->authorize('tickets.reports');
         $f = $this->filters();
         [$where, $params] = $this->listSql($f);
-        $rows = db()->all("SELECT t.*, co.name AS company_name, u.name AS assignee_name FROM tickets t LEFT JOIN crm_companies co ON co.id = t.company_id
+        $rows = db()->all("SELECT t.*, co.name AS company_name, COALESCE((SELECT GROUP_CONCAT(au.name ORDER BY ax.is_primary DESC, au.name SEPARATOR ', ') FROM ticket_assignees ax JOIN users au ON au.id = ax.user_id WHERE ax.ticket_id = t.id), u.name) AS assignee_name FROM tickets t LEFT JOIN crm_companies co ON co.id = t.company_id
             LEFT JOIN users u ON u.id = t.assignee_id LEFT JOIN ticket_priorities p ON p.id = t.priority_id WHERE $where ORDER BY " . self::SORTS[$f['sort']][1] . ' LIMIT 20000', $params);
         Audit::log('tickets.exported', 'Εξαγωγή tickets (' . count($rows) . ')', null, null, ['queue' => $f['queue']]);
         $this->csv('tickets-' . date('Ymd-Hi') . '.csv',
-            ['Αριθμός', 'Θέμα', 'Κατάσταση', 'Προτεραιότητα', 'Τύπος', 'Τμήμα', 'Κατηγορία', 'Υπεύθυνος', 'Πελάτης', 'Αιτών', 'Κανάλι', 'Δημιουργία', 'Πρώτη απάντηση', 'Επίλυση', 'Απαντήσεις', 'Χρόνος (λεπτά)', 'SLA παραβιάστηκε', 'CSAT'],
+            ['Αριθμός', 'Θέμα', 'Κατάσταση', 'Προτεραιότητα', 'Τύπος', 'Τμήμα', 'Κατηγορία', 'Υπεύθυνοι', 'Πελάτης', 'Αιτών', 'Κανάλι', 'Δημιουργία', 'Πρώτη απάντηση', 'Επίλυση', 'Απαντήσεις', 'Χρόνος (λεπτά)', 'SLA παραβιάστηκε', 'CSAT'],
             (static function () use ($rows) {
                 foreach ($rows as $t) {
                     yield [$t['number'], $t['subject'], Lists::name('statuses', $t['status_id'], ''), Lists::name('priorities', $t['priority_id'], ''), Lists::name('types', $t['type_id'], ''),
@@ -254,9 +256,15 @@ final class TicketController extends CrmController
                 $data[$k] = null;
             }
         }
-        if (!empty($data['assignee_id']) && (!can('tickets.assign') || !in_array((int) $data['assignee_id'], array_map('intval', array_column(tenant_members(), 'id')), true))) {
-            $data['assignee_id'] = (int) $data['assignee_id'] === $this->userId() ? $this->userId() : null;
+        $memberIds = array_map('intval', array_column(tenant_members(), 'id'));
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) input('assignee_ids', [])))));
+        if (!empty($data['assignee_id']) && !in_array((int) $data['assignee_id'], $ids, true)) {
+            array_unshift($ids, (int) $data['assignee_id']);
         }
+        // χωρίς δικαίωμα ανάθεσης: μόνο ο εαυτός του
+        $ids = array_values(array_filter($ids, fn ($u) => in_array($u, $memberIds, true) && (can('tickets.assign') || $u === $this->userId())));
+        $data['assignee_id'] = !empty($data['assignee_id']) && in_array((int) $data['assignee_id'], $ids, true) ? (int) $data['assignee_id'] : ($ids[0] ?? null);
+        $data['assignee_ids'] = $ids;
         if (!empty($data['parent_id']) && !Tickets::find((int) $data['parent_id'])) {
             $data['parent_id'] = null;
         }
@@ -519,7 +527,7 @@ final class TicketController extends CrmController
         }
         if (!can('tickets.manage')) {
             // Χωρίς διαχείριση: κατάσταση / προτεραιότητα / κατηγορία / αιτία στα δικά του ή χωρίς υπεύθυνο, ανάθεση στον εαυτό του
-            $mine = !$t['assignee_id'] || (int) $t['assignee_id'] === $this->userId();
+            $mine = !$t['assignee_id'] || Assignees::has($t, $this->userId());
             foreach (array_keys($in) as $k) {
                 $ok = match ($k) {
                     'assignee_id' => can('tickets.assign') || (string) $in[$k] === (string) $this->userId() || ($in[$k] === '' && (int) $t['assignee_id'] === $this->userId()),
@@ -558,6 +566,33 @@ final class TicketController extends CrmController
         json(['ok' => true, 'changes' => array_keys($changes), 'status_category' => $t['status_category'], 'assignee_id' => $t['assignee_id']]);
     }
 
+    /**
+     * Υπεύθυνοι ticket: ids[] (όλοι) και primary. Με δικαίωμα ανάθεσης: οποιοιδήποτε·
+     * αλλιώς ο χρήστης μπορεί μόνο να προσθέσει / αφαιρέσει τον εαυτό του.
+     */
+    public function assignees(string $id): void
+    {
+        $t = $this->ticket($id);
+        $uid = $this->userId();
+        $ids = array_values(array_unique(array_filter(array_map('intval', (array) input('ids', [])))));
+        $primary = (int) input('primary', 0) ?: null;
+        $current = Assignees::ids((int) $t['id']);
+        if (!can('tickets.assign') && !can('tickets.manage')) {
+            $diff = array_merge(array_diff($ids, $current), array_diff($current, $ids));
+            $primaryChange = $primary && $primary !== (int) $t['assignee_id'] && in_array($primary, $ids, true);
+            if (!can('tickets.reply') || array_diff($diff, [$uid]) || ($primaryChange && $primary !== $uid && $t['assignee_id'] && (int) $t['assignee_id'] !== $uid)) {
+                json(['error' => 'Μπορείτε να προσθέσετε ή να αφαιρέσετε μόνο τον εαυτό σας.'], 403);
+            }
+        }
+        try {
+            Assignees::set($t, $ids, $primary, $uid);
+        } catch (RuntimeException $e) {
+            json(['error' => $e->getMessage()], 422);
+        }
+        $t = db()->first('SELECT * FROM tickets WHERE id = ?', [$t['id']]);
+        json(['ok' => true, 'assignees' => Assignees::users((int) $t['id']), 'assignee_id' => $t['assignee_id']]);
+    }
+
     /** Εφαρμογή macro: επιστρέφει το κείμενο για τον συνθέτη και τις νέες τιμές των πεδίων */
     public function macro(string $id): void
     {
@@ -590,15 +625,16 @@ final class TicketController extends CrmController
         }
         $field = ['assign' => 'assignee_id', 'status' => 'status_id', 'priority' => 'priority_id', 'department' => 'department_id', 'type' => 'type_id', 'category' => 'category_id'][$action] ?? null;
         $perm = match ($action) {
-            'assign', 'department' => 'tickets.assign',
+            'assign', 'assign_add', 'assign_remove', 'department' => 'tickets.assign',
             'delete' => 'tickets.manage',
             'merge' => 'tickets.manage',
             default => 'tickets.reply',
         };
-        if (!can($perm) && !($action === 'assign' && $value === (string) $this->userId())) {
+        $self = $value === (string) $this->userId() && can('tickets.reply');
+        if (!can($perm) && !(in_array($action, ['assign_add', 'assign_remove'], true) && $self)) {
             json(['error' => 'Δεν έχετε δικαίωμα για αυτή την ενέργεια.'], 403);
         }
-        if ($action === 'assign' && $value !== '' && !in_array((int) $value, array_map('intval', array_column(tenant_members(), 'id')), true)) {
+        if (in_array($action, ['assign', 'assign_add', 'assign_remove'], true) && $value !== '' && !in_array((int) $value, array_map('intval', array_column(tenant_members(), 'id')), true)) {
             json(['error' => 'Μη έγκυρος χρήστης.'], 422);
         }
         $done = 0;
@@ -627,6 +663,13 @@ final class TicketController extends CrmController
                     Audit::log('tickets.deleted', "Διαγραφή ticket {$t['number']}", 'ticket', (int) $t['id']);
                 } elseif ($action === 'follow') {
                     Tickets::follow((int) $t['id'], $this->userId());
+                } elseif ($action === 'assign') {
+                    // αντικατάσταση: ο επιλεγμένος γίνεται ο μόνος υπεύθυνος (κενό = κανένας)
+                    Assignees::set($t, $value === '' ? [] : [(int) $value], $value === '' ? null : (int) $value);
+                } elseif ($action === 'assign_add' && $value !== '') {
+                    Assignees::add($t, [(int) $value]);
+                } elseif ($action === 'assign_remove' && $value !== '') {
+                    Assignees::remove($t, [(int) $value]);
                 } elseif ($field) {
                     Tickets::update($t, [$field => $value]);
                 } else {

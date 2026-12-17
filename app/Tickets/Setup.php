@@ -59,6 +59,7 @@ final class Setup
         'portal_company'       => ['0', 'Οι επαφές βλέπουν τα αιτήματα όλης της εταιρείας', 'in:0,1'],
         'portal_attachments'   => ['1', 'Συνημμένα από πελάτες', 'in:0,1'],
         'portal_close'         => ['1', 'Ο πελάτης μπορεί να κλείσει το αίτημά του', 'in:0,1'],
+        'portal_assignees'     => ['none', 'Ποιους υπευθύνους βλέπει ο πελάτης', 'in:none,primary,all'],
         'csat_enabled'         => ['0', 'Αξιολόγηση μετά την επίλυση', 'in:0,1'],
         'csat_delay_hours'     => ['0', 'Αποστολή μετά από (ώρες)', 'integer|between:0,168'],
         'csat_scale'           => ['5', 'Κλίμακα', 'in:2,5'],
@@ -68,7 +69,7 @@ final class Setup
 
     /** Ρυθμίσεις της σελίδας «Πύλη, φόρμα & CSAT» */
     public const PORTAL_KEYS = ['kb_public', 'portal_enabled', 'portal_title', 'portal_intro', 'portal_access', 'portal_new_tickets', 'portal_company',
-        'portal_attachments', 'portal_close', 'csat_enabled', 'csat_delay_hours', 'csat_scale', 'csat_comment', 'csat_expire_days'];
+        'portal_attachments', 'portal_close', 'portal_assignees', 'csat_enabled', 'csat_delay_hours', 'csat_scale', 'csat_comment', 'csat_expire_days'];
 
     /** Ρυθμίσεις της σελίδας «Χρόνος & χρέωση» (οι υπόλοιπες είναι στα «Γενικά») */
     public const BILLING_KEYS = ['time_tracking', 'time_unit', 'billable_default', 'hourly_rate', 'contract_auto', 'invoice_grouping', 'invoice_round', 'invoice_vat', 'invoice_product_id', 'asset_kinds', 'warranty_alert_days'];

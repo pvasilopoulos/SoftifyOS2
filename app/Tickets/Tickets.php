@@ -60,7 +60,7 @@ final class Tickets
         }
     }
 
-    private static function currentUser(): ?int
+    public static function currentUser(): ?int
     {
         return !self::$systemDepth && Auth::id() ? (int) Auth::id() : null;
     }
@@ -123,16 +123,17 @@ final class Tickets
         $uid = (int) Auth::id();
         $sql = "{$t}.tenant_id = ? AND {$t}.deleted_at IS NULL";
         $p = [$tid];
-        $mineSql = "({$t}.assignee_id = ? OR {$t}.created_by = ? OR EXISTS (SELECT 1 FROM ticket_followers tf WHERE tf.ticket_id = {$t}.id AND tf.user_id = ?))";
+        $mineSql = "({$t}.assignee_id = ? OR {$t}.created_by = ? OR EXISTS (SELECT 1 FROM ticket_followers tf WHERE tf.ticket_id = {$t}.id AND tf.user_id = ?)"
+            . " OR EXISTS (SELECT 1 FROM ticket_assignees tas WHERE tas.ticket_id = {$t}.id AND tas.user_id = ?))";
         if (!can('tickets.view_all')) {
             $depts = array_keys(self::visibleDepartments());
             $in = $depts ? implode(',', array_map('intval', $depts)) : '0';
             $sql .= " AND ({$t}.department_id IS NULL OR {$t}.department_id IN ($in) OR $mineSql)";
-            array_push($p, $uid, $uid, $uid);
+            array_push($p, $uid, $uid, $uid, $uid);
         }
         if (!can('tickets.confidential')) {
             $sql .= " AND ({$t}.confidential = 0 OR $mineSql)";
-            array_push($p, $uid, $uid, $uid);
+            array_push($p, $uid, $uid, $uid, $uid);
         }
         return [$sql, $p];
     }
@@ -143,7 +144,7 @@ final class Tickets
             return false;
         }
         $uid = (int) Auth::id();
-        $mine = (int) $t['assignee_id'] === $uid || (int) $t['created_by'] === $uid
+        $mine = Assignees::has($t, $uid) || (int) $t['created_by'] === $uid
             || (bool) db()->value('SELECT 1 FROM ticket_followers WHERE ticket_id = ? AND user_id = ?', [$t['id'], $uid]);
         if ((int) $t['confidential'] === 1 && !can('tickets.confidential') && !$mine) {
             return false;
@@ -269,6 +270,7 @@ final class Tickets
             'assigned_at'     => !empty($d['assignee_id']) ? now() : null,
         ];
         $id = db()->insert('tickets', $row);
+        Assignees::initial($id, $tid, $row['assignee_id'], (array) ($d['assignee_ids'] ?? []), $actor);
         self::event($id, 'created', null, null, $row['channel'], $actor);
         if ($actor && $row['channel'] === 'internal') {
             self::follow($id, $actor);
@@ -322,6 +324,9 @@ final class Tickets
     public static array $onCreate = [];
     /** @var list<callable(array, array, array): void> Ενέργειες μετά από αλλαγή (ticket πριν, μετά, αλλαγές) */
     public static array $onUpdate = [];
+
+    /** Επιπλέον αλλαγές για το επόμενο update() (π.χ. υπεύθυνοι), ώστε κανόνες/webhooks να τις δουν σε ένα γεγονός */
+    public static array $pendingChanges = [];
     /** @var list<callable(array, array): void> Ενέργειες μετά από νέο μήνυμα (ticket, μήνυμα) */
     public static array $onMessage = [];
 
@@ -485,6 +490,9 @@ final class Tickets
         $data['last_activity_at'] = $now;
         db()->update('tickets', $data, 'id = ? AND tenant_id = ?', [$t['id'], $tid]);
         $after = db()->first('SELECT * FROM tickets WHERE id = ?', [$t['id']]);
+        if (array_key_exists('assignee_id', $data)) {
+            Assignees::syncPrimary($t, $after, $actor);
+        }
 
         $changes = [];
         foreach (array_keys(self::FIELDS) as $k) {
@@ -493,6 +501,8 @@ final class Tickets
                 self::event((int) $t['id'], 'changed', $k, self::display($k, $t[$k]), self::display($k, $after[$k]), $actor);
             }
         }
+        $changes += self::$pendingChanges;
+        self::$pendingChanges = [];
         if (!$changes) {
             return [];
         }
@@ -791,7 +801,7 @@ final class Tickets
     {
         $base = ['url' => self::url($t), 'icon' => 'inbox', 'entity_type' => 'ticket', 'entity_id' => (int) $t['id']];
         if ($t['assignee_id']) {
-            Notifier::send((int) $t['assignee_id'], 'tickets', 'ticket.assigned', $base + ['title' => "Σας ανατέθηκε το {$t['number']}", 'body' => $t['subject']], (int) $t['tenant_id']);
+            Notifier::send(Assignees::ids((int) $t['id']) ?: [(int) $t['assignee_id']], 'tickets', 'ticket.assigned', $base + ['title' => "Σας ανατέθηκε το {$t['number']}", 'body' => $t['subject']], (int) $t['tenant_id']);
             return;
         }
         $users = self::departmentMembers($t['department_id'] ? (int) $t['department_id'] : null);
@@ -812,7 +822,7 @@ final class Tickets
             Notifier::send($users, 'tickets', 'ticket.transferred', $base + ['title' => "Το {$after['number']} μεταφέρθηκε στο τμήμα " . Lists::name('departments', $after['department_id']), 'body' => $after['subject']], $tid);
         }
         if (isset($changes['status_id'])) {
-            $watch = array_diff(array_merge(self::followers((int) $after['id']), $after['assignee_id'] ? [(int) $after['assignee_id']] : []), [(int) $actor]);
+            $watch = array_unique(array_diff(array_merge(self::followers((int) $after['id']), Assignees::ids((int) $after['id'])), [(int) $actor]));
             if ($watch) {
                 Notifier::send(array_values($watch), 'tickets', 'ticket.status', $base + [
                     'title' => "{$after['number']}: " . Lists::name('statuses', $after['status_id']), 'body' => $after['subject'],
@@ -827,7 +837,7 @@ final class Tickets
         $base = ['url' => self::url($t) . '#m' . $m['id'], 'icon' => 'inbox', 'entity_type' => 'ticket', 'entity_id' => (int) $t['id']];
         $tid = (int) $t['tenant_id'];
         $actor = $m['user_id'] ? (int) $m['user_id'] : 0;
-        $who = array_merge(self::followers((int) $t['id']), $t['assignee_id'] ? [(int) $t['assignee_id']] : []);
+        $who = array_merge(self::followers((int) $t['id']), Assignees::ids((int) $t['id']));
         if ($m['kind'] === 'customer' && !$who) {
             $who = self::departmentMembers($t['department_id'] ? (int) $t['department_id'] : null);
         }
@@ -881,7 +891,7 @@ final class Tickets
             'priority' => Lists::name('priorities', $t['priority_id'], ''), 'type' => Lists::name('types', $t['type_id'], ''),
             'department' => Lists::name('departments', $t['department_id'], ''), 'category' => Lists::name('categories', $t['category_id'], ''),
             'status_id' => $t['status_id'], 'priority_id' => $t['priority_id'], 'type_id' => $t['type_id'], 'department_id' => $t['department_id'],
-            'category_id' => $t['category_id'], 'assignee_id' => $t['assignee_id'], 'company_id' => $t['company_id'], 'contact_id' => $t['contact_id'],
+            'category_id' => $t['category_id'], 'assignee_id' => $t['assignee_id'], 'assignee_ids' => isset($t['id']) ? Assignees::ids((int) $t['id']) : [], 'company_id' => $t['company_id'], 'contact_id' => $t['contact_id'],
             'requester_email' => $t['requester_email'], 'requester_name' => $t['requester_name'], 'channel' => $t['channel'],
             'confidential' => (int) $t['confidential'], 'due_at' => $t['due_at'], 'created_at' => $t['created_at'],
             'resolved_at' => $t['resolved_at'], 'closed_at' => $t['closed_at'], 'url' => url(self::url($t)),

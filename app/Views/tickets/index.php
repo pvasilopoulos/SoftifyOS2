@@ -74,6 +74,7 @@ $qs = $_GET ? '?' . http_build_query($_GET) : '';
             <select class="input" name="priority" data-autosubmit aria-label="Προτεραιότητα"><?= Lists::options('priorities', $f['priority'], true, 'Κάθε προτεραιότητα') ?></select>
             <select class="input" name="assignee" data-autosubmit aria-label="Υπεύθυνος">
                 <option value="">Κάθε υπεύθυνος</option>
+                <option value="me" <?= $f['assignee'] === 'me' ? 'selected' : '' ?>>Εμένα (και ως συν-υπεύθυνο)</option>
                 <option value="none" <?= $f['assignee'] === 'none' ? 'selected' : '' ?>>Χωρίς υπεύθυνο</option>
                 <?php foreach ($members as $m): ?>
                     <option value="<?= (int) $m['id'] ?>" <?= $f['assignee'] === (string) $m['id'] ? 'selected' : '' ?>><?= e($m['name']) ?></option>
@@ -106,14 +107,23 @@ $qs = $_GET ? '?' . http_build_query($_GET) : '';
         <div class="tk-bulk" data-tk-bulk hidden>
             <span><b data-tk-bulk-count>0</b> επιλεγμένα</span>
             <?php if ($canAssign): ?>
-                <select class="input input-sm" data-tk-bulk-action="assign" aria-label="Ανάθεση σε">
-                    <option value="">Ανάθεση σε…</option>
-                    <option value="__none">— Κανένας —</option>
+                <select class="input input-sm" data-tk-bulk-action="assign" aria-label="Αντικατάσταση υπευθύνων">
+                    <option value="">Ανάθεση μόνο σε…</option>
+                    <option value="__none">— Κανένας (αφαίρεση όλων) —</option>
+                    <?php foreach ($members as $m): ?><option value="<?= (int) $m['id'] ?>"><?= e($m['name']) ?></option><?php endforeach; ?>
+                </select>
+                <select class="input input-sm" data-tk-bulk-action="assign_add" aria-label="Προσθήκη υπευθύνου">
+                    <option value="">+ Υπεύθυνος…</option>
+                    <?php foreach ($members as $m): ?><option value="<?= (int) $m['id'] ?>"><?= e($m['name']) ?></option><?php endforeach; ?>
+                </select>
+                <select class="input input-sm" data-tk-bulk-action="assign_remove" aria-label="Αφαίρεση υπευθύνου">
+                    <option value="">− Υπεύθυνος…</option>
                     <?php foreach ($members as $m): ?><option value="<?= (int) $m['id'] ?>"><?= e($m['name']) ?></option><?php endforeach; ?>
                 </select>
                 <select class="input input-sm" data-tk-bulk-action="department" aria-label="Μεταφορά σε τμήμα"><?= Lists::options('departments', null, true, 'Τμήμα…') ?></select>
             <?php else: ?>
-                <button type="button" class="btn btn-ghost btn-sm" data-tk-bulk-do="assign" data-value="<?= (int) App\Core\Auth::id() ?>"><?= icon('user-check', 14) ?> Ανάληψη</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-tk-bulk-do="assign_add" data-value="<?= (int) App\Core\Auth::id() ?>"><?= icon('user-check', 14) ?> Ανάληψη</button>
+                <button type="button" class="btn btn-ghost btn-sm" data-tk-bulk-do="assign_remove" data-value="<?= (int) App\Core\Auth::id() ?>"><?= icon('user-x', 14) ?> Αποχώρηση</button>
             <?php endif; ?>
             <select class="input input-sm" data-tk-bulk-action="status" aria-label="Αλλαγή κατάστασης"><?= Lists::options('statuses', null, true, 'Κατάσταση…') ?></select>
             <select class="input input-sm" data-tk-bulk-action="priority" aria-label="Αλλαγή προτεραιότητας"><?= Lists::options('priorities', null, true, 'Προτεραιότητα…') ?></select>
@@ -164,7 +174,14 @@ $qs = $_GET ? '?' . http_build_query($_GET) : '';
                                 <td class="small"><?= e($t['company_name'] ?: ($t['requester_name'] ?: ($t['requester_email'] ?: '—'))) ?></td>
                                 <td><?= Lists::badge('statuses', $t['status_id']) ?></td>
                                 <td><?= Lists::badge('priorities', $t['priority_id']) ?></td>
-                                <td class="small"><?= $t['assignee_name'] ? e($t['assignee_name']) : '<span class="muted">—</span>' ?></td>
+                                <td class="small"><?php $as = $assignees[(int) $t['id']] ?? ($t['assignee_name'] ? [['id' => (int) $t['assignee_id'], 'name' => $t['assignee_name'], 'email' => null]] : []); ?>
+                                    <?php if ($as): ?>
+                                        <span class="tk-asg-stack" title="<?= e(implode(', ', array_column($as, 'name'))) ?>">
+                                            <span class="avatar-stack"><?php foreach (array_slice($as, 0, 3) as $a) echo avatar($a, 'avatar-sm'); ?><?php if (count($as) > 3): ?><span class="avatar avatar-sm avatar-more">+<?= count($as) - 3 ?></span><?php endif; ?></span>
+                                            <span class="tk-asg-first"><?= e($as[0]['name']) ?><?= count($as) > 1 ? ' +' . (count($as) - 1) : '' ?></span>
+                                        </span>
+                                    <?php else: ?><span class="muted">—</span><?php endif; ?>
+                                </td>
                                 <td class="small<?= $late || $t['sla_breached'] ? ' tk-late' : '' ?>">
                                     <?php if ($due): ?><?= $late ? icon('alert', 12) . ' ' : '' ?><?= e(format_date($due)) ?><?php else: ?><span class="muted">—</span><?php endif; ?>
                                 </td>

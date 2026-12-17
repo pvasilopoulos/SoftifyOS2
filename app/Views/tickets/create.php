@@ -103,15 +103,10 @@ $cfRows = array_map(static fn ($f) => ['f' => $f, 'v' => $cfVals[$f['key']] ?? n
                     <?= field_error('category_id') ?>
                 </div>
                 <div class="field">
-                    <label for="tk-assignee">Υπεύθυνος</label>
-                    <select class="input" id="tk-assignee" name="assignee_id">
-                        <option value="">Αυτόματα / κανένας</option>
-                        <?php foreach (tenant_members() as $m): ?>
-                            <?php if (can('tickets.assign') || (int) $m['id'] === (int) App\Core\Auth::id()): ?>
-                                <option value="<?= (int) $m['id'] ?>" <?= (string) old('assignee_id') === (string) $m['id'] ? 'selected' : '' ?>><?= e($m['name']) ?></option>
-                            <?php endif; ?>
-                        <?php endforeach; ?>
-                    </select>
+                    <label>Υπεύθυνοι</label>
+                    <?php $oldIds = array_map('intval', (array) old('assignee_ids', array_filter([old('assignee_id')]))); ?>
+                    <?= partial('tickets/_assignees', ['mode' => 'form', 'selected' => $oldIds, 'primary' => (int) old('assignee_id') ?: null, 'editable' => true, 'selfOnly' => !can('tickets.assign')]) ?>
+                    <small class="muted">Κενό = αυτόματη ανάθεση του τμήματος. Ο πρώτος (★) είναι ο κύριος υπεύθυνος.</small>
                 </div>
                 <div class="field">
                     <label for="tk-channel">Κανάλι</label>

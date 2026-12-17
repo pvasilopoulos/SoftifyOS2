@@ -17,7 +17,7 @@ $members = tenant_members();
 $memberName = array_column($members, 'name', 'id');
 $canManage = can('tickets.manage');
 $canReply = can('tickets.reply');
-$mine = !$t['assignee_id'] || (int) $t['assignee_id'] === $uid;
+$mine = !$t['assignee_id'] || App\Tickets\Assignees::has($t, $uid);
 $canEditFields = $canManage || ($mine && $canReply);
 $canAssign = $canManage || can('tickets.assign');
 $closed = in_array($t['status_category'], ['solved', 'closed'], true);
@@ -45,7 +45,7 @@ $eventText = static function (array $ev) use ($memberName): string {
         return $who . ' άλλαξε <b>' . e($f) . '</b>' . ($ev['from_value'] !== null && $ev['from_value'] !== '' ? ' από «' . e((string) $ev['from_value']) . '»' : '') . ' σε «' . e($to !== '' ? $to : '—') . '»';
     }
     if ($ev['action'] === 'changed' && $f) {
-        $label = Tickets::FIELDS[$f][0] ?? $f;
+        $label = Tickets::FIELDS[$f][0] ?? ($f === 'assignees' ? 'Υπευθύνους' : $f);
         $to = (string) ($ev['to_value'] ?? '');
         return $who . ' άλλαξε <b>' . e($label) . '</b>' . ($ev['from_value'] !== null && $ev['from_value'] !== '' ? ' από «' . e((string) $ev['from_value']) . '»' : '') . ' σε «' . e($to !== '' ? $to : '—') . '»';
     }
@@ -322,16 +322,10 @@ $replyTo = $t['requester_email'] ?: '';
                     <label>Κατάσταση <?= $allowedStatuses === null ? $fieldSelect('status_id', 'statuses')
                         : preg_replace_callback('/<option value="(\d+)"/', static fn ($m) => $m[0] . (in_array((int) $m[1], $allowedStatuses, true) ? '' : ' disabled'), $fieldSelect('status_id', 'statuses')) ?></label>
                     <label>Προτεραιότητα <?= $fieldSelect('priority_id', 'priorities') ?></label>
-                    <label>Υπεύθυνος
-                        <select class="input input-sm" data-tk-field="assignee_id"<?= $canAssign || $mine ? '' : ' disabled' ?>>
-                            <option value="">— Κανένας —</option>
-                            <?php foreach ($members as $m): ?>
-                                <?php if ($canAssign || (int) $m['id'] === $uid || (int) $m['id'] === (int) $t['assignee_id']): ?>
-                                    <option value="<?= (int) $m['id'] ?>" <?= (int) $t['assignee_id'] === (int) $m['id'] ? 'selected' : '' ?>><?= e($m['name']) ?></option>
-                                <?php endif; ?>
-                            <?php endforeach; ?>
-                        </select>
-                    </label>
+                    <div class="tk-prop-asg"><span>Υπεύθυνοι</span>
+                        <?= partial('tickets/_assignees', ['mode' => 'live', 'url' => '/tickets/' . (int) $t['id'] . '/assignees', 'selected' => App\Tickets\Assignees::ids((int) $t['id']) ?: array_filter([(int) $t['assignee_id']]),
+                            'primary' => $t['assignee_id'] ? (int) $t['assignee_id'] : null, 'editable' => $canAssign || $canReply, 'selfOnly' => !$canAssign]) ?>
+                    </div>
                     <label>Τμήμα
                         <select class="input input-sm" data-tk-field="department_id"<?= $canAssign ? '' : ' disabled' ?>><?= Lists::options('departments', $t['department_id'], true, '— Χωρίς τμήμα —') ?></select>
                     </label>

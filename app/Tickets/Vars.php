@@ -75,6 +75,7 @@ final class Vars
         $ticket = [
             'ticket.number' => ['Αριθμός', 'text'], 'ticket.subject' => ['Θέμα', 'text'], 'ticket.status' => ['Κατάσταση', 'text'],
             'ticket.priority' => ['Προτεραιότητα', 'text'], 'ticket.type' => ['Τύπος', 'text'], 'ticket.category' => ['Κατηγορία', 'text'],
+            'ticket.assignees' => ['Υπεύθυνοι (όλοι)', 'text'], 'ticket.primary_assignee' => ['Κύριος υπεύθυνος', 'text'],
             'ticket.department' => ['Τμήμα', 'text'], 'ticket.resolution' => ['Αιτία κλεισίματος', 'text'], 'ticket.channel' => ['Κανάλι', 'text'],
             'ticket.requester_name' => ['Όνομα αιτούντος', 'text'], 'ticket.requester_email' => ['Email αιτούντος', 'email'], 'ticket.cc' => ['Κοινοποίηση (CC)', 'text'],
             'ticket.created_at' => ['Άνοιξε', 'datetime'], 'ticket.updated_at' => ['Τελευταία ενημέρωση', 'datetime'], 'ticket.resolved_at' => ['Επιλύθηκε', 'datetime'],

@@ -31,7 +31,7 @@ final class TicketWorkController extends CrmController
     /** Ίδιος κανόνας με τα πεδία της σελίδας: διαχείριση, ή απάντηση σε δικό του / χωρίς υπεύθυνο */
     private function canEdit(array $t): bool
     {
-        return can('tickets.manage') || (can('tickets.reply') && (!$t['assignee_id'] || (int) $t['assignee_id'] === $this->userId()));
+        return can('tickets.manage') || (can('tickets.reply') && (!$t['assignee_id'] || \App\Tickets\Assignees::has($t, $this->userId())));
     }
 
     // ================================================================== πρόσθετα πεδία

@@ -35,7 +35,8 @@ final class Rules
         'type_id'        => ['Τύπος', 'list', 'types'],
         'category_id'    => ['Κατηγορία', 'list', 'categories'],
         'status_id'      => ['Κατάσταση', 'list', 'statuses'],
-        'assignee_id'    => ['Υπεύθυνος', 'select', 'users'],
+        'assignee_id'    => ['Υπεύθυνος (οποιοσδήποτε)', 'select', 'users'],
+        'primary_assignee' => ['Κύριος υπεύθυνος', 'select', 'users'],
         'company_id'     => ['Πελάτης', 'select', 'companies'],
         'has_company'    => ['Γνωστός πελάτης (CRM)', 'bool', null],
         'confidential'   => ['Εμπιστευτικό', 'bool', null],
@@ -58,7 +59,9 @@ final class Rules
         'type_id'       => ['Ορισμός τύπου', 'list', 'types'],
         'category_id'   => ['Ορισμός κατηγορίας', 'list', 'categories'],
         'status_id'     => ['Ορισμός κατάστασης', 'list', 'statuses'],
-        'assign'        => ['Ανάθεση σε', 'select', 'assignees'],
+        'assign'        => ['Ανάθεση σε (κύριος υπεύθυνος)', 'select', 'assignees'],
+        'add_assignee'  => ['Προσθήκη υπευθύνου', 'select', 'add_assignees'],
+        'remove_assignee' => ['Αφαίρεση υπευθύνου', 'select', 'remove_assignees'],
         'follower'      => ['Προσθήκη ακολούθου', 'select', 'users'],
         'notify'        => ['Ειδοποίηση', 'select', 'recipients'],
         'note'          => ['Εσωτερική σημείωση', 'textarea', null],
@@ -66,7 +69,7 @@ final class Rules
     ];
 
     /** Πεδία που επιτρέπονται στη συνθήκη «Άλλαξε το πεδίο» */
-    public const CHANGED = ['status_id' => 'Κατάσταση', 'priority_id' => 'Προτεραιότητα', 'department_id' => 'Τμήμα', 'assignee_id' => 'Υπεύθυνος',
+    public const CHANGED = ['status_id' => 'Κατάσταση', 'priority_id' => 'Προτεραιότητα', 'department_id' => 'Τμήμα', 'assignee_id' => 'Κύριος υπεύθυνος', 'assignees' => 'Υπεύθυνοι',
         'type_id' => 'Τύπος', 'category_id' => 'Κατηγορία', 'company_id' => 'Πελάτης'];
 
     private static bool $running = false;
@@ -157,6 +160,11 @@ final class Rules
             $hit = array_key_exists($want, (array) ($ctx['changes'] ?? []));
             return match ($op) { 'eq' => $hit, 'neq' => !$hit, 'empty' => empty($ctx['changes']), 'not_empty' => !empty($ctx['changes']), default => false };
         }
+        if ($f === 'assignee_id' && in_array($op, ['eq', 'neq'], true)) {
+            // πολλαπλοί υπεύθυνοι: «είναι» = ένας από αυτούς
+            $hit = ctype_digit($want) && Assignees::has($t, (int) $want);
+            return $op === 'eq' ? $hit : !$hit;
+        }
         $val = self::value($t, $f, $ctx);
         if ($type === 'bool') {
             return $op === 'yes' ? (bool) $val : !$val;
@@ -230,6 +238,8 @@ final class Rules
                 return !empty($t['company_id']);
             case 'confidential':
                 return !empty($t['confidential']);
+            case 'primary_assignee':
+                return $t['assignee_id'] ?? null;
             case 'business_hours':
                 return Hours::isOpen(Hours::forDepartment($t['department_id'] ? (int) $t['department_id'] : null, (int) $t['tenant_id']));
             default:
@@ -291,6 +301,17 @@ final class Rules
                             $changes += Tickets::update($t, ['assignee_id' => $lead], $actor, false, $system);
                         }
                     }
+                } elseif ($k === 'add_assignee') {
+                    $uid = $v === 'lead' ? self::leadOf($t) : (ctype_digit($v) ? (int) $v : null);
+                    if ($uid && self::isMember($uid, $tid)) {
+                        Assignees::add($t, [$uid], $actor, $system);
+                    }
+                } elseif ($k === 'remove_assignee') {
+                    if ($v === 'others') {
+                        Assignees::set($t, $t['assignee_id'] ? [(int) $t['assignee_id']] : [], null, $actor, $system);
+                    } elseif (ctype_digit($v)) {
+                        Assignees::remove($t, [(int) $v], $actor, $system);
+                    }
                 } elseif ($k === 'follower' && ctype_digit($v) && self::isMember((int) $v, $tid)) {
                     Tickets::follow((int) $t['id'], (int) $v);
                 } elseif ($k === 'notify') {
@@ -318,7 +339,7 @@ final class Rules
     {
         $dept = $t['department_id'] ? (int) $t['department_id'] : null;
         $ids = match (true) {
-            $v === 'assignee' => $t['assignee_id'] ? [(int) $t['assignee_id']] : self::leads($dept),
+            $v === 'assignee' => $t['assignee_id'] ? (Assignees::ids((int) $t['id']) ?: [(int) $t['assignee_id']]) : self::leads($dept),
             $v === 'leads' => self::leads($dept),
             $v === 'department' => Tickets::departmentMembers($dept),
             ctype_digit($v) => self::isMember((int) $v, (int) $t['tenant_id']) ? [(int) $v] : [],
@@ -427,7 +448,9 @@ final class Rules
             'companies' => array_map(static fn ($c) => [(string) $c['id'], (string) $c['name']], db()->all('SELECT id, name FROM crm_companies WHERE tenant_id = ? AND deleted_at IS NULL ORDER BY name LIMIT 500', [$tid])),
             'users' => $users,
             'assignees' => array_merge([['auto', 'Αυτόματη ανάθεση τμήματος'], ['lead', 'Επικεφαλής τμήματος'], ['none', 'Κανέναν (αφαίρεση)']], $users),
-            'recipients' => array_merge([['assignee', 'Υπεύθυνο (ή επικεφαλής)'], ['leads', 'Επικεφαλής τμήματος'], ['department', 'Όλο το τμήμα']], $users),
+            'add_assignees' => array_merge([['lead', 'Επικεφαλής τμήματος']], $users),
+            'remove_assignees' => array_merge([['others', 'Όλους εκτός από τον κύριο']], $users),
+            'recipients' => array_merge([['assignee', 'Υπευθύνους (ή επικεφαλής)'], ['leads', 'Επικεφαλής τμήματος'], ['department', 'Όλο το τμήμα']], $users),
             'changed' => array_merge(array_map(static fn ($k, $v) => [$k, $v], array_keys(self::CHANGED), self::CHANGED), $cfChanged),
         ] + $cfOpts;
     }

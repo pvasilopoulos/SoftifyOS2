@@ -12,7 +12,7 @@ $users = tenant_members();
         <section class="card">
             <div class="table-wrap">
                 <table class="table">
-                    <thead><tr><th>Συνεργάτης</th><th>Κατάσταση</th><th>Τμήματα</th><th>Δεξιότητες</th><th>Ανοιχτά</th><th></th></tr></thead>
+                    <thead><tr><th>Συνεργάτης</th><th>Κατάσταση</th><th>Τμήματα</th><th>Δεξιότητες</th><th>Ανοιχτά</th><th title="Τελευταίες 30 ημέρες· ticket με πολλούς υπευθύνους μετράει σε όλους">Επιλυμένα 30 ημ.</th><th></th></tr></thead>
                     <tbody>
                         <?php foreach ($rows as $r): $u = $r['user']; $a = $r['agent']; $uid = (int) $u['id']; $shift = json_decode((string) ($a['shift'] ?? ''), true) ?: []; ?>
                             <tr>
@@ -24,10 +24,11 @@ $users = tenant_members();
                                 <td class="small"><?= e(implode(', ', $r['departments'])) ?: '<span class="muted">—</span>' ?></td>
                                 <td class="small"><?= e((string) ($a['skills'] ?? '')) ?: '<span class="muted">—</span>' ?></td>
                                 <td><?= (int) $r['open'] ?><?= (int) ($a['max_open'] ?? 0) ? ' / ' . (int) $a['max_open'] : '' ?></td>
+                                <td class="small"><?php $st = $r['stats'] ?? null; ?><?= $st ? (int) $st['resolved'] . ($st['avg_resolution_min'] !== null ? '<div class="muted">μ.ό. ' . e(\App\Tickets\Sla::span((int) $st['avg_resolution_min'])) . '</div>' : '') : '<span class="muted">0</span>' ?></td>
                                 <td><button type="button" class="btn btn-ghost btn-sm" data-tks-toggle="#tks-agent-<?= $uid ?>"><?= icon('edit', 14) ?></button></td>
                             </tr>
                             <tr id="tks-agent-<?= $uid ?>" hidden class="tks-edit-row">
-                                <td colspan="6">
+                                <td colspan="7">
                                     <form method="post" action="<?= url('/settings/tickets/agents/' . $uid) ?>" class="form-grid">
                                         <?= csrf_field() ?>
                                         <div class="field">

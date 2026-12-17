@@ -38,6 +38,7 @@ $router->post('/tickets/{id}/checklist/sort', [TW::class, 'sortChecklist'], $mw)
 $router->post('/tickets/{id}/time', [TW::class, 'logTime'], $mw);
 $router->post('/tickets/{id}/reply', [T::class, 'reply'], $mw);
 $router->post('/tickets/{id}/update', [T::class, 'update'], $mw);
+$router->post('/tickets/{id}/assignees', [T::class, 'assignees'], $mw);
 $router->post('/tickets/{id}/macro', [T::class, 'macro'], $mw);
 $router->post('/tickets/{id}/follow', [T::class, 'follow'], $mw);
 $router->post('/tickets/{id}/merge', [T::class, 'merge'], $mw);

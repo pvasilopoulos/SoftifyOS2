@@ -94,6 +94,8 @@ final class VarContext
                     'department' => Lists::name('departments', $t['department_id'], ''), 'resolution' => Lists::name('resolutions', $t['resolution_id'] ?? null, ''),
                     'channel' => ['email' => 'Email', 'portal' => 'Πύλη', 'form' => 'Φόρμα', 'phone' => 'Τηλέφωνο', 'web' => 'Εφαρμογή'][$t['channel'] ?? ''] ?? (string) ($t['channel'] ?? ''),
                     'cc' => (string) ($t['cc_emails'] ?? ''),
+                    'assignees' => !empty($t['id']) ? Assignees::names((int) $t['id']) : '',
+                    'primary_assignee' => !empty($t['assignee_id']) ? (string) db()->value('SELECT name FROM users WHERE id = ?', [(int) $t['assignee_id']]) : '',
                     'sla_status' => !empty($t['sla_breached']) ? 'Εκπρόθεσμο' : (!empty($t['resolution_due']) ? 'Εντός χρόνου' : ''),
                     'time_spent' => (int) ($t['time_spent_min'] ?? 0) ? Contracts::hm((int) $t['time_spent_min']) : '',
                     'link' => !empty($t['id']) ? (Portal::absolute(Tickets::url($t)) ?? '') : '',

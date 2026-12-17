@@ -332,7 +332,12 @@ final class PortalController extends Controller
         $t = $this->myTicket($number);
         $survey = db()->first('SELECT * FROM ticket_surveys WHERE ticket_id = ? AND sent_at IS NOT NULL', [$t['id']]);
         $surveyUrl = $survey && !Csat::expired($survey) ? $this->base('/survey/' . Csat::token($survey)) : null;
+        // υπεύθυνοι που βλέπει ο πελάτης: μόνο ονόματα, κατά τη ρύθμιση της πύλης
+        $show = Setup::get('portal_assignees', $this->tid);
+        $handlers = $show === 'none' ? [] : array_column(\App\Tickets\Assignees::users((int) $t['id']), 'name');
+        $handlers = $show === 'primary' ? array_slice($handlers, 0, 1) : $handlers;
         $this->page('ticket', [
+            'handlers' => $handlers,
             'title' => $t['number'] . ' · ' . $t['subject'], 't' => $t, 'messages' => Portal::messages($t),
             'status' => Lists::one('statuses', $t['status_id']), 'canReply' => $t['status_category'] !== 'closed',
             'canClose' => Setup::get('portal_close', $this->tid) === '1' && Lists::isOpenCategory((string) $t['status_category']),
