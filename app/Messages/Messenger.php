@@ -71,6 +71,23 @@ final class Messenger
         return array_map(static fn ($u) => self::person($u) + ['email' => (string) $u['email']], $rows);
     }
 
+    /**
+     * Ενεργοί χρήστες που ΔΕΝ είναι μέλη του οργανισμού: μόνο για όσους διαχειρίζονται μέλη,
+     * ώστε η κενή λίστα συναδέλφων να εξηγεί τι λείπει. Σε άλλους null (καμία πληροφορία εκτός οργανισμού).
+     */
+    public static function outsiders(): ?array
+    {
+        if (!can('org.members') && !Gate::isSuper(self::uid())) {
+            return null;
+        }
+        $n = (int) db()->value(
+            "SELECT COUNT(*) FROM users u WHERE u.status = 'active' AND u.deleted_at IS NULL
+               AND NOT EXISTS (SELECT 1 FROM tenant_users tu WHERE tu.user_id = u.id AND tu.tenant_id = ?)",
+            [self::tid()]
+        );
+        return ['count' => $n, 'url' => url('/organization')];
+    }
+
     public static function person(array $u): array
     {
         return [

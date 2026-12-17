@@ -271,5 +271,6 @@
     .msg-ai-btn span { display: none; }
     .msg-task-grid { grid-template-columns: 1fr; }
 }
-.msg-ppl-empty { margin: 8px 2px; font-size: 13px; }
+.msg-ppl-empty { margin: 8px 2px; font-size: 13px; line-height: 1.5; }
+.msg-ppl-empty .btn { margin-top: 10px; }
 .msg-ppl-empty[hidden] { display: none; }

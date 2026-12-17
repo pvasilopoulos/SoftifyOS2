@@ -668,11 +668,20 @@
         function loadPeople() {
             return state.people ? Promise.resolve(state.people) : api('/messages/people').then(function (res) { state.people = res; return res; });
         }
-        function peoplePicker(people, multi, exclude) {
+        function peoplePicker(people, multi, exclude, outside) {
             exclude = exclude || [];
             var list = people.filter(function (p) { return p.id !== boot.me.id && exclude.indexOf(p.id) < 0; });
             if (!list.length) {
-                return '<p class="msg-ppl-empty muted">' + (exclude.length ? 'Όλοι οι ενεργοί συνάδελφοι είναι ήδη μέλη.' : 'Δεν υπάρχουν άλλοι ενεργοί χρήστες στον οργανισμό. Προσθέστε ή ενεργοποιήστε χρήστες από τη Διαχείριση χρηστών.') + '</p>';
+                if (exclude.length) return '<p class="msg-ppl-empty muted">Όλοι οι ενεργοί συνάδελφοι του οργανισμού είναι ήδη μέλη.</p>';
+                // Στα μηνύματα εμφανίζονται μόνο τα μέλη του τρέχοντος οργανισμού (όπως και στις αναθέσεις του CRM)
+                var html = '<div class="msg-ppl-empty muted">Δεν υπάρχουν άλλα ενεργά μέλη σε αυτόν τον οργανισμό.';
+                if (outside && outside.count > 0) {
+                    html += ' Υπάρχ' + (outside.count === 1 ? 'ει 1 ενεργός χρήστης που δεν είναι μέλος' : 'ουν ' + outside.count + ' ενεργοί χρήστες που δεν είναι μέλη') + '. Προσθέστε τους από τα μέλη του οργανισμού για να μπορείτε να τους στείλετε μήνυμα.'
+                        + '<div><a class="btn btn-sm btn-ghost" href="' + esc(outside.url) + '">Μέλη οργανισμού ›</a></div>';
+                } else if (!outside) {
+                    html += ' Ζητήστε από τον διαχειριστή του οργανισμού να προσθέσει τους συναδέλφους σας ως μέλη.';
+                }
+                return html + '</div>';
             }
             return '<div class="msg-search msg-search-in"><input type="search" placeholder="Αναζήτηση συναδέλφου (όνομα ή email)…" data-ppl-filter aria-label="Αναζήτηση συναδέλφου"></div><div class="msg-people" data-ppl>'
                 + list.map(function (p) {
@@ -704,9 +713,10 @@
                     var m = modal('<div class="msg-modal-head"><h3>' + (kind === 'dm' ? 'Προσωπικό μήνυμα' : kind === 'group' ? 'Νέα ομαδική συνομιλία' : 'Νέο κανάλι') + '</h3><button type="button" class="btn-icon" data-close aria-label="Κλείσιμο">✕</button></div>'
                         + (kind !== 'dm' ? '<div class="field"><label>Όνομα' + (kind === 'group' ? ' (προαιρετικό)' : '') + '</label><input class="input" data-name maxlength="80" placeholder="' + (kind === 'channel' ? 'π.χ. πωλήσεις' : 'π.χ. Έργο Αιγαίο') + '"></div>' : '')
                         + (kind === 'channel' ? '<div class="field"><label>Θέμα (προαιρετικό)</label><input class="input" data-topic maxlength="250"></div><label class="check"><input type="checkbox" data-private><span>Ιδιωτικό: μόνο τα μέλη το βλέπουν. Αλλιώς όλοι στον οργανισμό μπορούν να μπουν.</span></label>' : '')
-                        + '<div class="field"><label>' + (kind === 'dm' ? 'Συνάδελφος' : 'Μέλη') + '</label>' + peoplePicker(data.people, kind !== 'dm') + '</div>'
+                        + '<div class="field"><label>' + (kind === 'dm' ? 'Συνάδελφος' : 'Μέλη') + '</label>' + peoplePicker(data.people, kind !== 'dm', null, data.outside) + '</div>'
                         + '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>Άκυρο</button><button type="button" class="btn btn-primary" data-ok>' + (kind === 'dm' ? 'Άνοιγμα' : 'Δημιουργία') + '</button></div>');
                     wirePeople(m);
+                    if (kind === 'dm' && !m.querySelector('[data-ppl]')) m.querySelector('[data-ok]').disabled = true;
                     m.querySelector('[data-ok]').addEventListener('click', function () {
                         var req = kind === 'dm'
                             ? (function () { var r = m.querySelector('[data-ppl] input:checked'); return r ? api('/messages/dm', { method: 'POST', json: { user_id: parseInt(r.value, 10) } }) : Promise.reject(new Error('Επιλέξτε συνάδελφο.')); })()
@@ -716,7 +726,7 @@
                             } });
                         req.then(function (res) { m.remove(); state.people = null; return refreshThen(res.id); }).catch(function (err) { toast(err.message); });
                     });
-                    if (kind === 'dm') m.querySelector('[data-ppl]').addEventListener('dblclick', function (e) { if (e.target.closest('.msg-person')) m.querySelector('[data-ok]').click(); });
+                    if (kind === 'dm' && m.querySelector('[data-ppl]')) m.querySelector('[data-ppl]').addEventListener('dblclick', function (e) { if (e.target.closest('.msg-person')) m.querySelector('[data-ok]').click(); });
                 }).catch(function (err) { toast(err.message); });
             });
         });
@@ -820,9 +830,10 @@
                 Promise.all([loadPeople(), api('/messages/' + id + '/info')]).then(function (r) {
                     var current = r[1].members.map(function (m) { return m.id; });
                     var m = modal('<div class="msg-modal-head"><h3>Προσθήκη μελών</h3><button type="button" class="btn-icon" data-close aria-label="Κλείσιμο">✕</button></div>'
-                        + peoplePicker(r[0].people, true, current)
+                        + peoplePicker(r[0].people, true, current, r[0].outside)
                         + '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>Άκυρο</button><button type="button" class="btn btn-primary" data-ok>Προσθήκη</button></div>');
                     wirePeople(m);
+                    if (!m.querySelector('[data-ppl]')) m.querySelector('[data-ok]').disabled = true;
                     m.querySelector('[data-ok]').addEventListener('click', function () {
                         api('/messages/' + id + '/members', { method: 'POST', json: { user_ids: picked(m) } }).then(function () { m.remove(); showPanel('info', true); poll(); }).catch(function (err) { toast(err.message); });
                     });

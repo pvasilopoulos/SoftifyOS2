@@ -76,7 +76,7 @@ final class MessageController extends Controller
 
     public function people(): void
     {
-        $this->run(static fn () => ['people' => Messenger::people(), 'browse' => Messenger::browse()]);
+        $this->run(static fn () => ['people' => Messenger::people(), 'browse' => Messenger::browse(), 'outside' => Messenger::outsiders()]);
     }
 
     public function history(string $id): void
