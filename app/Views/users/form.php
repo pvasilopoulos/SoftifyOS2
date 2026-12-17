@@ -105,6 +105,24 @@ $val = static fn (string $k, mixed $d = '') => old($k, $editing ? ($user[$k] ?? 
         </div>
         <?php endif; ?>
 
+        <?php if (!empty($departments)): ?>
+        <div class="card">
+            <div class="card-header"><h3>Τμήματα</h3></div>
+            <div class="card-body">
+                <input type="hidden" name="departments_present" value="1">
+                <?php $selDepts = array_map('intval', (array) old('departments', $userDepartments ?? [])); ?>
+                <?php foreach ($departments as $d): ?>
+                    <label class="check role-check">
+                        <input type="checkbox" name="departments[]" value="<?= (int) $d['id'] ?>" <?= in_array((int) $d['id'], $selDepts, true) ? 'checked' : '' ?>>
+                        <span class="role-chip" style="--rc:<?= e($d['color']) ?>"><?= e($d['name']) ?></span>
+                        <?php if (!(int) $d['active']): ?><small class="muted">ανενεργό</small><?php endif; ?>
+                    </label>
+                <?php endforeach; ?>
+                <p class="help">Τμήματα υποστήριξης του οργανισμού στα οποία ανήκει ο χρήστης (βλέπει και αναλαμβάνει τα tickets τους).</p>
+            </div>
+        </div>
+        <?php endif; ?>
+
         <button class="btn btn-primary btn-block" type="submit"><?= icon('check', 16) ?> <?= $editing ? 'Αποθήκευση αλλαγών' : 'Δημιουργία χρήστη' ?></button>
     </div>
 </form>

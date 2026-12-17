@@ -82,6 +82,8 @@ final class UserController extends Controller
             'user'  => null,
             'roles' => $this->assignableRoles(),
             'currentRoles' => [],
+            'departments' => $this->departments(),
+            'userDepartments' => [],
         ]);
     }
 
@@ -123,7 +125,8 @@ final class UserController extends Controller
             return $id;
         });
 
-        Audit::log('user.created', "Δημιουργία χρήστη {$data['email']}", 'user', $id, ['roles' => $roleIds, 'status' => $data['status']]);
+        $depts = $this->syncDepartments((int) $id);
+        Audit::log('user.created', "Δημιουργία χρήστη {$data['email']}", 'user', $id, ['roles' => $roleIds, 'status' => $data['status']] + ($depts ? ['departments' => $depts['added']] : []));
         Session::toast('success', 'Ο χρήστης δημιουργήθηκε.');
         redirect("/users/{$id}");
     }
@@ -181,6 +184,8 @@ final class UserController extends Controller
             'user'  => $user,
             'roles' => [],
             'currentRoles' => [],
+            'departments' => $this->departments(),
+            'userDepartments' => $this->userDepartments((int) $user['id']),
         ]);
     }
 
@@ -224,9 +229,59 @@ final class UserController extends Controller
             Auth::revokeAllSessions($uid);
         }
 
+        if ($depts = $this->syncDepartments($uid)) {
+            $changes['departments'] = $depts;
+        }
         Audit::log('user.updated', "Ενημέρωση χρήστη {$update['email']}", 'user', $uid, $changes);
         Session::toast('success', 'Οι αλλαγές αποθηκεύτηκαν.');
         redirect("/users/{$uid}");
+    }
+
+    // ------------------------------------------------------------------ τμήματα (tickets)
+
+    /** Τα τμήματα του τρέχοντος οργανισμού, όταν είναι ενεργό το module των tickets και ο χρήστης μπορεί να τα αλλάξει */
+    private function departments(): array
+    {
+        $tid = (int) \App\Core\Tenant::id();
+        if (!$tid || !\App\Core\Modules::enabled('tickets', $tid) || !can_any(['tickets.settings', 'users.edit'])) {
+            return [];
+        }
+        return db()->all('SELECT id, name, color, active FROM ticket_departments WHERE tenant_id = ? ORDER BY sort, name', [$tid]);
+    }
+
+    private function userDepartments(int $uid): array
+    {
+        $tid = (int) \App\Core\Tenant::id();
+        if (!$tid) {
+            return [];
+        }
+        $rows = db()->all('SELECT m.department_id FROM ticket_department_members m JOIN ticket_departments d ON d.id = m.department_id WHERE d.tenant_id = ? AND m.user_id = ?', [$tid, $uid]);
+        return array_map('intval', array_column($rows, 'department_id'));
+    }
+
+    /** Ορίζει σε ποια τμήματα του οργανισμού ανήκει ο χρήστης· κρατά τον ρόλο (υπεύθυνος) όσων ήδη ανήκει. Επιστρέφει τις αλλαγές για το audit. */
+    private function syncDepartments(int $uid): ?array
+    {
+        $all = $this->departments();
+        if (!$all || !isset($_POST['departments_present'])) {
+            return null;
+        }
+        $names = array_column($all, 'name', 'id');
+        $wanted = array_values(array_intersect(array_map('intval', (array) ($_POST['departments'] ?? [])), array_map('intval', array_keys($names))));
+        $current = $this->userDepartments($uid);
+        $add = array_diff($wanted, $current);
+        $remove = array_diff($current, $wanted);
+        foreach ($remove as $d) {
+            db()->query('DELETE FROM ticket_department_members WHERE department_id = ? AND user_id = ?', [$d, $uid]);
+        }
+        foreach ($add as $d) {
+            db()->insert('ticket_department_members', ['department_id' => $d, 'user_id' => $uid, 'role' => 'agent', 'created_at' => now()]);
+        }
+        if (!$add && !$remove) {
+            return null;
+        }
+        $label = static fn (array $ids) => array_values(array_map(static fn ($d) => $names[$d] ?? (string) $d, $ids));
+        return ['added' => $label($add), 'removed' => $label($remove)];
     }
 
     // ------------------------------------------------------------------ delete / restore
