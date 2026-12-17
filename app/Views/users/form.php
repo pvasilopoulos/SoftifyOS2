@@ -58,6 +58,7 @@ $val = static fn (string $k, mixed $d = '') => old($k, $editing ? ($user[$k] ?? 
                         <button type="button" class="input-addon" data-password-toggle="password" title="Εμφάνιση"><?= icon('eye', 16) ?></button>
                     </div>
                     <div class="strength"><span></span></div>
+                    <div class="help"><?= e(App\Core\SecurityPolicy::passwordHint()) ?></div>
                     <?= field_error('password') ?>
                 </div>
                 <div class="field">

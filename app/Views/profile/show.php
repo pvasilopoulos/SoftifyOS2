@@ -90,6 +90,7 @@ foreach ($permissions as $p) {
                         <button type="button" class="input-addon" data-password-toggle="new_password"><?= icon('eye', 16) ?></button>
                     </div>
                     <div class="strength"><span></span></div>
+                    <div class="help"><?= e(App\Core\SecurityPolicy::passwordHint()) ?></div>
                     <?= field_error('password') ?>
                 </div>
                 <div class="field">

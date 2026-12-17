@@ -41,6 +41,9 @@ $__login = App\Core\Branding::loginTexts();
     <section class="auth-main">
         <div class="auth-card">
             <div class="brand brand-lg"><?php if ($__logo = App\Core\Branding::logoUrl(null, true)): ?><span class="brand-logo has-img"><img src="<?= e($__logo) ?>" alt=""></span><?php else: ?><span class="brand-logo"><?= e(mb_strtoupper(mb_substr($appName, 0, 1))) ?></span><?php endif; ?><span class="brand-name"><?= e($appName) ?></span></div>
+            <?php if ($__m = App\Core\SecurityPolicy::maintenance()): ?>
+                <div class="alert alert-warning"><?= icon('alert', 16) ?> <?= e($__m['message'] !== '' ? $__m['message'] : 'Η εφαρμογή είναι σε συντήρηση. Δοκιμάστε ξανά σε λίγο.') ?></div>
+            <?php endif; ?>
             <?php if ($msg = Session::getFlash('login_error')): ?>
                 <div class="alert alert-danger"><?= icon('alert', 16) ?> <?= e($msg) ?></div>
             <?php endif; ?>

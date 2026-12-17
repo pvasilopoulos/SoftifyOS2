@@ -74,6 +74,13 @@ final class ProfileController extends Controller
             Session::flash('_errors', ['password' => 'Ο νέος κωδικός πρέπει να διαφέρει από τον τρέχοντα.']);
             redirect('/profile#security');
         }
+        if (\App\Core\SecurityPolicy::reused((int) $user['id'], (string) $_POST['password'])) {
+            $n = (int) \App\Core\SecurityPolicy::get()['pw_history'];
+            Session::flash('_errors', ['password' => "Δεν μπορείτε να ξαναχρησιμοποιήσετε κάποιον από τους τελευταίους {$n} κωδικούς σας."]);
+            redirect('/profile#security');
+        }
+        // Ο τρέχων κωδικός μπαίνει στο ιστορικό πριν αντικατασταθεί
+        \App\Core\SecurityPolicy::remember((int) $user['id'], (string) $user['password_hash']);
         db()->update('users', [
             'password_hash'        => password_hash((string) $_POST['password'], PASSWORD_DEFAULT),
             'password_changed_at'  => now(),

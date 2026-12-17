@@ -209,6 +209,7 @@ final class UserController extends Controller
             'must_change_password' => !empty($_POST['must_change_password']) ? 1 : 0,
         ];
         if ($data['password']) {
+            \App\Core\SecurityPolicy::remember($uid, (string) $user['password_hash']);
             $update['password_hash'] = password_hash((string) $_POST['password'], PASSWORD_DEFAULT);
             $update['password_changed_at'] = now();
         }

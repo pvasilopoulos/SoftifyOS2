@@ -232,6 +232,20 @@ $toasts = Session::getFlash('_toasts', []);
                 </form>
             </div>
         <?php endif; ?>
+        <?php
+        $__banner = App\Core\SecurityPolicy::banner();
+        $__maint = App\Core\SecurityPolicy::maintenance();
+        $__tfa = $impersonator ? null : App\Core\SecurityPolicy::twoFactorDeadline($me);
+        ?>
+        <?php if ($__maint): ?>
+            <div class="app-banner app-banner-danger"><?= icon('alert', 15) ?><span><strong>Λειτουργία συντήρησης ενεργή.</strong> Οι υπόλοιποι χρήστες δεν μπορούν να συνδεθούν<?= $__maint['until'] ? ' έως ' . e(format_date($__maint['until'], 'd/m/Y H:i')) : '' ?>.</span><?php if (can('settings.view')): ?><a href="<?= url('/settings/security-policy#maintenance') ?>">Ρυθμίσεις</a><?php endif; ?></div>
+        <?php endif; ?>
+        <?php if ($__banner): ?>
+            <div class="app-banner app-banner-<?= e($__banner['level']) ?>" data-app-banner="<?= e($__banner['id']) ?>" hidden><?= icon('megaphone', 15) ?><span><?= e($__banner['text']) ?></span><?php if ($__banner['link'] !== ''): ?><a href="<?= e(str_starts_with($__banner['link'], '/') ? url($__banner['link']) : $__banner['link']) ?>"<?= str_starts_with($__banner['link'], '/') ? '' : ' target="_blank" rel="noopener noreferrer"' ?>>Περισσότερα</a><?php endif; ?><button type="button" class="app-banner-close" aria-label="Απόκρυψη ανακοίνωσης" data-app-banner-close>&times;</button></div>
+        <?php endif; ?>
+        <?php if ($__tfa !== null): ?>
+            <div class="app-banner app-banner-warning"><?= icon('shield', 15) ?><span>Ο ρόλος σας απαιτεί <strong>έλεγχο δύο βημάτων (2FA)</strong>. <?= $__tfa <= time() ? 'Μέχρι να τον ενεργοποιήσετε, είναι διαθέσιμη μόνο η σελίδα του προφίλ σας.' : 'Ενεργοποιήστε τον έως ' . e(format_date(date('Y-m-d H:i:s', $__tfa), 'd/m/Y H:i')) . '· μετά η πρόσβαση θα περιοριστεί.' ?></span><a href="<?= url('/profile#security') ?>">Ενεργοποίηση</a></div>
+        <?php endif; ?>
 
         <main class="content">
             <?= $content ?>

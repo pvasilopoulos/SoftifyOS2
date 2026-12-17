@@ -281,7 +281,7 @@
         const arr = new Uint32Array(16);
         crypto.getRandomValues(arr);
         let pw = Array.from(arr, (n) => chars[n % chars.length]).join('');
-        pw = pw.slice(0, 13) + 'a7!';
+        pw = pw.slice(0, 12) + 'Ka7!'; // πάντα κεφαλαίο, πεζό, αριθμός και σύμβολο
         const input = b.closest('.input-group').querySelector('input');
         const confirmInput = document.getElementById('password_confirmation');
         input.value = pw;

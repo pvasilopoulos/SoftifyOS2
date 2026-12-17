@@ -96,6 +96,35 @@ final class Router
         }
     }
 
+    /** Συντήρηση, περιορισμοί πρόσβασης (IP / ωράριο) και υποχρεωτικό 2FA μετά την περίοδο χάριτος */
+    private function enforcePolicies(array $user, string $path): void
+    {
+        $uid = (int) $user['id'];
+        $deny = static function (string $message, int $status) use ($path): never {
+            Auth::logout();
+            if (is_ajax() || str_starts_with($path, '/api/')) {
+                json(['error' => $message], $status);
+            }
+            Session::flash('login_error', $message);
+            redirect('/login');
+        };
+        if (SecurityPolicy::maintenance() && !SecurityPolicy::bypassesMaintenance($uid)) {
+            $deny('Η εφαρμογή είναι σε συντήρηση. Δοκιμάστε ξανά σε λίγο.', 503);
+        }
+        if ($reason = SecurityPolicy::accessDenied($uid)) {
+            Audit::log('auth.restricted', 'Τέλος συνεδρίας λόγω πολιτικής πρόσβασης', 'user', $uid, ['ip' => request_ip(), 'reason' => $reason]);
+            $deny($reason, 403);
+        }
+        $deadline = SecurityPolicy::twoFactorDeadline($user);
+        if ($deadline !== null && $deadline <= time() && !str_starts_with($path, '/profile') && $path !== '/logout') {
+            if (is_ajax() || str_starts_with($path, '/api/')) {
+                json(['error' => 'Απαιτείται ενεργοποίηση ελέγχου δύο βημάτων (2FA).'], 403);
+            }
+            Session::toast('warning', 'Ο ρόλος σας απαιτεί έλεγχο δύο βημάτων (2FA). Ενεργοποιήστε τον για να συνεχίσετε.');
+            redirect('/profile#security');
+        }
+    }
+
     private function runMiddleware(array $middleware, string $path): void
     {
         foreach ($middleware as $mw) {
@@ -126,6 +155,10 @@ final class Router
                     ) {
                         Session::toast('warning', 'Πρέπει να αλλάξετε τον κωδικό σας πριν συνεχίσετε.');
                         redirect('/profile#security');
+                    }
+                    // Πολιτικές ασφαλείας (όχι για API tokens και προσομοίωση χρήστη)
+                    if (!Auth::viaToken() && !Session::get('impersonator_id')) {
+                        $this->enforcePolicies($user, $path);
                     }
                     break;
 

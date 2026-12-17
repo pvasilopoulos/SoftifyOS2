@@ -9,6 +9,8 @@ final class Auth
 
     private static ?array $user = null;
     private static bool $resolved = false;
+    /** Λόγος άρνησης της τελευταίας προσπάθειας σύνδεσης (πολιτική πρόσβασης) */
+    public static ?string $denyReason = null;
     private static bool $viaToken = false;
     private static ?int $tokenTenant = null;
 
@@ -118,6 +120,23 @@ final class Auth
         if ($user['status'] !== 'active') {
             self::recordAttempt($identifier, false);
             return $user['status'];
+        }
+
+        if (($m = SecurityPolicy::maintenance()) && !SecurityPolicy::bypassesMaintenance((int) $user['id'], $ip)) {
+            self::recordAttempt($identifier, false);
+            return 'maintenance';
+        }
+        if ($reason = SecurityPolicy::accessDenied((int) $user['id'], $ip)) {
+            self::recordAttempt($identifier, false);
+            self::$denyReason = $reason;
+            Audit::log('auth.restricted', 'Άρνηση σύνδεσης λόγω πολιτικής πρόσβασης', 'user', $user['id'], ['ip' => $ip, 'reason' => $reason], (int) $user['id']);
+            return 'restricted';
+        }
+        // Ληγμένος κωδικός: σύνδεση με υποχρεωτική αλλαγή
+        if (SecurityPolicy::passwordExpired($user) && (int) $user['must_change_password'] !== 1) {
+            db()->update('users', ['must_change_password' => 1], 'id = ?', [$user['id']]);
+            $user['must_change_password'] = 1;
+            Session::flash('password_expired', true);
         }
 
         if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {

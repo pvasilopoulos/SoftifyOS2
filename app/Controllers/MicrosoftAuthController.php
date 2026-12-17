@@ -118,6 +118,13 @@ final class MicrosoftAuthController extends Controller
             $fail('Ο λογαριασμός κλειδώθηκε προσωρινά λόγω πολλών αποτυχημένων προσπαθειών.');
         }
 
+        if (\App\Core\SecurityPolicy::maintenance() && !\App\Core\SecurityPolicy::bypassesMaintenance((int) $user['id'])) {
+            $fail('Η εφαρμογή είναι σε συντήρηση. Δοκιμάστε ξανά σε λίγο.');
+        }
+        if ($reason = \App\Core\SecurityPolicy::accessDenied((int) $user['id'])) {
+            $fail($reason);
+        }
+
         // Ενημέρωση στοιχείων (χωρίς tokens του connector, αν υπάρχουν μένουν ως έχουν)
         Microsoft::saveAccount((int) $user['id'], $claims, null);
         db()->update('oauth_accounts', ['last_login_at' => now()], 'user_id = ? AND provider = ?', [$user['id'], Microsoft::PROVIDER]);

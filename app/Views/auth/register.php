@@ -17,6 +17,7 @@
         <label for="password">Κωδικός</label>
         <input class="input<?= invalid('password') ?>" type="password" id="password" name="password" data-strength required>
         <div class="strength"><span></span></div>
+        <div class="help"><?= e(App\Core\SecurityPolicy::passwordHint()) ?></div>
         <?= field_error('password') ?>
     </div>
     <div class="field">

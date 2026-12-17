@@ -108,10 +108,6 @@ final class Validator
 
     private function password(string $value): ?string
     {
-        $min = max(6, (int) setting('password_min_length', 8));
-        if (mb_strlen($value) < $min || !preg_match('/\pL/u', $value) || !preg_match('/\d/', $value)) {
-            return "Τουλάχιστον {$min} χαρακτήρες, με γράμματα και αριθμούς.";
-        }
-        return null;
+        return \App\Core\SecurityPolicy::passwordError($value);
     }
 }
