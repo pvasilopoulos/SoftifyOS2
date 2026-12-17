@@ -88,10 +88,17 @@ $router->get('/settings/tickets/maillog', [TS::class, 'mailLog'], $ms);
 $router->get('/settings/tickets/design', [\App\Controllers\EmailDesignController::class, 'index'], $ms);
 $router->post('/settings/tickets/design', [\App\Controllers\EmailDesignController::class, 'create'], $ms);
 $router->post('/settings/tickets/design/preview', [\App\Controllers\EmailDesignController::class, 'preview'], $ms);
+$router->get('/settings/tickets/design/name-check', [\App\Controllers\EmailDesignController::class, 'nameCheck'], $ms);
+$router->post('/settings/tickets/design/import', [\App\Controllers\EmailDesignController::class, 'import'], $ms);
+$router->post('/settings/tickets/design/kit', [\App\Controllers\EmailDesignController::class, 'kit'], $ms);
+$router->post('/settings/tickets/design/snippets', [\App\Controllers\EmailDesignController::class, 'snippet'], $ms);
 $router->get('/settings/tickets/design/{id}', [\App\Controllers\EmailDesignController::class, 'edit'], $ms);
 $router->post('/settings/tickets/design/{id}', [\App\Controllers\EmailDesignController::class, 'save'], $ms);
 $router->post('/settings/tickets/design/{id}/test', [\App\Controllers\EmailDesignController::class, 'test'], $ms);
 $router->post('/settings/tickets/design/{id}/action', [\App\Controllers\EmailDesignController::class, 'action'], $ms);
+$router->post('/settings/tickets/design/{id}/rename', [\App\Controllers\EmailDesignController::class, 'rename'], $ms);
+$router->get('/settings/tickets/design/{id}/export', [\App\Controllers\EmailDesignController::class, 'export'], $ms);
+$router->get('/settings/tickets/design/{id}/versions/{vid}', [\App\Controllers\EmailDesignController::class, 'version'], $ms);
 $router->post('/settings/tickets/maillog/retry', [TS::class, 'retryMail'], $ms);
 // Πρότυπα email (πολλά ανά γεγονός) και «Ποιο πρότυπο φεύγει»
 $router->get('/settings/tickets/templates', [\App\Controllers\TicketTemplateController::class, 'index'], $ms);

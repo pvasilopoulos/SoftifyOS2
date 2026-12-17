@@ -30,7 +30,7 @@ $form = static function (array $c, string $key) use ($layouts, $old): string {
         <div class="field span-2"><label for="tf-<?= e($key . $id) ?>">Πλαίσιο email</label>
             <select class="input" id="tf-<?= e($key . $id) ?>" name="layout_id">
                 <option value="">Του mailbox (ή το προεπιλεγμένο πλαίσιο)</option>
-                <?php foreach ($layouts as $l): ?><option value="<?= (int) $l['id'] ?>" <?= (int) $v('layout_id') === (int) $l['id'] ? 'selected' : '' ?>><?= e($l['name']) ?><?= $l['is_default'] ? ' · προεπιλογή' : '' ?></option><?php endforeach; ?>
+                <?php foreach ($layouts as $l): if (!empty($l['archived_at']) && (int) $v('layout_id') !== (int) $l['id']) { continue; } ?><option value="<?= (int) $l['id'] ?>" <?= (int) $v('layout_id') === (int) $l['id'] ? 'selected' : '' ?>><?= e($l['name']) ?><?= $l['is_default'] ? ' · προεπιλογή' : '' ?></option><?php endforeach; ?>
             </select>
         </div>
         <div class="field span-2"><label for="ts-<?= e($key . $id) ?>">Θέμα</label><input class="input" id="ts-<?= e($key . $id) ?>" name="subject" value="<?= e($v('subject')) ?>" maxlength="255" required data-tk-vars></div>

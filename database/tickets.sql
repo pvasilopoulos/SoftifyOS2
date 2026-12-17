@@ -919,3 +919,20 @@ WHERE t.department_id IS NOT NULL AND t.language = 'el' AND NOT EXISTS (SELECT 1
 INSERT IGNORE INTO ticket_template_map (tenant_id, scope, ref, event, template_id, updated_at)
 SELECT t.tenant_id, 'default', '', t.`key`, IF(t.active = 1, t.id, NULL), NOW() FROM ticket_templates t
 WHERE t.department_id IS NULL AND t.language = 'el' AND NOT EXISTS (SELECT 1 FROM ticket_template_map m WHERE m.tenant_id = t.tenant_id AND m.scope = 'default');
+
+-- Σχεδίαση email: περιγραφή, κατηγορία, αρχειοθέτηση, ετικέτα έκδοσης, αποθηκευμένα τμήματα (blocks για επαναχρησιμοποίηση)
+ALTER TABLE ticket_email_layouts ADD COLUMN IF NOT EXISTS description VARCHAR(500) NULL AFTER name;
+ALTER TABLE ticket_email_layouts ADD COLUMN IF NOT EXISTS category VARCHAR(60) NULL AFTER description;
+ALTER TABLE ticket_email_layouts ADD COLUMN IF NOT EXISTS archived_at DATETIME NULL AFTER is_default;
+ALTER TABLE ticket_email_layouts ADD COLUMN IF NOT EXISTS created_by INT UNSIGNED NULL AFTER updated_by;
+ALTER TABLE ticket_email_layout_versions ADD COLUMN IF NOT EXISTS label VARCHAR(120) NULL AFTER name;
+CREATE TABLE IF NOT EXISTS ticket_email_snippets (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    name        VARCHAR(120) NOT NULL,
+    blocks      MEDIUMTEXT NOT NULL,
+    created_by  INT UNSIGNED NULL,
+    created_at  DATETIME NULL,
+    updated_at  DATETIME NULL,
+    KEY idx_tes_tenant (tenant_id, name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

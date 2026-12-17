@@ -61,7 +61,7 @@ $boxForm = static function (?array $b): string {
             <label>Πλαίσιο email <a class="small" href="<?= url('/settings/tickets/design') ?>">Σχεδίαση</a></label>
             <select class="input" name="layout_id">
                 <option value="">Το προεπιλεγμένο του οργανισμού</option>
-                <?php foreach (\App\Tickets\EmailLayouts::all((int) \App\Core\Tenant::id()) as $l): ?><option value="<?= (int) $l['id'] ?>" <?= (int) ($b['layout_id'] ?? 0) === (int) $l['id'] ? 'selected' : '' ?>><?= e($l['name']) ?><?= (int) $l['is_default'] ? ' (προεπιλογή)' : '' ?></option><?php endforeach; ?>
+                <?php foreach (\App\Tickets\EmailLayouts::all((int) \App\Core\Tenant::id()) as $l): if (!empty($l['archived_at']) && (int) ($b['layout_id'] ?? 0) !== (int) $l['id']) { continue; } ?><option value="<?= (int) $l['id'] ?>" <?= (int) ($b['layout_id'] ?? 0) === (int) $l['id'] ? 'selected' : '' ?>><?= e($l['name']) ?><?= (int) $l['is_default'] ? ' (προεπιλογή)' : '' ?></option><?php endforeach; ?>
             </select>
         </div>
         <div class="field span-2"><label>Υπογραφή <small class="muted">(απλό κείμενο· χρησιμοποιείται όταν ο agent δεν έχει δική του· μεταβλητές π.χ. {{agent.name}}, {{org.phone}}· γράψτε {{ για λίστα)</small></label><textarea class="input<?= invalid('signature') ?>" name="signature" rows="3" maxlength="2000" data-tk-vars><?= $val('signature') ?></textarea><?= field_error('signature') ?></div>
