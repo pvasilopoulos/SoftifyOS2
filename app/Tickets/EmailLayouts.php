@@ -43,6 +43,9 @@ final class EmailLayouts
     public const THEME = ['brand' => '', 'bg' => '#f1f5f9', 'card' => '#ffffff', 'text' => '#0f172a', 'muted' => '#64748b', 'button_text' => '#ffffff',
         'font' => 'system', 'size' => 15, 'width' => 600, 'radius' => 12, 'logo' => '', 'dark' => 1];
 
+    /** Προεπισκόπηση στον builder: δείχνει και ό,τι δεν θα σταλεί (π.χ. κουμπί χωρίς έγκυρο σύνδεσμο) με επισήμανση */
+    public static bool $preview = false;
+
     public const TICKET_ROWS = ['ticket.number', 'ticket.subject', 'ticket.status', 'ticket.priority', 'ticket.department', 'ticket.created_at'];
 
     // ================================================================== έτοιμα πλαίσια
@@ -275,6 +278,10 @@ final class EmailLayouts
         if (preg_match('#^(https?://|mailto:|/)#i', $u) || preg_match('/^\{\{\s*[a-z][a-z0-9_]*(\.[a-z0-9_]+)+\s*\}\}$/i', $u)) {
             return $u;
         }
+        // Διεύθυνση χωρίς πρωτόκολλο (www.example.gr, example.gr/σελίδα) → https://
+        if (preg_match('#^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}(?:[/?\#].*)?$#i', $u)) {
+            return 'https://' . $u;
+        }
         return '';
     }
 
@@ -343,7 +350,10 @@ final class EmailLayouts
                 'button' => ($href = $U($b['url'])) !== '' ? '<tr><td class="eb-pad" align="' . $b['align'] . '" style="' . $pad . ';padding-top:12px;padding-bottom:16px;text-align:' . $b['align'] . '">'
                     . '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="display:inline-table;border-collapse:separate"><tr><td style="border-radius:8px;background:' . ($b['bg'] ?: $brand) . '">'
                     . '<a href="' . e($href) . '" style="display:inline-block;padding:12px 22px;font-weight:600;font-size:15px;line-height:1.2;color:' . $th['button_text'] . ';text-decoration:none;border-radius:8px">' . $T($b['label']) . '</a>'
-                    . '</td></tr></table></td></tr>' : '',
+                    . '</td></tr></table></td></tr>'
+                    : (self::$preview ? '<tr><td class="eb-pad" align="' . $b['align'] . '" style="' . $pad . ';padding-top:12px;padding-bottom:16px;text-align:' . $b['align'] . '">'
+                        . '<span style="display:inline-block;padding:10px 20px;font-weight:600;font-size:15px;line-height:1.2;color:' . $th['muted'] . ';border:2px dashed ' . $th['muted'] . ';border-radius:8px">' . $T($b['label']) . '</span>'
+                        . '<div style="font-size:12px;margin-top:6px;color:#b45309">⚠ Το κουμπί δεν θα σταλεί: ο σύνδεσμος είναι κενός ή μη έγκυρος' . (str_contains($b['url'], 'portal_link') ? ' (ο σύνδεσμος της πύλης βγαίνει μόνο όταν η πύλη πελατών είναι ενεργή)' : '') . '.</div></td></tr>' : ''),
                 'image' => ($src = $U($b['src'])) !== '' ? (function () use ($b, $src, $U, $T, $w, $pad): string {
                     $width = min($b['width'], $w - 64);
                     $img = '<img src="' . e($src) . '" alt="' . e(trim(strip_tags($T($b['alt'])))) . '" width="' . $width . '" style="display:block;width:100%;max-width:' . $width . 'px;height:auto;border:0;margin:' . ($b['align'] === 'center' ? '0 auto' : ($b['align'] === 'right' ? '0 0 0 auto' : '0')) . '">';

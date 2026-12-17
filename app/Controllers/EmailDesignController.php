@@ -86,6 +86,7 @@ final class EmailDesignController extends CrmController
         $p = $this->payload();
         [, $ctx, $body] = EmailLayouts::sampleContext($tid, $this->userId());
         $unknown = [];
+        EmailLayouts::$preview = true;
         $ctx = $ctx->with(['reply.signature' => $ctx->get('reply.signature')], ['reply.signature' => 'html']);
         $html = EmailLayouts::render((array) ($p['blocks'] ?? []), (array) ($p['theme'] ?? []), $ctx->with(['reply.body' => $body], ['reply.body' => 'html']),
             'Δείγμα email', !empty($p['dark']), $unknown);
