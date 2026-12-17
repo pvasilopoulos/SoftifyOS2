@@ -79,10 +79,11 @@ final class Rules
         $out = [];
         foreach ((array) (is_string($raw) ? (json_decode($raw, true) ?: []) : $raw) as $c) {
             $f = (string) ($c['f'] ?? '');
-            if (!isset(self::FIELDS[$f])) {
+            $def = self::fieldDef($f);
+            if (!$def) {
                 continue;
             }
-            $type = self::FIELDS[$f][1];
+            $type = $def[1];
             $op = (string) ($c['op'] ?? '');
             if (!isset(self::OPS[$type][$op])) {
                 continue;
@@ -145,6 +146,9 @@ final class Rules
         $f = (string) ($c['f'] ?? '');
         $op = (string) ($c['op'] ?? '');
         $want = (string) ($c['v'] ?? '');
+        if (str_starts_with($f, 'cf:')) {
+            return self::fieldDef($f) !== null && Fields::test($t, $ctx['fields'] ?? Fields::values((int) $t['id']), $c);
+        }
         if (!isset(self::FIELDS[$f])) {
             return false;
         }
@@ -187,6 +191,28 @@ final class Rules
             'ends'         => $any(static fn ($n) => str_ends_with($hay, $n)),
             default        => false,
         };
+    }
+
+    /** Ορισμός πεδίου συνθήκης [ετικέτα, τύπος, πηγή]: σταθερά πεδία ή πρόσθετα «cf:κλειδί» */
+    private static function fieldDef(string $f): ?array
+    {
+        if (isset(self::FIELDS[$f])) {
+            return self::FIELDS[$f];
+        }
+        if (str_starts_with($f, 'cf:') && ($d = Fields::defs()[substr($f, 3)] ?? null)) {
+            return [$d['label'], Fields::condType($d), $d['opts'] ? $f : null];
+        }
+        return null;
+    }
+
+    /** Όλα τα πεδία συνθηκών, μαζί με τα πρόσθετα */
+    public static function allFields(?int $tid = null): array
+    {
+        $out = self::FIELDS;
+        foreach (Fields::defs($tid) as $k => $d) {
+            $out['cf:' . $k] = [$d['label'] . ' (πεδίο)', Fields::condType($d), $d['opts'] ? 'cf:' . $k : null];
+        }
+        return $out;
     }
 
     private static function value(array $t, string $f, array $ctx): mixed
@@ -385,6 +411,14 @@ final class Rules
             return $o;
         };
         $users = array_map(static fn ($u) => [(string) $u['id'], (string) $u['name']], tenant_members());
+        $cfOpts = [];
+        $cfChanged = [];
+        foreach (Fields::defs($tid) as $k => $fd) {
+            $cfChanged[] = ['cf:' . $k, $fd['label']];
+            if ($fd['opts']) {
+                $cfOpts['cf:' . $k] = array_map(static fn ($o) => [$o, $o], $fd['opts']);
+            }
+        }
         return [
             'departments' => $list('departments'), 'priorities' => $list('priorities'), 'types' => $list('types'),
             'categories' => $list('categories'), 'statuses' => $list('statuses'),
@@ -394,15 +428,15 @@ final class Rules
             'users' => $users,
             'assignees' => array_merge([['auto', 'Αυτόματη ανάθεση τμήματος'], ['lead', 'Επικεφαλής τμήματος'], ['none', 'Κανέναν (αφαίρεση)']], $users),
             'recipients' => array_merge([['assignee', 'Υπεύθυνο (ή επικεφαλής)'], ['leads', 'Επικεφαλής τμήματος'], ['department', 'Όλο το τμήμα']], $users),
-            'changed' => array_map(static fn ($k, $v) => [$k, $v], array_keys(self::CHANGED), self::CHANGED),
-        ];
+            'changed' => array_merge(array_map(static fn ($k, $v) => [$k, $v], array_keys(self::CHANGED), self::CHANGED), $cfChanged),
+        ] + $cfOpts;
     }
 
     /** Σχήμα για τον επεξεργαστή στο JS */
     public static function schema(?int $tid = null): array
     {
         return [
-            'fields' => array_map(static fn ($k, $d) => ['k' => $k, 'l' => $d[0], 't' => $d[1], 's' => $d[2]], array_keys(self::FIELDS), self::FIELDS),
+            'fields' => array_map(static fn ($k, $d) => ['k' => $k, 'l' => $d[0], 't' => $d[1], 's' => $d[2]], array_keys(self::allFields($tid)), self::allFields($tid)),
             'ops' => self::OPS,
             'actions' => array_map(static fn ($k, $d) => ['k' => $k, 'l' => $d[0], 't' => $d[1], 's' => $d[2]], array_keys(self::ACTIONS), self::ACTIONS),
             'options' => self::options($tid),
@@ -423,7 +457,7 @@ final class Rules
         };
         $c = [];
         foreach ($conds as $x) {
-            $d = self::FIELDS[$x['f']] ?? null;
+            $d = self::fieldDef((string) $x['f']);
             if (!$d) {
                 continue;
             }

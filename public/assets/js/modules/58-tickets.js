@@ -131,6 +131,72 @@
         try { await api(u('/tickets/views'), { method: 'POST', body: { delete: b.dataset.tkViewDelete } }); location.reload(); } catch (err) { toast(err.message, 'error'); }
     }));
 
+    // ------------------------------------------------------------ πρόσθετα πεδία: ζωντανή εμφάνιση (νέο ticket & ticket)
+    function initCustomFields(box, ticketVal) {
+        const defs = JSON.parse(box.querySelector('[data-tk-cf-defs]')?.textContent || '{}');
+        const wrap = (k) => box.querySelector(`[data-cf-key="${CSS.escape(k)}"]`);
+        const cfVal = (k) => {
+            const w = wrap(k);
+            if (!w) return [];
+            const d = defs[k];
+            if (d.type === 'multi') return [...w.querySelectorAll('input[type=checkbox]:checked')].map((i) => i.value);
+            if (d.type === 'checkbox') return w.querySelector('input[type=checkbox]')?.checked ? ['1'] : [];
+            const v = (w.querySelector('input:not([type=hidden]), select, textarea')?.value || '').trim();
+            return v === '' ? [] : [v];
+        };
+        const test = (c) => {
+            const f = String(c.f || '');
+            const op = String(c.op || '');
+            let list;
+            if (f.startsWith('cf:')) {
+                const k = f.slice(3);
+                if (!defs[k]) return false;
+                list = cfVal(k);
+                if (defs[k].type === 'checkbox') return op === 'yes' ? list.length > 0 : op === 'no' ? list.length === 0 : false;
+            } else {
+                const v = ticketVal(f);
+                list = v === null || v === undefined || String(v) === '' ? [] : [String(v)];
+            }
+            const lower = list.map((x) => x.toLowerCase());
+            const wants = String(c.v || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+            const hit = (fn) => lower.some((v) => wants.some((w) => fn(v, w)));
+            switch (op) {
+                case 'empty': return !list.length || (list.length === 1 && list[0] === '0');
+                case 'not_empty': return list.length > 0 && !(list.length === 1 && list[0] === '0');
+                case 'eq': return hit((v, w) => v === w);
+                case 'neq': return !hit((v, w) => v === w);
+                case 'contains': return hit((v, w) => v.includes(w));
+                case 'not_contains': return !hit((v, w) => v.includes(w));
+                case 'starts': return hit((v, w) => v.startsWith(w));
+                case 'ends': return hit((v, w) => v.endsWith(w));
+                default: return false;
+            }
+        };
+        const refresh = () => {
+            // δύο περάσματα: ένα πεδίο μπορεί να εξαρτάται από άλλο που μόλις εμφανίστηκε / κρύφτηκε
+            for (let pass = 0; pass < 2; pass++) {
+                Object.entries(defs).forEach(([k, d]) => {
+                    const w = wrap(k);
+                    if (!w) return;
+                    const dept = +(ticketVal('department_id') || 0);
+                    const type = +(ticketVal('type_id') || 0);
+                    const applies = (!d.depts.length || d.depts.includes(dept)) && (!d.types.length || d.types.includes(type));
+                    const vis = applies && (d.show || []).every(test);
+                    w.hidden = !vis;
+                    w.querySelectorAll('input, select, textarea').forEach((i) => { if (box.dataset.tkCf === 'create') i.disabled = !vis; });
+                });
+            }
+        };
+        refresh();
+        return { refresh, cfVal, defs, wrap };
+    }
+    const createCf = createForm && $('[data-tk-cf]', createForm);
+    if (createCf) {
+        const cf = initCustomFields(createCf, (f) => createForm.querySelector(`[name="${f}"]`)?.value ?? null);
+        createForm.addEventListener('change', cf.refresh);
+        createForm.addEventListener('input', (e) => { if (e.target.closest('[data-tk-cf]')) cf.refresh(); });
+    }
+
     // ------------------------------------------------------------ προβολή ticket
     const show = $('[data-tk-show]');
     if (!show) return;
@@ -142,19 +208,144 @@
     const post = (path, body) => api(base + path, { method: 'POST', body });
 
     // Πεδία (αυτόματη αποθήκευση)
+    const postRaw = async (path, body) => {
+        const res = await fetch(base + path, { method: 'POST', credentials: 'same-origin', body: new URLSearchParams(body),
+            headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json', 'X-CSRF-Token': (window.APP || {}).csrf } });
+        return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
+    };
     $$('[data-tk-field]', show).forEach((el) => el.addEventListener('change', async () => {
         const field = el.dataset.tkField;
         const value = el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value;
         el.disabled = true;
         try {
-            await post('/update', { [field]: value });
+            const r = await postRaw('/update', { [field]: value });
+            if (r.status === 409 && r.data.approval) {
+                // η ροή ζητά έγκριση: προσφέρεται αίτημα
+                if (await ask(`${r.data.error} Να σταλεί αίτημα έγκρισης;`)) {
+                    const a = await postRaw('/approvals', { to_status_id: r.data.approval.to_status_id });
+                    toast(a.ok ? 'Στάλθηκε αίτημα έγκρισης.' : (a.data.error || 'Σφάλμα'), a.ok ? 'success' : 'error');
+                }
+                setTimeout(() => location.reload(), 600);
+                return;
+            }
+            if (!r.ok) throw new Error(r.data.error || 'Σφάλμα επικοινωνίας');
             toast('Αποθηκεύτηκε.', 'success');
-            if (['status_id', 'assignee_id', 'department_id'].includes(field)) setTimeout(() => location.reload(), 350);
+            if (['status_id', 'assignee_id', 'department_id', 'type_id', 'category_id'].includes(field)) setTimeout(() => location.reload(), 350);
+            else showCf?.refresh();
         } catch (err) {
             toast(err.message, 'error');
             setTimeout(() => location.reload(), 1200);
         } finally { el.disabled = false; }
     }));
+
+    // Πρόσθετα πεδία: ζωντανή εμφάνιση και αυτόματη αποθήκευση
+    const showCfBox = $('[data-tk-cf="show"]', show);
+    const showCf = showCfBox ? initCustomFields(showCfBox, (f) => $(`[data-tk-field="${f}"]`, show)?.value ?? (show.dataset[{ channel: 'tkChannel' }[f]] ?? null)) : null;
+    if (showCfBox) {
+        const timers = {};
+        const save = async (k) => {
+            const d = showCf.defs[k];
+            const body = new URLSearchParams();
+            const vals = showCf.cfVal(k);
+            if (d.type === 'multi') { body.append('cf_present[]', k); vals.forEach((v) => body.append(`cf[${k}][]`, v)); } else body.append(`cf[${k}]`, vals[0] || '');
+            try {
+                const r = await api(base + '/fields', { method: 'POST', body });
+                if (r.changed?.length) toast('Αποθηκεύτηκε.', 'success');
+                Object.entries(r.visible || {}).forEach(([key, vis]) => { const w = showCf.wrap(key); if (w) w.hidden = !vis; });
+            } catch (err) { toast(err.message, 'error'); }
+        };
+        showCfBox.addEventListener('change', (e) => {
+            const w = e.target.closest('[data-cf-key]');
+            if (!w) return;
+            showCf.refresh();
+            clearTimeout(timers[w.dataset.cfKey]);
+            timers[w.dataset.cfKey] = setTimeout(() => save(w.dataset.cfKey), 150);
+        });
+        showCfBox.addEventListener('input', () => showCf.refresh());
+    }
+
+    // Checklist
+    const cl = $('[data-tk-checklist]', show);
+    if (cl) {
+        cl.addEventListener('change', async (e) => {
+            const box = e.target.closest('[data-tk-cl-toggle]');
+            if (!box) return;
+            try {
+                const r = await api(u(`/tickets/checklist/${box.dataset.tkClToggle}/toggle`), { method: 'POST', body: { done: box.checked ? '1' : '0' } });
+                box.closest('.tk-cl-item')?.classList.toggle('is-done', r.done);
+                const [d, n] = r.progress;
+                const p = $('[data-tk-cl-progress]', cl);
+                if (p) p.textContent = `${d}/${n}`;
+                const bar = $('.tk-cl-bar span', cl);
+                if (bar) bar.style.width = `${n ? Math.round((d / n) * 100) : 0}%`;
+            } catch (err) { box.checked = !box.checked; toast(err.message, 'error'); }
+        });
+        cl.addEventListener('click', async (e) => {
+            const b = e.target.closest('[data-tk-cl-delete]');
+            if (!b || !(await ask('Να διαγραφεί το βήμα;'))) return;
+            try { await api(u(`/tickets/checklist/${b.dataset.tkClDelete}/delete`), { method: 'POST', body: {} }); b.closest('.tk-cl-item')?.remove(); } catch (err) { toast(err.message, 'error'); }
+        });
+        $('[data-tk-cl-add]', cl)?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try { await api(base + '/checklist', { method: 'POST', body: new FormData(e.target) }); location.reload(); } catch (err) { toast(err.message, 'error'); }
+        });
+        $('[data-tk-cl-template]', cl)?.addEventListener('change', async (e) => {
+            if (!e.target.value) return;
+            try {
+                const r = await api(base + '/checklist', { method: 'POST', body: { template_id: e.target.value } });
+                toast(r.added ? `Προστέθηκαν ${r.added} βήματα.` : 'Τα βήματα υπάρχουν ήδη.', r.added ? 'success' : 'info');
+                if (r.added) setTimeout(() => location.reload(), 400);
+            } catch (err) { toast(err.message, 'error'); }
+            e.target.value = '';
+        });
+        const list = $('[data-tk-cl-sortable]', cl);
+        if (list) {
+            let dragged = null;
+            [...list.children].forEach((it) => {
+                it.querySelector('.tks-drag')?.addEventListener('mousedown', () => { it.draggable = true; });
+                it.addEventListener('dragstart', () => { dragged = it; it.classList.add('dragging'); });
+                it.addEventListener('dragend', async () => {
+                    it.draggable = false;
+                    it.classList.remove('dragging');
+                    const body = new URLSearchParams();
+                    [...list.children].forEach((r) => body.append('ids[]', r.dataset.id));
+                    try { await api(base + '/checklist/sort', { method: 'POST', body }); } catch (err) { toast(err.message, 'error'); }
+                });
+                it.addEventListener('dragover', (e) => {
+                    if (!dragged || dragged === it) return;
+                    e.preventDefault();
+                    const r = it.getBoundingClientRect();
+                    it[e.clientY > r.top + r.height / 2 ? 'after' : 'before'](dragged);
+                });
+            });
+        }
+    }
+
+    // Εγκρίσεις
+    const ap = $('[data-tk-approvals]', show);
+    if (ap) {
+        $('[data-tk-ap-request]', ap)?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try { await api(base + '/approvals', { method: 'POST', body: new FormData(e.target) }); toast('Στάλθηκε αίτημα έγκρισης.', 'success'); setTimeout(() => location.reload(), 400); } catch (err) { toast(err.message, 'error'); }
+        });
+        ap.addEventListener('click', async (e) => {
+            const d = e.target.closest('[data-tk-ap-decide]');
+            const c = e.target.closest('[data-tk-ap-cancel]');
+            if (d) {
+                const approve = d.dataset.decision === 'approve';
+                const comment = window.prompt(approve ? 'Σχόλιο έγκρισης (προαιρετικό)' : 'Αιτία απόρριψης (προαιρετικό)', '');
+                if (comment === null) return;
+                try {
+                    const r = await api(u(`/tickets/approvals/${d.dataset.tkApDecide}/decide`), { method: 'POST', body: { decision: approve ? 'approve' : 'reject', comment } });
+                    toast(r.warning || (approve ? 'Εγκρίθηκε.' : 'Απορρίφθηκε.'), r.warning ? 'warning' : 'success', r.warning ? 8000 : 4500);
+                    setTimeout(() => location.reload(), r.warning ? 1500 : 400);
+                } catch (err) { toast(err.message, 'error'); }
+            } else if (c) {
+                if (!(await ask('Να ακυρωθεί το αίτημα έγκρισης;'))) return;
+                try { await api(u(`/tickets/approvals/${c.dataset.tkApCancel}/cancel`), { method: 'POST', body: {} }); location.reload(); } catch (err) { toast(err.message, 'error'); }
+            }
+        });
+    }
     $('[data-tk-take]')?.addEventListener('click', async () => {
         try { await post('/update', { assignee_id: $('[data-tk-take]').dataset.uid }); location.reload(); } catch (err) { toast(err.message, 'error'); }
     });
@@ -687,6 +878,20 @@
     $$('[data-tks-scope]').forEach((s) => {
         const f = s.closest('form');
         const sync = () => { f.querySelector('[data-tks-scope-dept]').hidden = s.value !== 'department'; f.querySelector('[data-tks-scope-owner]').hidden = s.value !== 'personal'; };
+        s.addEventListener('change', sync);
+        sync();
+    });
+
+    // Πεδία & ροές: επιλογές μόνο για λίστες, εγκρίνων μόνο για «συγκεκριμένο χρήστη»
+    $$('[data-tks-field-type]').forEach((s) => {
+        const box = s.closest('form').querySelector('[data-tks-field-options]');
+        const sync = () => { box.hidden = !['select', 'multi'].includes(s.value); };
+        s.addEventListener('change', sync);
+        sync();
+    });
+    $$('[data-tks-approval]').forEach((s) => {
+        const box = s.closest('form').querySelector('[data-tks-approver]');
+        const sync = () => { box.hidden = s.value !== 'user'; };
         s.addEventListener('change', sync);
         sync();
     });

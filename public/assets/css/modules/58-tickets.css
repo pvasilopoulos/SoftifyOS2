@@ -240,3 +240,33 @@
 .tks-sla-targets .input { width: 110px; }
 .tks-clip { max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tk-macro-select { width: auto; max-width: 200px; }
+
+/* ---------- Φάση 4: πρόσθετα πεδία, checklist, εγκρίσεις, πεδία & ροές ---------- */
+.tk-cf-multi { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.tk-cf .field[hidden] { display: none; }
+.tk-checklist h4, .tk-approvals h4 { display: flex; align-items: center; gap: 6px; }
+.tk-checklist h4 .muted { margin-left: auto; font-weight: 400; }
+.tk-cl-bar { height: 4px; border-radius: 4px; background: var(--border, #e5e7eb); overflow: hidden; margin: 4px 0 8px; }
+.tk-cl-bar span { display: block; height: 100%; background: var(--success, #16a34a); transition: width .2s; }
+.tk-cl-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.tk-cl-item { display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 2px 6px; padding: 4px 2px; border-radius: 6px; }
+.tk-cl-item:not(:has(.tks-drag)) { grid-template-columns: 1fr auto; }
+.tk-cl-item:hover { background: var(--hover, rgba(127,127,127,.08)); }
+.tk-cl-item .check { margin: 0; align-items: flex-start; }
+.tk-cl-item.is-done .check span { text-decoration: line-through; color: var(--muted, #6b7280); }
+.tk-cl-item .tk-cl-meta { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; gap: 0 8px; padding-left: 22px; }
+.tk-cl-item:not(:has(.tks-drag)) .tk-cl-meta { grid-column: 1; }
+.tk-cl-item > .btn-icon { grid-column: -2; grid-row: 1; }
+.tk-cl-item .tks-drag { cursor: grab; color: var(--muted, #6b7280); padding-top: 2px; }
+.tk-cl-item.dragging { opacity: .5; }
+.tk-cl-add-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tk-cl-add form, .tk-ap-add form { margin-top: 6px; }
+.tk-cl-add [data-tk-cl-template] { margin-top: 6px; }
+.tk-ap-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tk-ap { border-left: 3px solid var(--border, #e5e7eb); padding-left: 8px; }
+.tk-ap.is-pending { border-color: var(--warning, #d97706); }
+.tk-ap.is-approved { border-color: var(--success, #16a34a); }
+.tk-ap.is-rejected { border-color: var(--danger, #dc2626); }
+.tk-ap-comment { margin-top: 2px; white-space: normal; }
+.tk-ap-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.tks-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; }

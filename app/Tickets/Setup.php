@@ -22,6 +22,7 @@ final class Setup
         'require_time_on_close' => ['0', 'Υποχρεωτικός χρόνος εργασίας στο κλείσιμο', 'in:0,1'],
         'block_close_children' => ['1', 'Όχι κλείσιμο με ανοιχτά θυγατρικά', 'in:0,1'],
         'block_close_checklist' => ['0', 'Όχι κλείσιμο με ανοιχτό checklist', 'in:0,1'],
+        'block_close_blocked'  => ['1', 'Όχι κλείσιμο όταν μπλοκάρεται από ανοιχτό ticket', 'in:0,1'],
         'assign_on_reply'      => ['1', 'Ανάθεση σε όποιον απαντά πρώτος', 'in:0,1'],
         'status_after_reply'   => ['pending', 'Κατάσταση μετά από απάντηση', 'in:keep,open,pending'],
         'status_after_customer' => ['open', 'Κατάσταση μετά από απάντηση πελάτη', 'in:keep,open'],

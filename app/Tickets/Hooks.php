@@ -30,6 +30,19 @@ final class Hooks
             }
         };
         Sla::register();
+        // Φάση 4: πρόσθετα πεδία, ροές, εγκρίσεις, checklist, μπλοκαρίσματα
+        Fields::register();
+        Workflow::register();
+        Approvals::register();
+        Checklist::register();
+        Tickets::$closeChecks[] = static function (array $t): ?string {
+            if (Setup::get('block_close_blocked', (int) $t['tenant_id']) !== '1') {
+                return null;
+            }
+            $n = db()->value("SELECT GROUP_CONCAT(o.number SEPARATOR ', ') FROM ticket_links l JOIN tickets o ON o.id = l.other_id AND o.deleted_at IS NULL
+                WHERE l.ticket_id = ? AND l.kind = 'blocked_by' AND o.status_category IN ('new','open','pending')", [$t['id']]);
+            return $n ? "Μπλοκάρεται από ανοιχτά tickets: {$n}." : null;
+        };
         foreach (self::$extra as $fn) {
             $fn();
         }

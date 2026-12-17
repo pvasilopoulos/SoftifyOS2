@@ -19,7 +19,19 @@ $router->get('/tickets/files/{id}', [T::class, 'file'], $mw);
 $router->post('/tickets/messages/{id}/resend', [T::class, 'resend'], $mw);
 $router->post('/tickets/messages/{id}/edit', [T::class, 'editMessage'], $mw);
 
+// Φάση 4: πρόσθετα πεδία, εγκρίσεις, checklist
+use App\Controllers\TicketWorkController as TW;
+
+$router->post('/tickets/approvals/{id}/decide', [TW::class, 'decideApproval'], $mw);
+$router->post('/tickets/approvals/{id}/cancel', [TW::class, 'cancelApproval'], $mw);
+$router->post('/tickets/checklist/{id}/toggle', [TW::class, 'toggleChecklist'], $mw);
+$router->post('/tickets/checklist/{id}/delete', [TW::class, 'deleteChecklist'], $mw);
+
 $router->get('/tickets/{id}', [T::class, 'show'], $mw);
+$router->post('/tickets/{id}/fields', [TW::class, 'fields'], $mw);
+$router->post('/tickets/{id}/approvals', [TW::class, 'requestApproval'], $mw);
+$router->post('/tickets/{id}/checklist', [TW::class, 'addChecklist'], $mw);
+$router->post('/tickets/{id}/checklist/sort', [TW::class, 'sortChecklist'], $mw);
 $router->post('/tickets/{id}/reply', [T::class, 'reply'], $mw);
 $router->post('/tickets/{id}/update', [T::class, 'update'], $mw);
 $router->post('/tickets/{id}/macro', [T::class, 'macro'], $mw);
@@ -79,3 +91,18 @@ $router->post('/settings/tickets/macros', [TA::class, 'saveMacro'], $ms);
 $router->post('/settings/tickets/macros/sort', [TA::class, 'sortMacros'], $ms);
 $router->post('/settings/tickets/macros/{id}', [TA::class, 'saveMacro'], $ms);
 $router->post('/settings/tickets/macros/{id}/delete', [TA::class, 'deleteMacro'], $ms);
+
+// Πεδία & ροές, εγκρίσεις, πρότυπα checklist
+use App\Controllers\TicketFieldsController as TF;
+
+$router->get('/settings/tickets/fields', [TF::class, 'index'], $ms);
+$router->post('/settings/tickets/fields', [TF::class, 'saveField'], $ms);
+$router->post('/settings/tickets/fields/sort', [TF::class, 'sortFields'], $ms);
+$router->post('/settings/tickets/fields/transitions', [TF::class, 'saveTransition'], $ms);
+$router->post('/settings/tickets/fields/transitions/{id}', [TF::class, 'saveTransition'], $ms);
+$router->post('/settings/tickets/fields/transitions/{id}/delete', [TF::class, 'deleteTransition'], $ms);
+$router->post('/settings/tickets/fields/checklists', [TF::class, 'saveTemplate'], $ms);
+$router->post('/settings/tickets/fields/checklists/{id}', [TF::class, 'saveTemplate'], $ms);
+$router->post('/settings/tickets/fields/checklists/{id}/delete', [TF::class, 'deleteTemplate'], $ms);
+$router->post('/settings/tickets/fields/{id}', [TF::class, 'saveField'], $ms);
+$router->post('/settings/tickets/fields/{id}/delete', [TF::class, 'deleteField'], $ms);

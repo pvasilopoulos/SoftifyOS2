@@ -2,7 +2,9 @@
 /**
  * @var array $t  @var array $messages  @var array $files  @var array $events  @var ?array $company  @var ?array $contact
  * @var array $followers  @var array $history  @var array $children  @var ?array $parent  @var ?array $problem  @var array $links  @var bool $following
+ * @var array $customFields  @var array $approvals  @var array $checklist  @var array $checklistTemplates  @var ?array $allowedStatuses
  */
+use App\Tickets\Approvals;
 use App\Tickets\Links;
 use App\Tickets\Lists;
 use App\Tickets\Setup;
@@ -37,6 +39,10 @@ usort($timeline, static fn ($a, $b) => [$a['at'], $a['k'] === 'e' ? 1 : 0, $a['i
 $eventText = static function (array $ev) use ($memberName): string {
     $who = $ev['user_name'] ? e($ev['user_name']) : 'Σύστημα';
     $f = $ev['field'];
+    if ($ev['action'] === 'field' && $f) {
+        $to = (string) ($ev['to_value'] ?? '');
+        return $who . ' άλλαξε <b>' . e($f) . '</b>' . ($ev['from_value'] !== null && $ev['from_value'] !== '' ? ' από «' . e((string) $ev['from_value']) . '»' : '') . ' σε «' . e($to !== '' ? $to : '—') . '»';
+    }
     if ($ev['action'] === 'changed' && $f) {
         $label = Tickets::FIELDS[$f][0] ?? $f;
         $to = (string) ($ev['to_value'] ?? '');
@@ -62,6 +68,13 @@ $eventText = static function (array $ev) use ($memberName): string {
         'rule'                => 'Κανόνας: ' . $ev['to_value'],
         'rule_error'          => 'Σφάλμα κανόνα: ' . $ev['to_value'],
         'macro'               => 'Macro: ' . $ev['to_value'],
+        'approval_requested'  => 'Αίτημα έγκρισης: ' . $ev['to_value'],
+        'approval_approved'   => 'Εγκρίθηκε: ' . $ev['to_value'],
+        'approval_rejected'   => 'Απορρίφθηκε: ' . $ev['to_value'],
+        'approval_cancelled'  => 'Ακυρώθηκε η έγκριση: ' . $ev['to_value'],
+        'checklist_done'      => 'Ολοκλήρωσε το βήμα «' . $ev['to_value'] . '»',
+        'checklist_undone'    => 'Άνοιξε ξανά το βήμα «' . $ev['to_value'] . '»',
+        'checklist_template'  => 'Checklist από πρότυπο: ' . $ev['to_value'],
         default               => $ev['action'] . ($ev['to_value'] ? ': ' . $ev['to_value'] : ''),
     });
 };
@@ -71,7 +84,7 @@ $fieldSelect = static function (string $field, string $list, bool $allowEmpty = 
 $due = !$closed ? ($t['next_response_due'] ?: ($t['resolution_due'] ?: $t['due_at'])) : null;
 $replyTo = $t['requester_email'] ?: '';
 ?>
-<div class="tk-show" data-tk-show="<?= (int) $t['id'] ?>" data-last="<?= $lastId ?>" data-updated="<?= e((string) $t['updated_at']) ?>">
+<div class="tk-show" data-tk-show="<?= (int) $t['id'] ?>" data-tk-channel="<?= e((string) $t['channel']) ?>" data-last="<?= $lastId ?>" data-updated="<?= e((string) $t['updated_at']) ?>">
     <div class="page-header tk-head">
         <div>
             <a class="back-link" href="<?= url('/tickets') ?>"><?= icon('back', 14) ?> Tickets</a>
@@ -255,7 +268,8 @@ $replyTo = $t['requester_email'] ?: '';
         <aside class="tk-side">
             <section class="card tk-props">
                 <div class="card-body form-grid form-grid-1 tk-props-grid">
-                    <label>Κατάσταση <?= $fieldSelect('status_id', 'statuses') ?></label>
+                    <label>Κατάσταση <?= $allowedStatuses === null ? $fieldSelect('status_id', 'statuses')
+                        : preg_replace_callback('/<option value="(\d+)"/', static fn ($m) => $m[0] . (in_array((int) $m[1], $allowedStatuses, true) ? '' : ' disabled'), $fieldSelect('status_id', 'statuses')) ?></label>
                     <label>Προτεραιότητα <?= $fieldSelect('priority_id', 'priorities') ?></label>
                     <label>Υπεύθυνος
                         <select class="input input-sm" data-tk-field="assignee_id"<?= $canAssign || $mine ? '' : ' disabled' ?>>
@@ -283,6 +297,17 @@ $replyTo = $t['requester_email'] ?: '';
                     <?php endif; ?>
                 </div>
             </section>
+
+            <?php if ($customFields): ?>
+                <section class="card" data-tk-cf-card>
+                    <div class="card-body">
+                        <h4><?= icon('columns', 14) ?> Πρόσθετα στοιχεία</h4>
+                        <?= partial('tickets/_custom_fields', ['rows' => $customFields, 'mode' => 'show', 'disabled' => !$canEditFields]) ?>
+                    </div>
+                </section>
+            <?php endif; ?>
+
+            <?= partial('tickets/_work', ['t' => $t, 'approvals' => $approvals, 'checklist' => $checklist, 'templates' => $checklistTemplates, 'members' => $members, 'uid' => $uid, 'canReply' => $canReply, 'canManage' => $canManage]) ?>
 
             <?php if ($due || $t['first_response_due'] || $t['sla_breached']): ?>
                 <section class="card tk-sla<?= $t['sla_breached'] ? ' is-breached' : '' ?>">

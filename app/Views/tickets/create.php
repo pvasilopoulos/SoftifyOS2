@@ -9,6 +9,12 @@ $tid = (int) App\Core\Tenant::id();
 $reqCat = Setup::get('require_category', $tid) === '1';
 $reqCustomer = Setup::get('require_customer', $tid) === '1';
 $defDept = old('department_id', (int) Setup::get('default_department', $tid) ?: Lists::defaultId('departments'));
+// Πρόσθετα πεδία: όλα αποδίδονται, η εμβέλεια / οι συνθήκες εφαρμόζονται ζωντανά
+$cfOld = (array) old('cf', []);
+$cfVals = array_map(static fn ($v) => is_array($v) ? json_encode(array_values($v), JSON_UNESCAPED_UNICODE) : (string) $v, $cfOld);
+$cfTicket = ['id' => 0, 'tenant_id' => $tid, 'department_id' => $defDept, 'type_id' => old('type_id', Lists::defaultId('types')), 'priority_id' => old('priority_id', Lists::defaultId('priorities')),
+    'category_id' => old('category_id'), 'status_id' => Lists::defaultId('statuses'), 'channel' => old('channel', 'phone')];
+$cfRows = array_map(static fn ($f) => ['f' => $f, 'v' => $cfVals[$f['key']] ?? null, 'visible' => App\Tickets\Fields::visible($f, $cfTicket, $cfVals)], array_values(App\Tickets\Fields::defs($tid)));
 ?>
 <div class="page-header">
     <div>
@@ -58,6 +64,12 @@ $defDept = old('department_id', (int) Setup::get('default_department', $tid) ?: 
                 </div>
             </div>
         </div>
+        <?php if ($cfRows): ?>
+            <div class="card">
+                <div class="card-header"><h3>Πρόσθετα στοιχεία</h3></div>
+                <div class="card-body"><?= partial('tickets/_custom_fields', ['rows' => $cfRows, 'mode' => 'create']) ?></div>
+            </div>
+        <?php endif; ?>
     </div>
     <div class="stack">
         <div class="card">

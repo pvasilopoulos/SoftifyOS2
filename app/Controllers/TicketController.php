@@ -7,12 +7,17 @@ use App\Controllers\Crm\CrmController;
 use App\Core\Audit;
 use App\Core\Session;
 use App\Files\Files;
+use App\Tickets\ApprovalRequired;
+use App\Tickets\Approvals;
+use App\Tickets\Checklist;
+use App\Tickets\Fields;
 use App\Tickets\Links;
 use App\Tickets\Lists;
 use App\Tickets\Macros;
 use App\Tickets\Outbound;
 use App\Tickets\Setup;
 use App\Tickets\Tickets;
+use App\Tickets\Workflow;
 use RuntimeException;
 
 /**
@@ -27,6 +32,7 @@ final class TicketController extends CrmController
         'unassigned' => ['Χωρίς υπεύθυνο', 'inbox'],
         'team'       => ['Των τμημάτων μου', 'users'],
         'following'  => ['Ακολουθώ', 'eye'],
+        'approvals'  => ['Προς έγκριση', 'check'],
         'overdue'    => ['Εκπρόθεσμα', 'alert'],
         'pending'    => ['Σε αναμονή', 'clock'],
         'open'       => ['Όλα τα ανοιχτά', 'layers'],
@@ -76,6 +82,7 @@ final class TicketController extends CrmController
             'unassigned' => ["$open AND t.assignee_id IS NULL AND t.merged_into_id IS NULL", []],
             'team'       => ["$open AND t.department_id IN ($in)", []],
             'following'  => ["$open AND EXISTS (SELECT 1 FROM ticket_followers f WHERE f.ticket_id = t.id AND f.user_id = ?)", [$uid]],
+            'approvals'  => ["EXISTS (SELECT 1 FROM ticket_approvals a WHERE a.ticket_id = t.id AND a.approver_id = ? AND a.status = 'pending')", [$uid]],
             'overdue'    => ["$open AND (t.sla_breached > 0 OR COALESCE(t.next_response_due, t.resolution_due, t.due_at) < NOW())", []],
             'pending'    => ["t.status_category = 'pending'", []],
             'open'       => [$open, []],
@@ -244,6 +251,16 @@ final class TicketController extends CrmController
         if (!empty($data['parent_id']) && !Tickets::find((int) $data['parent_id'])) {
             $data['parent_id'] = null;
         }
+        // Πρόσθετα πεδία: εμβέλεια και συνθήκες με βάση τις τιμές της φόρμας
+        $pseudo = ['id' => 0, 'tenant_id' => $tid, 'status_id' => Lists::defaultId('statuses'), 'channel' => $data['channel'] ?? 'phone'] + $data;
+        [$cf, $cfErrors] = Fields::fromInput($pseudo, (array) input('cf', []));
+        if ($cfErrors) {
+            $this->fail($cfErrors);
+        }
+        if ($missing = Fields::missing($pseudo, $cf, 'create')) {
+            $this->fail(array_combine(array_map(static fn ($k) => 'cf_' . $k, array_keys($missing)), array_map(static fn ($l) => "Το «{$l}» είναι υποχρεωτικό.", $missing)));
+        }
+        $data['fields'] = array_filter($cf, static fn ($v, $k) => $v !== null && Fields::visible(Fields::defs($tid)[$k], $pseudo, $cf), ARRAY_FILTER_USE_BOTH);
         $data['confidential'] = input('confidential') === '1' && can('tickets.confidential');
         $kind = input('first_kind') === 'note' ? 'note' : 'customer';
         $first = trim(strip_tags((string) ($data['body'] ?? ''), '<img>')) !== '' || !empty($_FILES['files']['name'][0])
@@ -334,7 +351,9 @@ final class TicketController extends CrmController
         view('tickets/show', [
             'title' => $t['number'] . ' · ' . $t['subject'], 't' => $t, 'messages' => $messages, 'files' => $files, 'events' => $events,
             'company' => $company, 'contact' => $contact, 'followers' => $followers, 'history' => $history, 'children' => $children,
-            'parent' => $parent, 'problem' => $problem, 'links' => Links::of((int) $t['id']), 'following' => in_array($this->userId(), array_map('intval', array_column($followers, 'id')), true),
+            'parent' => $parent, 'problem' => $problem, 'links' => Links::of((int) $t['id']),
+            'customFields' => Fields::forTicket($t), 'approvals' => Approvals::forTicket((int) $t['id']), 'checklist' => Checklist::items((int) $t['id']),
+            'checklistTemplates' => Checklist::templates($tid), 'allowedStatuses' => Workflow::allowed($t), 'following' => in_array($this->userId(), array_map('intval', array_column($followers, 'id')), true),
         ]);
     }
 
@@ -494,6 +513,8 @@ final class TicketController extends CrmController
         }
         try {
             $changes = Tickets::update($t, $in);
+        } catch (ApprovalRequired $e) {
+            json(['error' => $e->getMessage(), 'approval' => ['to_status_id' => $e->toStatusId, 'approver_id' => $e->approverId]], 409);
         } catch (RuntimeException $e) {
             json(['error' => $e->getMessage()], 422);
         }

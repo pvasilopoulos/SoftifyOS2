@@ -41,7 +41,7 @@ final class TicketSettingsController extends CrmController
     ];
 
     /** Ενότητες που έχουν ήδη σελίδα (οι υπόλοιπες προστίθενται ανά φάση) */
-    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'templates', 'macros', 'hours', 'rules'];
+    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'templates', 'macros', 'hours', 'rules', 'fields'];
 
     private function nav(string $active, array $data = []): array
     {

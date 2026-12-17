@@ -272,6 +272,9 @@ final class Tickets
         if ($first && trim(strip_tags((string) ($first['html'] ?? ''), '<img>')) !== '') {
             self::addMessage($id, (string) ($first['kind'] ?? 'customer'), (string) $first['html'], $first + ['user_id' => $actor, 'initial' => true]);
         }
+        if (!empty($d['fields']) && is_array($d['fields'])) {
+            Fields::store($id, $tid, $d['fields']);
+        }
         $t = db()->first('SELECT * FROM tickets WHERE id = ?', [$id]);
         // Κανόνες δρομολόγησης, SLA, αυτόματη ανάθεση (οι επόμενες φάσεις προσθέτουν εδώ)
         foreach (self::$onCreate as $fn) {
@@ -336,6 +339,9 @@ final class Tickets
 
     /** @var list<callable(array, array): ?string> Επιπλέον έλεγχοι κλεισίματος (checklist, πεδία, εγκρίσεις) */
     public static array $closeChecks = [];
+
+    /** @var list<callable(array, int, ?int): ?string> Έλεγχοι αλλαγής κατάστασης από χρήστη (ροές, εγκρίσεις) */
+    public static array $statusChecks = [];
 
     /**
      * Αλλαγή πεδίων. Επιστρέφει τις αλλαγές [πεδίο => [from, to]].
@@ -408,8 +414,17 @@ final class Tickets
         if (array_key_exists('category_id', $data) && $data['category_id'] && !array_key_exists('department_id', $data)) {
             // κατηγορία άλλου τμήματος: δεκτή, απλώς δεν φιλτράρεται
         }
-        if (isset($data['status_id']) && !$system && ($msg = self::closeBlocker($t, $data))) {
-            throw new RuntimeException($msg);
+        if (isset($data['status_id']) && !$system) {
+            // πρώτα οι έλεγχοι κλεισίματος (δεν έχει νόημα αίτημα έγκρισης για ticket που δεν μπορεί να κλείσει),
+            // μετά η ροή καταστάσεων / εγκρίσεις (μπορεί να ρίξει ApprovalRequired)
+            if ($msg = self::closeBlocker($t, $data)) {
+                throw new RuntimeException($msg);
+            }
+            foreach (self::$statusChecks as $fn) {
+                if ($msg = $fn($t, (int) $data['status_id'], $actor)) {
+                    throw new RuntimeException($msg);
+                }
+            }
         }
         $now = now();
         if (isset($data['status_id'])) {
@@ -590,9 +605,10 @@ final class Tickets
             }
             if ($next && (int) $next !== (int) $t['status_id']) {
                 try {
-                    self::update($t, ['status_id' => $next], $uid, true);
+                    // αυτόματη κατάσταση (μετά από απάντηση / μήνυμα πελάτη): χωρίς έλεγχο ροής· η επιλογή του χρήστη ελέγχεται
+                    self::update($t, ['status_id' => $next], $uid, true, empty($o['status']));
                 } catch (RuntimeException $e) {
-                    // π.χ. υποχρεωτική αιτία: η κατάσταση μένει ως έχει
+                    // π.χ. υποχρεωτική αιτία ή ροή: η κατάσταση μένει ως έχει
                 }
                 $t = db()->first('SELECT * FROM tickets WHERE id = ?', [$ticketId]);
             }
