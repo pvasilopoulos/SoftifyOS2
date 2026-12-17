@@ -33,6 +33,7 @@ final class Outbound
     {
         $error = null;
         $messageId = null;
+        $box = Mailboxes::forTicket($t); // και για τα αποτυχημένα: φαίνονται στο mailbox τους
         try {
             $to = array_values(array_filter(array_map('trim', explode(',', (string) $msg['to_list']))));
             $cc = array_values(array_filter(array_map('trim', explode(',', (string) $msg['cc_list']))));
@@ -45,7 +46,6 @@ final class Outbound
                     throw new RuntimeException("Η διεύθυνση {$a} είναι στη λίστα αποκλεισμού.");
                 }
             }
-            $box = Mailboxes::forTicket($t);
             $from = Mailboxes::fromFor($t, $box);
             $domain = substr((string) strrchr($from[0], '@'), 1) ?: 'localhost';
             $messageId = Mime::newId($domain, 'tk' . $t['id']);
@@ -67,12 +67,12 @@ final class Outbound
         }
         db()->update('ticket_messages', [
             'mail_status' => $error ? 'failed' : 'sent', 'mail_error' => $error, 'sent_at' => $error ? null : now(),
-            'message_id' => $error ? $msg['message_id'] : $messageId,
+            'message_id' => $error ? $msg['message_id'] : $messageId, 'mailbox_id' => $box ? (int) $box['id'] : null,
         ], 'id = ?', [$msg['id']]);
         try {
             db()->insert('mail_log', [
                 'to_address' => mb_substr((string) $msg['to_list'], 0, 190), 'subject' => mb_substr((string) ($msg['subject'] ?: $t['subject']), 0, 200), 'kind' => 'ticket',
-                'driver' => isset($box) && $box ? $box['provider'] : (string) Settings::get('mail_driver', 'off'), 'status' => $error ? 'failed' : 'sent', 'error' => $error, 'created_at' => now(),
+                'driver' => $box ? $box['provider'] : (string) Settings::get('mail_driver', 'off'), 'status' => $error ? 'failed' : 'sent', 'error' => $error, 'created_at' => now(),
             ]);
         } catch (Throwable) {
         }
@@ -82,12 +82,15 @@ final class Outbound
         return $error === null;
     }
 
-    /** Σώμα: κείμενο + υπογραφή (χρήστη ή τμήματος) */
+    /** Σώμα: κείμενο + υπογραφή (του agent, αλλιώς του mailbox, αλλιώς του τμήματος) */
     public static function html(array $t, array $msg): string
     {
         $sig = '';
         if ($msg['user_id']) {
             $sig = (string) (db()->value('SELECT signature FROM ticket_agents WHERE tenant_id = ? AND user_id = ?', [$t['tenant_id'], $msg['user_id']]) ?? '');
+        }
+        if (trim(strip_tags($sig)) === '') {
+            $sig = Mailboxes::signature(Mailboxes::forTicket($t));
         }
         if (trim(strip_tags($sig)) === '' && $t['department_id']) {
             $sig = (string) (Lists::one('departments', $t['department_id'])['signature'] ?? '');
@@ -95,6 +98,33 @@ final class Outbound
         $vars = Templates::vars($t, $msg['user_id'] ? (int) $msg['user_id'] : null);
         $sig = trim($sig) !== '' ? '<div style="margin-top:16px;color:#475569">' . nl2br(e(strtr(strip_tags($sig), $vars)), false) . '</div>' : '';
         return '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;line-height:1.55;color:#0f172a">' . $msg['body_html'] . $sig . '</div>';
+    }
+
+    /**
+     * Προεπισκόπηση πριν την αποστολή: αποστολέας, παραλήπτες, θέμα και το τελικό HTML (με υπογραφή), χωρίς αποστολή.
+     * Το σώμα περνά από τον HtmlSanitizer όπως και κατά την αποθήκευση.
+     */
+    public static function preview(array $t, string $bodyHtml, int $userId, string $kind = 'reply', array $to = [], array $cc = [], array $bcc = []): array
+    {
+        $box = Mailboxes::forTicket($t);
+        try {
+            $from = Mailboxes::fromFor($t, $box);
+            $fromText = ($from[1] !== '' ? $from[1] . ' <' . $from[0] . '>' : $from[0]);
+        } catch (Throwable $e) {
+            $fromText = $e->getMessage();
+        }
+        $to = $to ?: array_filter([(string) $t['requester_email']]);
+        if ($kind === 'reply' && !$cc && $t['cc_emails']) {
+            $cc = array_filter(array_map('trim', explode(',', (string) $t['cc_emails'])));
+        }
+        $body = \App\Crm\HtmlSanitizer::clean($bodyHtml, 500000);
+        $customer = (int) db()->value("SELECT COUNT(*) FROM ticket_messages WHERE ticket_id = ? AND kind = 'customer'", [$t['id']]);
+        return [
+            'from' => $fromText, 'via' => $box ? ($box['provider'] === 'graph' ? 'Microsoft 365' : 'IMAP / SMTP') . ' · ' . $box['address'] : 'Γενικές ρυθμίσεις email',
+            'to' => implode(', ', $to), 'cc' => implode(', ', $cc), 'bcc' => implode(', ', $bcc),
+            'subject' => self::subject($t, $kind === 'reply' && (int) $t['replies'] + $customer > 1),
+            'html' => self::html($t, ['user_id' => $userId, 'body_html' => $body]),
+        ];
     }
 
     /** @return list<array{0: string, 1: string, 2: string}> */

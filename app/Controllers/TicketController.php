@@ -455,6 +455,28 @@ final class TicketController extends CrmController
         json($m['mail_status'] === 'sent' ? ['ok' => true, 'message' => 'Στάλθηκε.'] : ['error' => 'Δεν στάλθηκε: ' . $m['mail_error']], $m['mail_status'] === 'sent' ? 200 : 422);
     }
 
+    /** Προεπισκόπηση email πριν την αποστολή (χωρίς αποστολή ή αποθήκευση) */
+    public function preview(string $id): void
+    {
+        $this->authorize('tickets.reply');
+        $t = Tickets::find((int) $id) ?? abort(404);
+        $kind = input('kind') === 'forward' ? 'forward' : 'reply';
+        $split = static fn (?string $v) => $v ? array_values(array_filter(array_map('trim', explode(',', $v)))) : [];
+        json(['ok' => true] + Outbound::preview($t, (string) input('body', ''), $this->userId(), $kind,
+            $split(Tickets::addrList((string) input('to', ''))), $split(Tickets::addrList((string) input('cc', ''))), $split(Tickets::addrList((string) input('bcc', '')))));
+    }
+
+    /** Headers εισερχόμενου email (κείμενο· εμφανίζεται με textContent) */
+    public function headers(string $id): void
+    {
+        $m = db()->first("SELECT id, ticket_id, headers, message_id, external_id, mailbox_id FROM ticket_messages WHERE id = ? AND tenant_id = ? AND kind = 'customer' AND deleted_at IS NULL", [(int) $id, $this->tid()]);
+        if (!$m || !Tickets::find((int) $m['ticket_id'])) {
+            json(['error' => 'Το μήνυμα δεν βρέθηκε.'], 404);
+        }
+        $box = $m['mailbox_id'] ? db()->value('SELECT address FROM ticket_mailboxes WHERE id = ?', [$m['mailbox_id']]) : null;
+        json(['ok' => true, 'headers' => (string) ($m['headers'] ?? ''), 'message_id' => (string) $m['message_id'], 'mailbox' => (string) ($box ?: '')]);
+    }
+
     /** Διόρθωση εσωτερικής σημείωσης (μόνο από τον συντάκτη ή με tickets.manage) */
     public function editMessage(string $id): void
     {

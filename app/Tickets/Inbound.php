@@ -17,7 +17,7 @@ final class Inbound
 {
     /**
      * @param array $mail external_id, message_id, in_reply_to, references[], subject, from [email, name], reply_to, to[], cc[], html, text, attachments[], headers
-     * @return string imported | appended | duplicate | blocked | auto | loop | limit | rejected | error
+     * @return string imported | appended | duplicate | blocked | auto | bounce | loop | limit | rejected | error
      */
     public static function process(array $box, array $mail): string
     {
@@ -28,14 +28,18 @@ final class Inbound
         }
         $result = 'error';
         $ticketId = null;
+        $detail = null;
         try {
-            [$result, $ticketId] = self::handle($box, $mail, $tid);
+            [$result, $ticketId, $detail] = self::handle($box, $mail, $tid) + [2 => null];
         } catch (Throwable $e) {
             Tickets::log($e);
             $result = 'error';
+            $detail = $e->getMessage();
         }
-        db()->query('INSERT IGNORE INTO ticket_mail_seen (mailbox_id, external_id, message_id, ticket_id, result, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-            [$box['id'], $ext, $mail['message_id'] ?? null, $ticketId, $result, now()]);
+        db()->query('INSERT IGNORE INTO ticket_mail_seen (mailbox_id, external_id, message_id, from_email, subject, ticket_id, result, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
+            $box['id'], $ext, $mail['message_id'] ?? null, mb_substr(mb_strtolower(trim((string) ($mail['from'][0] ?? ''))), 0, 190) ?: null,
+            mb_substr(trim((string) ($mail['subject'] ?? '')), 0, 255) ?: null, $ticketId, $result, $detail !== null ? mb_substr((string) $detail, 0, 255) : null, now(),
+        ]);
         return $result;
     }
 
@@ -52,6 +56,10 @@ final class Inbound
         // Βρόχοι: δικό μας mailbox, auto-replies, noreply
         if (self::isOwnAddress($from, $tid)) {
             return ['loop', null];
+        }
+        // Αναφορά μη παράδοσης (bounce): δεν ανοίγει ticket· σημειώνει την απάντησή μας ως αποτυχημένη
+        if (self::isBounce($mail, $from)) {
+            return self::bounce($mail, $tid);
         }
         if (Mailboxes::setting('ignore_auto', $tid) === '1' && self::isAutomatic($mail, $from)) {
             return ['auto', null];
@@ -91,6 +99,7 @@ final class Inbound
                 'subject' => $subject, 'message_id' => $mail['message_id'] ?? null, 'in_reply_to' => $mail['in_reply_to'] ?? null,
                 'external_id' => $mail['external_id'] ?? null, 'via' => 'email',
             ]);
+            self::storeHeaders($mid, $mail, (int) $box['id']);
             self::storeAttachments($ticket, $mid, $mail, $html['cids']);
             if ($cc && Mailboxes::setting('cc_policy', $tid) === 'keep') {
                 $all = array_unique(array_merge(array_filter(array_map('trim', explode(',', (string) $ticket['cc_emails']))), $cc));
@@ -114,6 +123,7 @@ final class Inbound
         }
         $id = Tickets::create([
             'subject' => self::cleanSubject($subject), 'department_id' => $box['department_id'], 'contact_id' => $contactId,
+            'type_id' => $box['type_id'] ?? null, 'priority_id' => $box['priority_id'] ?? null,
             'requester_email' => $sender, 'requester_name' => $fromName, 'channel' => 'email', 'mailbox_id' => $box['id'],
         ], [
             'html' => $html['html'], 'kind' => 'customer', 'from_email' => $sender, 'from_name' => $fromName,
@@ -124,6 +134,7 @@ final class Inbound
         $t = db()->first('SELECT * FROM tickets WHERE id = ?', [$id]);
         $mid = (int) db()->value('SELECT id FROM ticket_messages WHERE ticket_id = ? ORDER BY id LIMIT 1', [$id]);
         if ($mid) {
+            self::storeHeaders($mid, $mail, (int) $box['id']);
             self::storeAttachments($t, $mid, $mail, $html['cids']);
         }
         if ($cc && Mailboxes::setting('cc_policy', $tid) === 'keep') {
@@ -140,6 +151,9 @@ final class Inbound
     public static function autoReply(array $t): void
     {
         $tid = (int) $t['tenant_id'];
+        if (!empty($t['mailbox_id']) && db()->value("SELECT 1 FROM ticket_mailboxes WHERE id = ? AND tenant_id = ? AND auto_reply = 'off'", [$t['mailbox_id'], $tid])) {
+            return; // το mailbox δεν στέλνει απάντηση παραλαβής
+        }
         $closed = !Hours::isOpen(Hours::forDepartment($t['department_id'] ? (int) $t['department_id'] : null, $tid));
         if ($closed && Mailboxes::setting('hours_reply', $tid) === '1') {
             Templates::sendAuto('out_of_hours', $t);
@@ -198,7 +212,12 @@ final class Inbound
         if (in_array($get('precedence'), ['bulk', 'junk', 'list', 'auto_reply'], true)) {
             return true;
         }
-        if ($get('x-autoreply') !== '' || $get('x-autorespond') !== '' || $get('x-auto-response-suppress') === 'all' && str_contains($get('subject'), 'automatic')) {
+        if ($get('x-autoreply') !== '' || $get('x-autorespond') !== '') {
+            return true;
+        }
+        // Τα αυτόματα μηνύματα του Exchange (εκτός γραφείου, κανόνες) ζητούν να μην απαντηθούν: All ή OOF / AutoReply
+        $suppress = array_map('trim', explode(',', $get('x-auto-response-suppress')));
+        if (array_intersect($suppress, ['all', 'oof', 'autoreply'])) {
             return true;
         }
         if (isset($h['list-unsubscribe']) || isset($h['list-id'])) {
@@ -210,6 +229,83 @@ final class Inbound
         }
         $subject = mb_strtolower((string) ($mail['subject'] ?? ''));
         return (bool) preg_match('/^(auto(matic)? ?reply|out of office|αυτόματη απάντηση|εκτός γραφείου|undeliverable|delivery status notification|mail delivery failed)/u', $subject);
+    }
+
+    /** Αναφορά μη παράδοσης: multipart/report, X-Failed-Recipients ή mailer-daemon με αντίστοιχο θέμα */
+    public static function isBounce(array $mail, string $from): bool
+    {
+        $h = $mail['headers'] ?? [];
+        $ct = mb_strtolower((string) ($h['content-type'][0] ?? ''));
+        if (str_contains($ct, 'multipart/report') && str_contains($ct, 'delivery-status')) {
+            return true;
+        }
+        if (!empty($h['x-failed-recipients'])) {
+            return true;
+        }
+        foreach ($mail['attachments'] ?? [] as $a) {
+            if (in_array(mb_strtolower((string) ($a['mime'] ?? '')), ['message/delivery-status', 'message/global-delivery-status'], true)) {
+                return true;
+            }
+        }
+        $local = mb_strtolower(strstr($from, '@', true) ?: '');
+        $subject = mb_strtolower((string) ($mail['subject'] ?? ''));
+        return in_array($local, ['mailer-daemon', 'postmaster', 'microsoftexchange329e71ec88ae4615bbc36ab6ce41109e'], true)
+            && (bool) preg_match('/(undeliver|delivery (status|has failed|failure)|returned mail|failure notice|mail delivery|μη παράδοση|δεν (ήταν|είναι) δυνατή η παράδοση)/u', $subject);
+    }
+
+    /** Βρίσκει την απάντησή μας που επέστρεψε (In-Reply-To / References / Message-ID μέσα στην αναφορά) και τη σημειώνει ως αποτυχημένη */
+    private static function bounce(array $mail, int $tid): array
+    {
+        $ids = array_filter(array_merge([$mail['in_reply_to'] ?? null], $mail['references'] ?? []));
+        $blob = (string) ($mail['text'] ?? '') . ' ' . strip_tags((string) ($mail['html'] ?? ''));
+        foreach ($mail['attachments'] ?? [] as $a) {
+            if (preg_match('#^(message/|text/rfc822-headers)#i', (string) ($a['mime'] ?? ''))) {
+                $blob .= ' ' . substr((string) ($a['data'] ?? ''), 0, 200000);
+            }
+        }
+        if (preg_match_all('/Message-ID:\s*<([^>\s]{3,250})>/i', $blob, $m)) {
+            $ids = array_merge($ids, $m[1]);
+        }
+        $reason = '';
+        if (preg_match('/Diagnostic-Code:\s*(?:smtp;\s*)?([^\r\n]{3,200})/i', $blob, $m)) {
+            $reason = trim($m[1]);
+        } elseif (preg_match('/\b(5\.\d\.\d{1,3}[^\r\n]{0,160})/', $blob, $m)) {
+            $reason = trim($m[1]);
+        }
+        $failed = implode(', ', array_slice(array_map('trim', explode(',', (string) ($mail['headers']['x-failed-recipients'][0] ?? ''))), 0, 5));
+        foreach (array_slice(array_unique(array_map([MimeParser::class, 'id'], $ids)), 0, 30) as $mid) {
+            if (!$mid) {
+                continue;
+            }
+            $msg = db()->first("SELECT m.id, m.ticket_id FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id AND t.deleted_at IS NULL
+                WHERE m.tenant_id = ? AND m.message_id = ? AND m.kind IN ('reply','forward','system') ORDER BY m.id DESC LIMIT 1", [$tid, $mid]);
+            if (!$msg) {
+                continue;
+            }
+            $error = 'Επιστράφηκε από τον διακομιστή του παραλήπτη' . ($failed !== '' ? ' (' . $failed . ')' : '') . ($reason !== '' ? ': ' . $reason : '.');
+            db()->update('ticket_messages', ['mail_status' => 'failed', 'mail_error' => mb_substr($error, 0, 480)], 'id = ?', [$msg['id']]);
+            Tickets::asSystem(static fn () => Tickets::event((int) $msg['ticket_id'], 'mail_bounced', null, null, mb_substr($error, 0, 255)));
+            return ['bounce', (int) $msg['ticket_id'], $error];
+        }
+        return ['bounce', null, $reason !== '' ? $reason : 'Αναφορά μη παράδοσης χωρίς αντίστοιχο μήνυμα'];
+    }
+
+    /** Headers του email (για «Προβολή headers»), χωρίς τα πολύ μεγάλα, έως 32 KB */
+    private static function storeHeaders(int $messageId, array $mail, int $boxId): void
+    {
+        $lines = [];
+        $size = 0;
+        foreach ($mail['headers'] ?? [] as $name => $values) {
+            foreach ((array) $values as $v) {
+                $line = $name . ': ' . mb_substr(preg_replace('/[\r\n]+\s*/', ' ', (string) $v) ?? '', 0, 2000);
+                $size += strlen($line);
+                if ($size > 32768) {
+                    break 2;
+                }
+                $lines[] = $line;
+            }
+        }
+        db()->update('ticket_messages', ['headers' => $lines ? implode("\n", $lines) : null, 'mailbox_id' => $boxId ?: null], 'id = ?', [$messageId]);
     }
 
     private static function ccList(array $mail, array $box, int $tid): array
@@ -285,6 +381,31 @@ final class Inbound
     /** Αφαιρεί το παλιό (quoted) κείμενο: Gmail / Outlook / Apple Mail / «Στις … έγραψε:» */
     public static function stripQuoted(string $html): string
     {
+        $cut = self::quoteOffset($html);
+        return $cut !== null ? substr($html, 0, $cut) : $html;
+    }
+
+    /**
+     * Για την προβολή: [νέο κείμενο, παλιό κείμενο ή null]. Τα δύο κομμάτια ξαναπερνούν από τον HtmlSanitizer
+     * ώστε να κλείνουν σωστά τα στοιχεία που κόπηκαν.
+     */
+    public static function splitQuoted(string $html): array
+    {
+        $cut = self::quoteOffset($html);
+        if ($cut === null) {
+            return [$html, null];
+        }
+        $max = strlen($html) + 1000;
+        $quoted = HtmlSanitizer::clean(substr($html, $cut), $max);
+        if (trim(strip_tags($quoted, '<img>')) === '') {
+            return [$html, null];
+        }
+        return [HtmlSanitizer::clean(substr($html, 0, $cut), $max), $quoted];
+    }
+
+    /** Θέση όπου αρχίζει το παλιό κείμενο (ή null) */
+    private static function quoteOffset(string $html): ?int
+    {
         $markers = [
             '#<div[^>]+class="[^"]*gmail_quote[^"]*"#i',
             '#<div[^>]+id="(divRplyFwdMsg|appendonsend)"#i',
@@ -300,7 +421,7 @@ final class Inbound
                 $cut = $m[0][1];
             }
         }
-        return $cut < strlen($html) ? substr($html, 0, $cut) : $html;
+        return $cut < strlen($html) ? $cut : null;
     }
 
     private static function storeAttachments(array $t, int $messageId, array $mail, array $usedCids): void

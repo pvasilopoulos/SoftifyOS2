@@ -56,6 +56,7 @@ $eventText = static function (array $ev) use ($memberName): string {
         'split'               => 'Διαιρέθηκε: νέο ticket ' . $ev['to_value'],
         'linked'              => 'Σύνδεση με ' . $ev['to_value'],
         'mail_failed'         => 'Αποτυχία αποστολής email: ' . $ev['to_value'],
+        'mail_bounced'        => 'Το email επιστράφηκε: ' . $ev['to_value'],
         'send_cancelled'      => 'Ακυρώθηκε προγραμματισμένη αποστολή',
         'note_deleted'        => 'Διαγράφηκε σημείωση',
         'attachments_skipped' => 'Δεν αποθηκεύτηκαν συνημμένα: ' . $ev['to_value'],
@@ -195,13 +196,18 @@ $replyTo = $t['requester_email'] ?: '';
                                                 <button type="button" class="danger" data-tk-note-delete="<?= (int) $m['id'] ?>"><?= icon('trash', 14) ?> Διαγραφή</button>
                                             <?php endif; ?>
                                             <?php if ($canManage && $kind === 'customer'): ?><button type="button" data-tk-split="<?= (int) $m['id'] ?>"><?= icon('swap', 14) ?> Νέο ticket από αυτό</button><?php endif; ?>
+                                            <?php if ($kind === 'customer' && !empty($m['headers'])): ?><button type="button" data-tk-headers="<?= (int) $m['id'] ?>"><?= icon('code', 14) ?> Headers email</button><?php endif; ?>
                                             <a href="#m<?= (int) $m['id'] ?>" data-tk-copy-link><?= icon('link', 14) ?> Σύνδεσμος</a>
                                         </div>
                                     </div>
                                 <?php endif; ?>
                             </div>
                         </header>
-                        <div class="tk-msg-body" data-tk-body><?= $m['body_html'] ?></div>
+                        <?php
+                        // Το παλιό κείμενο (quoted) των email εμφανίζεται συμπτυγμένο
+                        [$bodyMain, $bodyQuoted] = $kind === 'customer' && $m['via'] === 'email' ? \App\Tickets\Inbound::splitQuoted((string) $m['body_html']) : [$m['body_html'], null];
+                        ?>
+                        <div class="tk-msg-body" data-tk-body><?= $bodyMain ?><?php if ($bodyQuoted !== null): ?><details class="tk-quoted"><summary title="Προηγούμενο κείμενο"><span aria-hidden="true">•••</span> <span class="small">Προηγούμενο κείμενο</span></summary><div class="tk-quoted-body"><?= $bodyQuoted ?></div></details><?php endif; ?></div>
                         <?php if ($m['edited_at']): ?><div class="muted small tk-edited">διορθώθηκε <?= e(time_ago($m['edited_at'])) ?></div><?php endif; ?>
                         <?php $att = array_filter($mf, static fn ($f) => !$f['inline_cid']); ?>
                         <?php if ($att): ?>
@@ -291,7 +297,19 @@ $replyTo = $t['requester_email'] ?: '';
                             <option value="">Κατάσταση: αυτόματα</option>
                             <?= str_replace('<option value="">—</option>', '', Lists::options('statuses', null, false)) ?>
                         </select>
-                        <button class="btn btn-primary" data-tk-send><?= icon('send', 15) ?> <span data-tk-send-label>Αποστολή</span></button>
+                        <button type="button" class="btn btn-ghost btn-sm" data-tk-preview title="Προεπισκόπηση του email όπως θα το λάβει ο παραλήπτης"><?= icon('eye', 14) ?> Προεπισκόπηση</button>
+                        <span class="tk-send-group">
+                            <button class="btn btn-primary" data-tk-send><?= icon('send', 15) ?> <span data-tk-send-label>Αποστολή</span></button>
+                            <?php $solvedId = Lists::statusFor('solved'); $pendingId = Lists::statusFor('pending'); if ($solvedId || $pendingId): ?>
+                                <span class="dropdown" data-dropdown>
+                                    <button type="button" class="btn btn-primary tk-send-more" data-dropdown-toggle aria-label="Αποστολή και αλλαγή κατάστασης" data-tk-send-more><?= icon('chevron', 14) ?></button>
+                                    <div class="dropdown-menu dropdown-menu-up">
+                                        <?php if ($solvedId): ?><button type="button" data-tk-send-as="<?= (int) $solvedId ?>"><?= icon('check', 14) ?> Αποστολή και επίλυση</button><?php endif; ?>
+                                        <?php if ($pendingId): ?><button type="button" data-tk-send-as="<?= (int) $pendingId ?>"><?= icon('clock', 14) ?> Αποστολή και αναμονή πελάτη</button><?php endif; ?>
+                                    </div>
+                                </span>
+                            <?php endif; ?>
+                        </span>
                     </div>
                     <div class="tk-collision" data-tk-collision hidden></div>
                 </form>

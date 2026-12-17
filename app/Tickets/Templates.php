@@ -126,7 +126,7 @@ final class Templates
         db()->insert('ticket_messages', [
             'tenant_id' => $t['tenant_id'], 'ticket_id' => $t['id'], 'kind' => 'system', 'to_list' => $t['requester_email'], 'subject' => mb_substr($subject, 0, 255),
             'body_html' => $html, 'body_text' => Tickets::toText($html), 'message_id' => $error ? null : $messageId, 'mail_status' => $error ? 'failed' : 'sent',
-            'mail_error' => $error, 'sent_at' => $error ? null : now(), 'via' => 'auto:' . $key, 'created_at' => now(),
+            'mail_error' => $error, 'sent_at' => $error ? null : now(), 'via' => 'auto:' . $key, 'mailbox_id' => $box ? (int) $box['id'] : null, 'created_at' => now(),
         ]);
         return $error === null;
     }

@@ -766,3 +766,18 @@ INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id FROM roles r JOIN permissions p ON p.name = 'tickets.kb'
 WHERE r.name IN ('admin', 'org_owner', 'manager', 'sales_manager')
   AND NOT EXISTS (SELECT 1 FROM role_permissions x JOIN permissions px ON px.id = x.permission_id WHERE px.name = 'tickets.kb');
+
+-- ============================================================================
+-- Email tickets: ρυθμίσεις ανά mailbox, αρχείο εισερχομένων / εξερχομένων, headers, επιστροφές (bounces)
+-- ============================================================================
+ALTER TABLE ticket_mailboxes ADD COLUMN IF NOT EXISTS type_id INT UNSIGNED NULL AFTER department_id;
+ALTER TABLE ticket_mailboxes ADD COLUMN IF NOT EXISTS priority_id INT UNSIGNED NULL AFTER type_id;
+ALTER TABLE ticket_mailboxes ADD COLUMN IF NOT EXISTS signature TEXT NULL AFTER name;
+ALTER TABLE ticket_mailboxes ADD COLUMN IF NOT EXISTS auto_reply VARCHAR(8) NOT NULL DEFAULT 'default' AFTER create_tickets;
+ALTER TABLE ticket_mail_seen ADD COLUMN IF NOT EXISTS from_email VARCHAR(190) NULL AFTER message_id;
+ALTER TABLE ticket_mail_seen ADD COLUMN IF NOT EXISTS subject VARCHAR(255) NULL AFTER from_email;
+ALTER TABLE ticket_mail_seen ADD COLUMN IF NOT EXISTS detail VARCHAR(255) NULL AFTER result;
+ALTER TABLE ticket_messages ADD COLUMN IF NOT EXISTS mailbox_id INT UNSIGNED NULL AFTER via;
+ALTER TABLE ticket_messages ADD COLUMN IF NOT EXISTS headers MEDIUMTEXT NULL AFTER external_id;
+CREATE INDEX IF NOT EXISTS idx_tm_mail ON ticket_messages (tenant_id, mail_status, created_at);
+CREATE INDEX IF NOT EXISTS idx_tms_box_created ON ticket_mail_seen (mailbox_id, created_at);

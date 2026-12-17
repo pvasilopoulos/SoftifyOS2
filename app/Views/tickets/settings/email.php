@@ -1,6 +1,6 @@
 <?php
 /**
- * @var array $boxes  @var array $senders  @var array $values  @var array $recent  @var bool $msConfigured  @var bool $fake  @var string $section
+ * @var array $boxes  @var array $stats  @var array $senders  @var array $values  @var array $recent  @var bool $msConfigured  @var bool $fake  @var string $section
  */
 use App\Tickets\Lists;
 use App\Tickets\Mailboxes;
@@ -9,7 +9,7 @@ $v = static fn (string $k) => (string) old($k, $values[$k] ?? '');
 $sw = static fn (string $k, string $label, string $help = '') => '<label class="tks-row"><span class="tks-row-text"><b>' . e($label) . '</b>' . ($help ? '<small>' . e($help) . '</small>' : '') . '</span>'
     . '<span class="switch"><input type="checkbox" name="' . e($k) . '" value="1" ' . ($v($k) === '1' ? 'checked' : '') . '><i></i></span></label>';
 $results = ['imported' => ['Νέο ticket', '#10b981'], 'appended' => ['Απάντηση σε ticket', '#3b82f6'], 'duplicate' => ['Διπλό', '#94a3b8'], 'blocked' => ['Αποκλεισμένος', '#ef4444'],
-    'auto' => ['Αυτόματο email', '#94a3b8'], 'loop' => ['Βρόχος', '#f59e0b'], 'limit' => ['Όριο αποστολέα', '#f59e0b'], 'rejected' => ['Απορρίφθηκε', '#ef4444'], 'error' => ['Σφάλμα', '#ef4444']];
+    'auto' => ['Αυτόματο email', '#94a3b8'], 'bounce' => ['Επιστροφή (bounce)', '#f59e0b'], 'loop' => ['Βρόχος', '#f59e0b'], 'limit' => ['Όριο αποστολέα', '#f59e0b'], 'rejected' => ['Απορρίφθηκε', '#ef4444'], 'error' => ['Σφάλμα', '#ef4444']];
 $boxForm = static function (?array $b): string {
     $id = (int) ($b['id'] ?? 0);
     $val = static fn (string $k, string $def = '') => e((string) old($k, $b[$k] ?? $def));
@@ -20,6 +20,8 @@ $boxForm = static function (?array $b): string {
         <div class="field"><label>Διεύθυνση <span class="req">*</span></label><input class="input<?= invalid('address') ?>" type="email" name="address" value="<?= $val('address') ?>" required placeholder="support@εταιρεία.gr"><?= field_error('address') ?></div>
         <div class="field"><label>Όνομα αποστολέα</label><input class="input" name="name" value="<?= $val('name') ?>" placeholder="Υποστήριξη"></div>
         <div class="field"><label>Τμήμα</label><select class="input" name="department_id"><?= Lists::options('departments', old('department_id', $b['department_id'] ?? null), true, '— Προεπιλεγμένο —') ?></select></div>
+        <div class="field"><label>Τύπος νέων tickets</label><select class="input" name="type_id"><?= Lists::options('types', old('type_id', $b['type_id'] ?? null), true, '— Προεπιλογή —') ?></select></div>
+        <div class="field"><label>Προτεραιότητα νέων tickets</label><select class="input" name="priority_id"><?= Lists::options('priorities', old('priority_id', $b['priority_id'] ?? null), true, '— Προεπιλογή —') ?></select></div>
         <div class="field">
             <label>Τρόπος σύνδεσης</label>
             <select class="input" name="provider" data-tks-provider>
@@ -48,6 +50,15 @@ $boxForm = static function (?array $b): string {
                 <option value="keep" <?= ($b['after_import'] ?? '') === 'keep' ? 'selected' : '' ?>>Χωρίς αλλαγή στο mailbox</option>
             </select>
         </div>
+        <div class="field">
+            <label>Απάντηση παραλαβής</label>
+            <select class="input" name="auto_reply">
+                <option value="default" <?= ($b['auto_reply'] ?? 'default') === 'default' ? 'selected' : '' ?>>Όπως στους κανόνες email</option>
+                <option value="off" <?= ($b['auto_reply'] ?? '') === 'off' ? 'selected' : '' ?>>Όχι από αυτό το mailbox</option>
+            </select>
+        </div>
+        <div class="field"></div>
+        <div class="field span-2"><label>Υπογραφή <small class="muted">(απλό κείμενο· χρησιμοποιείται όταν ο agent δεν έχει δική του· μεταβλητές {agent.name}, {org.name})</small></label><textarea class="input<?= invalid('signature') ?>" name="signature" rows="3" maxlength="2000"><?= $val('signature') ?></textarea><?= field_error('signature') ?></div>
         <label class="check"><input type="hidden" name="create_tickets" value="0"><input type="checkbox" name="create_tickets" value="1" <?= ($b['create_tickets'] ?? 1) ? 'checked' : '' ?>> Νέα email ανοίγουν νέο ticket</label>
         <label class="check"><input type="hidden" name="active" value="0"><input type="checkbox" name="active" value="1" <?= ($b['active'] ?? 1) ? 'checked' : '' ?>> Ενεργό</label>
         <div class="span-2 tks-form-actions"><button class="btn btn-primary"><?= icon('check', 15) ?> Αποθήκευση</button></div>
@@ -70,38 +81,63 @@ $boxForm = static function (?array $b): string {
             <div class="card-body"><?= $boxForm(null) ?></div>
         </section>
 
-        <section class="card">
-            <div class="card-header"><h3>Mailbox</h3></div>
+        <section class="stack" aria-label="Mailbox">
             <?php if ($boxes): ?>
-                <div class="table-wrap">
-                    <table class="table">
-                        <thead><tr><th>Διεύθυνση</th><th>Τμήμα</th><th>Σύνδεση</th><th>Τελευταίος έλεγχος</th><th>Email</th><th></th></tr></thead>
-                        <tbody>
-                            <?php foreach ($boxes as $b): $bid = (int) $b['id']; ?>
-                                <tr class="<?= $b['active'] ? '' : 'muted' ?>">
-                                    <td><b><?= e($b['address']) ?></b><?= $b['name'] ? '<div class="muted small">' . e($b['name']) . '</div>' : '' ?><?= !$b['active'] ? ' <span class="badge">Ανενεργό</span>' : '' ?></td>
-                                    <td class="small"><?= e(Lists::name('departments', $b['department_id'], '—')) ?></td>
-                                    <td class="small"><?= $b['provider'] === 'graph' ? 'Microsoft 365' : 'IMAP' . ($b['smtp_host'] ? ' / SMTP' : '') ?></td>
-                                    <td class="small">
-                                        <?php if ($b['last_error']): ?><span class="tk-late" title="<?= e($b['last_error']) ?>"><?= icon('alert', 12) ?> Σφάλμα</span> <span class="muted"><?= e(mb_substr($b['last_error'], 0, 90)) ?></span>
-                                        <?php elseif ($b['last_ok_at']): ?><?= icon('check', 12) ?> <?= e(time_ago($b['last_ok_at'])) ?>
-                                        <?php else: ?><span class="muted">ποτέ</span><?php endif; ?>
-                                    </td>
-                                    <td><?= (int) $b['imported'] ?></td>
-                                    <td class="tks-actions">
-                                        <button type="button" class="btn btn-ghost btn-sm" data-tks-box="<?= $bid ?>" data-action="test"><?= icon('zap', 13) ?> Δοκιμή</button>
-                                        <button type="button" class="btn btn-ghost btn-sm" data-tks-box="<?= $bid ?>" data-action="poll"><?= icon('refresh', 13) ?> Έλεγχος τώρα</button>
-                                        <button type="button" class="btn btn-ghost btn-sm" data-tks-toggle="#tks-box-<?= $bid ?>"><?= icon('edit', 13) ?></button>
-                                        <button type="button" class="btn btn-ghost btn-sm" data-tks-box="<?= $bid ?>" data-action="delete" data-ask="Να αφαιρεθεί το mailbox <?= e($b['address']) ?>; Τα tickets μένουν."><?= icon('trash', 13) ?></button>
-                                    </td>
-                                </tr>
-                                <tr id="tks-box-<?= $bid ?>" hidden class="tks-edit-row"><td colspan="6"><?= $boxForm($b) ?></td></tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
+                <div class="tk-boxes">
+                    <?php foreach ($boxes as $b): $bid = (int) $b['id']; $h = Mailboxes::health($b); $st = $stats[$bid] ?? ['in_today' => 0, 'in_week' => 0, 'skipped_week' => 0, 'out_week' => 0, 'failed_week' => 0];
+                        [$hl, $hc] = ['ok' => ['Συγχρονίζεται', 'ok'], 'stale' => ['Καθυστέρηση συγχρονισμού', 'warn'], 'error' => ['Σφάλμα', 'bad'], 'never' => ['Δεν έχει ελεγχθεί', 'idle'], 'off' => ['Ανενεργό', 'idle']][$h]; ?>
+                        <article class="card tk-box tk-box-<?= e($hc) ?>" id="box-<?= $bid ?>">
+                            <header class="tk-box-head">
+                                <span class="tk-box-dot" aria-hidden="true"></span>
+                                <div class="tk-box-title">
+                                    <b><?= e($b['address']) ?></b>
+                                    <span class="muted small"><?= e($b['name'] ?: '') ?><?= $b['name'] ? ' · ' : '' ?><?= $b['provider'] === 'graph' ? 'Microsoft 365' : 'IMAP' . ($b['smtp_host'] ? ' / SMTP' : '') ?> · <?= e(Lists::name('departments', $b['department_id'], 'Προεπιλεγμένο τμήμα')) ?></span>
+                                </div>
+                                <label class="switch" title="<?= $b['active'] ? 'Ενεργό: πατήστε για απενεργοποίηση' : 'Ανενεργό: πατήστε για ενεργοποίηση' ?>">
+                                    <input type="checkbox" data-tks-box="<?= $bid ?>" data-action="toggle" <?= $b['active'] ? 'checked' : '' ?> aria-label="Ενεργό mailbox <?= e($b['address']) ?>"><i></i>
+                                </label>
+                            </header>
+                            <div class="tk-box-status">
+                                <span class="tk-box-state"><?= e($hl) ?></span>
+                                <span class="muted small">
+                                    <?php if ($b['last_ok_at']): ?>τελευταίος επιτυχής συγχρονισμός <span title="<?= e(format_date($b['last_ok_at'])) ?>"><?= e(time_ago($b['last_ok_at'])) ?></span><?php else: ?>κανένας επιτυχής συγχρονισμός<?php endif; ?>
+                                    · κάθε <?= (int) $b['poll_minutes'] ?>′
+                                </span>
+                            </div>
+                            <?php if ($b['last_error']): ?>
+                                <details class="tk-box-error">
+                                    <summary><?= icon('alert', 13) ?> <?= e(mb_strimwidth((string) $b['last_error'], 0, 110, '…')) ?></summary>
+                                    <pre><?= e((string) $b['last_error']) ?></pre>
+                                    <?php if ($b['last_polled_at']): ?><div class="muted small">Τελευταία προσπάθεια: <?= e(format_date($b['last_polled_at'])) ?></div><?php endif; ?>
+                                </details>
+                            <?php endif; ?>
+                            <dl class="tk-box-stats">
+                                <div><dt>Σήμερα</dt><dd><?= (int) $st['in_today'] ?></dd></div>
+                                <div><dt>Εισερχόμενα 7 ημ.</dt><dd><?= (int) $st['in_week'] ?></dd></div>
+                                <div><dt>Αγνοήθηκαν 7 ημ.</dt><dd><a href="<?= url('/settings/tickets/maillog?dir=in&box=' . $bid) ?>"><?= (int) $st['skipped_week'] ?></a></dd></div>
+                                <div><dt title="Απαντήσεις, προωθήσεις και αυτόματα email">Εξερχόμενα 7 ημ.</dt><dd><?= (int) $st['out_week'] ?><?php if ($st['failed_week']): ?> <a class="tk-box-fail" href="<?= url('/settings/tickets/maillog?dir=out&status=failed&box=' . $bid) ?>" title="Αποτυχημένες αποστολές"><?= (int) $st['failed_week'] ?> απέτυχαν</a><?php endif; ?></dd></div>
+                            </dl>
+                            <div class="tk-box-tags">
+                                <?php if ($b['type_id']): ?><span class="tk-pill"><?= e(Lists::name('types', $b['type_id'], '')) ?></span><?php endif; ?>
+                                <?php if ($b['priority_id']): ?><span class="tk-pill"><?= e(Lists::name('priorities', $b['priority_id'], '')) ?></span><?php endif; ?>
+                                <?php if (!$b['create_tickets']): ?><span class="tk-pill">Μόνο απαντήσεις σε υπάρχοντα</span><?php endif; ?>
+                                <?php if (($b['auto_reply'] ?? 'default') === 'off'): ?><span class="tk-pill">Χωρίς απάντηση παραλαβής</span><?php endif; ?>
+                                <?php if (trim((string) $b['signature']) !== ''): ?><span class="tk-pill"><?= icon('edit', 11) ?> Υπογραφή</span><?php endif; ?>
+                                <?php if ($b['after_import'] === 'keep'): ?><span class="tk-pill">Χωρίς σήμανση αναγνωσμένου</span><?php endif; ?>
+                            </div>
+                            <footer class="tk-box-actions">
+                                <button type="button" class="btn btn-ghost btn-sm" data-tks-box="<?= $bid ?>" data-action="test"><?= icon('zap', 13) ?> Δοκιμή σύνδεσης</button>
+                                <button type="button" class="btn btn-ghost btn-sm" data-tks-box="<?= $bid ?>" data-action="poll" <?= $b['active'] ? '' : 'disabled' ?>><?= icon('refresh', 13) ?> Συγχρονισμός τώρα</button>
+                                <span class="spacer"></span>
+                                <button type="button" class="btn btn-ghost btn-sm" data-tks-toggle="#tks-box-<?= $bid ?>"><?= icon('edit', 13) ?> Ρυθμίσεις</button>
+                                <button type="button" class="btn-icon" data-tks-box="<?= $bid ?>" data-action="delete" data-ask="Να αφαιρεθεί το mailbox <?= e($b['address']) ?>; Τα tickets μένουν." title="Αφαίρεση" aria-label="Αφαίρεση mailbox"><?= icon('trash', 14) ?></button>
+                            </footer>
+                            <div id="tks-box-<?= $bid ?>" class="tk-box-edit" hidden><?= $boxForm($b) ?></div>
+                        </article>
+                    <?php endforeach; ?>
                 </div>
             <?php else: ?>
-                <div class="empty"><?= icon('mail', 28) ?><h3>Κανένα mailbox</h3><p class="muted">Συνδέστε π.χ. support@ ή helpdesk@: κάθε νέο email γίνεται ticket και οι απαντήσεις πελατών μπαίνουν στο σωστό ticket.</p></div>
+                <div class="card"><div class="empty"><?= icon('mail', 28) ?><h3>Κανένα mailbox</h3><p class="muted">Συνδέστε π.χ. support@ ή helpdesk@: κάθε νέο email γίνεται ticket και οι απαντήσεις πελατών μπαίνουν στο σωστό ticket.</p></div></div>
             <?php endif; ?>
         </section>
 
@@ -168,7 +204,7 @@ $boxForm = static function (?array $b): string {
 
         <?php if ($recent): ?>
             <section class="card">
-                <div class="card-header"><h3>Τελευταία εισερχόμενα</h3></div>
+                <div class="card-header"><h3>Τελευταία εισερχόμενα</h3><a class="btn btn-ghost btn-sm" href="<?= url('/settings/tickets/maillog') ?>"><?= icon('activity', 13) ?> Όλο το αρχείο email</a></div>
                 <div class="table-wrap">
                     <table class="table">
                         <thead><tr><th>Πότε</th><th>Αποτέλεσμα</th><th>Ticket</th><th>Message-ID</th></tr></thead>

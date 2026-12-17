@@ -18,6 +18,7 @@ $router->post('/tickets', [T::class, 'store'], ['auth', 'tenant', 'can:tickets.c
 $router->get('/tickets/files/{id}', [T::class, 'file'], $mw);
 $router->post('/tickets/messages/{id}/resend', [T::class, 'resend'], $mw);
 $router->post('/tickets/messages/{id}/edit', [T::class, 'editMessage'], $mw);
+$router->get('/tickets/messages/{id}/headers', [T::class, 'headers'], $mw);
 
 // Φάση 4: πρόσθετα πεδία, εγκρίσεις, checklist
 use App\Controllers\TicketWorkController as TW;
@@ -42,6 +43,7 @@ $router->post('/tickets/{id}/merge', [T::class, 'merge'], $mw);
 $router->post('/tickets/{id}/split', [T::class, 'split'], $mw);
 $router->post('/tickets/{id}/link', [T::class, 'link'], $mw);
 $router->post('/tickets/{id}/presence', [T::class, 'presence'], $mw);
+$router->post('/tickets/{id}/preview', [T::class, 'preview'], $mw);
 $router->post('/tickets/{id}/delete', [T::class, 'destroy'], $mw);
 
 // Ρυθμίσεις tickets
@@ -68,6 +70,8 @@ $router->post('/settings/tickets/email/senders', [TS::class, 'saveSender'], $ms)
 $router->post('/settings/tickets/email/mailboxes', [TS::class, 'saveMailbox'], $ms);
 $router->post('/settings/tickets/email/mailboxes/{id}', [TS::class, 'saveMailbox'], $ms);
 $router->post('/settings/tickets/email/mailboxes/{id}/action', [TS::class, 'mailboxAction'], $ms);
+$router->get('/settings/tickets/maillog', [TS::class, 'mailLog'], $ms);
+$router->post('/settings/tickets/maillog/retry', [TS::class, 'retryMail'], $ms);
 $router->get('/settings/tickets/templates', [TS::class, 'templates'], $ms);
 $router->post('/settings/tickets/templates', [TS::class, 'saveTemplate'], $ms);
 $router->post('/settings/tickets/templates/{id}/reset', [TS::class, 'resetTemplate'], $ms);

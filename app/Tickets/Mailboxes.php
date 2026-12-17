@@ -336,6 +336,59 @@ final class Mailboxes
         return $done;
     }
 
+    /** Κατάσταση για την κάρτα: off | never | error | stale | ok */
+    public static function health(array $box): string
+    {
+        if (!(int) $box['active']) {
+            return 'off';
+        }
+        if ($box['last_error']) {
+            return 'error';
+        }
+        if (!$box['last_ok_at']) {
+            return 'never';
+        }
+        // καθυστέρηση: δεν έχει γίνει επιτυχής έλεγχος εδώ και 5 κύκλους (τουλάχιστον 15 λεπτά)
+        $late = max(15, (int) $box['poll_minutes'] * 5) * 60;
+        return strtotime((string) $box['last_ok_at']) < time() - $late ? 'stale' : 'ok';
+    }
+
+    /**
+     * Αριθμοί ανά mailbox: εισερχόμενα σήμερα / 7 ημέρες, πόσα αγνοήθηκαν, εξερχόμενα και αποτυχίες 7 ημερών.
+     * @return array<int, array{in_today: int, in_week: int, skipped_week: int, out_week: int, failed_week: int}>
+     */
+    public static function stats(int $tid): array
+    {
+        $out = [];
+        $today = date('Y-m-d 00:00:00');
+        $week = date('Y-m-d H:i:s', time() - 7 * 86400);
+        $blank = ['in_today' => 0, 'in_week' => 0, 'skipped_week' => 0, 'out_week' => 0, 'failed_week' => 0];
+        foreach (db()->all(
+            "SELECT s.mailbox_id, SUM(s.created_at >= ? AND s.result IN ('imported','appended')) AS in_today,
+                    SUM(s.result IN ('imported','appended')) AS in_week, SUM(s.result NOT IN ('imported','appended')) AS skipped_week
+             FROM ticket_mail_seen s JOIN ticket_mailboxes b ON b.id = s.mailbox_id AND b.tenant_id = ?
+             WHERE s.created_at >= ? GROUP BY s.mailbox_id",
+            [$today, $tid, $week]
+        ) as $r) {
+            $out[(int) $r['mailbox_id']] = ['in_today' => (int) $r['in_today'], 'in_week' => (int) $r['in_week'], 'skipped_week' => (int) $r['skipped_week']] + $blank;
+        }
+        foreach (db()->all(
+            "SELECT mailbox_id, SUM(mail_status = 'sent') AS out_week, SUM(mail_status = 'failed') AS failed_week
+             FROM ticket_messages WHERE tenant_id = ? AND mailbox_id IS NOT NULL AND mail_status IN ('sent','failed') AND created_at >= ? GROUP BY mailbox_id",
+            [$tid, $week]
+        ) as $r) {
+            $id = (int) $r['mailbox_id'];
+            $out[$id] = ['out_week' => (int) $r['out_week'], 'failed_week' => (int) $r['failed_week']] + ($out[$id] ?? $blank);
+        }
+        return $out;
+    }
+
+    /** Υπογραφή του mailbox (απλό κείμενο, όπως και οι υπογραφές τμημάτων / agents) */
+    public static function signature(?array $box): string
+    {
+        return $box ? trim((string) ($box['signature'] ?? '')) : '';
+    }
+
     /** Έλεγχος σύνδεσης (κουμπί «Δοκιμή»): επιστρέφει περιγραφή ή πετά σφάλμα */
     public static function test(array $box): string
     {

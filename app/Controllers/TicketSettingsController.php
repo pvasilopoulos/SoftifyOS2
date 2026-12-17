@@ -29,6 +29,7 @@ final class TicketSettingsController extends CrmController
         'lists'         => ['list', 'Καταστάσεις & λίστες', 'Καταστάσεις, προτεραιότητες, τύποι, κατηγορίες, αιτίες επίλυσης.'],
         'agents'        => ['user-check', 'Συνεργάτες', 'Διαθεσιμότητα, δεξιότητες, όριο ανοιχτών, βάρδιες, αναπληρωτές.'],
         'email'         => ['mail', 'Email & mailbox', 'Κοινόχρηστα mailbox ανά τμήμα, συγχρονισμός, αποστολείς, προστασία.'],
+        'maillog'       => ['activity', 'Αρχείο email', 'Όλα τα εισερχόμενα και εξερχόμενα email, κατάσταση, σφάλματα, επανάληψη αποστολής.'],
         'templates'     => ['file', 'Πρότυπα email', 'Αυτόματα email προς πελάτες: παραλαβή, εκτός ωραρίου, επίλυση, αξιολόγηση.'],
         'macros'        => ['message', 'Macros', 'Έτοιμες απαντήσεις με μεταβλητές και ενέργειες με ένα κλικ.'],
         'hours'         => ['clock', 'Ωράρια & SLA', 'Ωράρια εργασίας, αργίες, πολιτικές SLA και κλιμακώσεις.'],
@@ -41,7 +42,7 @@ final class TicketSettingsController extends CrmController
     ];
 
     /** Ενότητες που έχουν ήδη σελίδα (οι υπόλοιπες προστίθενται ανά φάση) */
-    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'templates', 'macros', 'hours', 'rules', 'fields', 'billing', 'ai', 'portal'];
+    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'maillog', 'templates', 'macros', 'hours', 'rules', 'fields', 'billing', 'ai', 'portal'];
 
     private function nav(string $active, array $data = []): array
     {
@@ -624,7 +625,7 @@ final class TicketSettingsController extends CrmController
         }
         $recent = db()->all('SELECT s.*, t.number FROM ticket_mail_seen s JOIN ticket_mailboxes b ON b.id = s.mailbox_id AND b.tenant_id = ? LEFT JOIN tickets t ON t.id = s.ticket_id ORDER BY s.created_at DESC LIMIT 25', [$tid]);
         view('tickets/settings/email', $this->nav('email', [
-            'title' => 'Email & mailbox', 'boxes' => $boxes, 'senders' => $senders, 'values' => $values, 'recent' => $recent,
+            'title' => 'Email & mailbox', 'boxes' => $boxes, 'senders' => $senders, 'values' => $values, 'recent' => $recent, 'stats' => Mailboxes::stats($tid),
             'msConfigured' => \App\Integrations\Microsoft::configured(), 'fake' => Mailboxes::fake(),
         ]));
     }
@@ -674,6 +675,10 @@ final class TicketSettingsController extends CrmController
             'provider'      => 'required|in:graph,imap',
             'poll_minutes'  => 'required|integer|between:1,1440',
             'after_import'  => 'required|in:read,keep',
+            'type_id'       => 'nullable|integer',
+            'priority_id'   => 'nullable|integer',
+            'signature'     => 'nullable|max:2000',
+            'auto_reply'    => 'required|in:default,off',
         ];
         if ($provider === 'imap') {
             $rules += [
@@ -695,6 +700,10 @@ final class TicketSettingsController extends CrmController
         $row = [
             'address' => $address, 'name' => $data['name'] ?: null,
             'department_id' => !empty($data['department_id']) && Lists::one('departments', (int) $data['department_id']) ? (int) $data['department_id'] : null,
+            'type_id' => !empty($data['type_id']) && Lists::one('types', (int) $data['type_id']) ? (int) $data['type_id'] : null,
+            'priority_id' => !empty($data['priority_id']) && Lists::one('priorities', (int) $data['priority_id']) ? (int) $data['priority_id'] : null,
+            // υπογραφή: απλό κείμενο (στην αποστολή γίνεται escape και αλλαγές γραμμής)
+            'signature' => trim(strip_tags((string) ($data['signature'] ?? ''))) ?: null, 'auto_reply' => $data['auto_reply'],
             'provider' => $provider, 'poll_minutes' => (int) $data['poll_minutes'], 'after_import' => $data['after_import'],
             'create_tickets' => input('create_tickets', '1') === '1' ? 1 : 0, 'active' => input('active', '1') === '1' ? 1 : 0, 'updated_at' => now(),
         ];
@@ -764,6 +773,12 @@ final class TicketSettingsController extends CrmController
                     [$in, $skip] = Mailboxes::poll($box);
                     return "Εισήχθησαν {$in} email" . ($skip ? ", αγνοήθηκαν {$skip} (αυτόματα, αποκλεισμένα ή διπλά)." : '.');
                 })(),
+                'toggle' => (static function () use ($box) {
+                    $on = (int) $box['active'] ? 0 : 1;
+                    db()->update('ticket_mailboxes', ['active' => $on, 'last_error' => $on ? $box['last_error'] : null, 'updated_at' => now()], 'id = ?', [$box['id']]);
+                    Audit::log('tickets.mailbox_updated', ($on ? 'Ενεργοποίηση' : 'Απενεργοποίηση') . " mailbox tickets {$box['address']}", null, null, ['mailbox_id' => (int) $box['id'], 'active' => $on]);
+                    return $on ? 'Το mailbox ενεργοποιήθηκε.' : 'Το mailbox απενεργοποιήθηκε: δεν ελέγχεται και οι απαντήσεις φεύγουν από το mailbox του τμήματος ή τις γενικές ρυθμίσεις.';
+                })(),
                 'delete' => (static function () use ($box) {
                     db()->query('DELETE FROM ticket_mail_seen WHERE mailbox_id = ?', [$box['id']]);
                     db()->query('DELETE FROM ticket_mailboxes WHERE id = ?', [$box['id']]);
@@ -777,6 +792,101 @@ final class TicketSettingsController extends CrmController
         } catch (Throwable $e) {
             json(['error' => $e->getMessage()], 422);
         }
+    }
+
+    // ================================================================== αρχείο email
+
+    public const LOG_IN = ['imported' => ['Νέο ticket', '#10b981'], 'appended' => ['Απάντηση σε ticket', '#3b82f6'], 'duplicate' => ['Διπλό', '#94a3b8'],
+        'blocked' => ['Αποκλεισμένος', '#ef4444'], 'auto' => ['Αυτόματο email', '#94a3b8'], 'bounce' => ['Επιστροφή (bounce)', '#f59e0b'], 'loop' => ['Βρόχος', '#f59e0b'],
+        'limit' => ['Όριο αποστολέα', '#f59e0b'], 'rejected' => ['Απορρίφθηκε', '#ef4444'], 'error' => ['Σφάλμα', '#ef4444']];
+    public const LOG_OUT = ['sent' => ['Στάλθηκε', '#10b981'], 'failed' => ['Απέτυχε', '#ef4444'], 'scheduled' => ['Προγραμματισμένο', '#3b82f6'], 'cancelled' => ['Ακυρώθηκε', '#94a3b8']];
+
+    /** Όλα τα εισερχόμενα (ticket_mail_seen) και εξερχόμενα (ticket_messages) με φίλτρα */
+    public function mailLog(): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        $f = [
+            'dir' => in_array(input('dir'), ['in', 'out'], true) ? (string) input('dir') : '',
+            'status' => (string) input('status', ''), 'box' => (int) input('box', 0), 'q' => trim((string) input('q', '')),
+            'from' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) input('from')) ? (string) input('from') : '',
+            'to' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) input('to')) ? (string) input('to') : '',
+        ];
+        $page = max(1, (int) input('page', 1));
+        $per = 50;
+        $parts = [];
+        $params = [];
+        if ($f['dir'] !== 'out' && ($f['status'] === '' || isset(self::LOG_IN[$f['status']]))) {
+            $w = ['b.tenant_id = ?'];
+            $p = [$tid];
+            if ($f['status'] !== '') { $w[] = 's.result = ?'; $p[] = $f['status']; }
+            if ($f['box']) { $w[] = 's.mailbox_id = ?'; $p[] = $f['box']; }
+            if ($f['q'] !== '') { $w[] = '(s.from_email LIKE ? OR s.subject LIKE ? OR t.number = ?)'; array_push($p, '%' . $f['q'] . '%', '%' . $f['q'] . '%', $f['q']); }
+            if ($f['from'] !== '') { $w[] = 's.created_at >= ?'; $p[] = $f['from'] . ' 00:00:00'; }
+            if ($f['to'] !== '') { $w[] = 's.created_at <= ?'; $p[] = $f['to'] . ' 23:59:59'; }
+            $parts[] = "SELECT 'in' AS dir, s.created_at AS at, s.mailbox_id, b.address AS box, s.from_email AS address, s.subject, s.result AS status, s.detail,
+                    s.ticket_id, t.number, NULL AS msg_id, s.message_id FROM ticket_mail_seen s JOIN ticket_mailboxes b ON b.id = s.mailbox_id
+                    LEFT JOIN tickets t ON t.id = s.ticket_id WHERE " . implode(' AND ', $w);
+            $params = array_merge($params, $p);
+        }
+        if ($f['dir'] !== 'in' && ($f['status'] === '' || isset(self::LOG_OUT[$f['status']]))) {
+            $w = ['m.tenant_id = ?', 'm.mail_status IS NOT NULL', 'm.deleted_at IS NULL'];
+            $p = [$tid];
+            if ($f['status'] !== '') { $w[] = 'm.mail_status = ?'; $p[] = $f['status']; }
+            if ($f['box']) { $w[] = 'm.mailbox_id = ?'; $p[] = $f['box']; }
+            if ($f['q'] !== '') { $w[] = '(m.to_list LIKE ? OR m.subject LIKE ? OR t.subject LIKE ? OR t.number = ?)'; array_push($p, '%' . $f['q'] . '%', '%' . $f['q'] . '%', '%' . $f['q'] . '%', $f['q']); }
+            if ($f['from'] !== '') { $w[] = 'm.created_at >= ?'; $p[] = $f['from'] . ' 00:00:00'; }
+            if ($f['to'] !== '') { $w[] = 'm.created_at <= ?'; $p[] = $f['to'] . ' 23:59:59'; }
+            $parts[] = "SELECT 'out' AS dir, COALESCE(m.sent_at, m.scheduled_at, m.created_at) AS at, m.mailbox_id, b.address AS box, m.to_list AS address,
+                    COALESCE(m.subject, t.subject) AS subject, m.mail_status AS status, m.mail_error AS detail, m.ticket_id, t.number, m.id AS msg_id, m.message_id
+                    FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id AND t.deleted_at IS NULL LEFT JOIN ticket_mailboxes b ON b.id = m.mailbox_id
+                    WHERE " . implode(' AND ', $w);
+            $params = array_merge($params, $p);
+        }
+        $rows = [];
+        $total = 0;
+        if ($parts) {
+            $sql = implode(' UNION ALL ', $parts);
+            $total = (int) db()->value("SELECT COUNT(*) FROM ($sql) x", $params);
+            $rows = db()->all("SELECT * FROM ($sql) x ORDER BY at DESC LIMIT " . $per . ' OFFSET ' . (($page - 1) * $per), $params);
+        }
+        $week = date('Y-m-d H:i:s', time() - 7 * 86400);
+        $summary = [
+            'in' => (int) db()->value("SELECT COUNT(*) FROM ticket_mail_seen s JOIN ticket_mailboxes b ON b.id = s.mailbox_id AND b.tenant_id = ? WHERE s.created_at >= ? AND s.result IN ('imported','appended')", [$tid, $week]),
+            'skipped' => (int) db()->value("SELECT COUNT(*) FROM ticket_mail_seen s JOIN ticket_mailboxes b ON b.id = s.mailbox_id AND b.tenant_id = ? WHERE s.created_at >= ? AND s.result NOT IN ('imported','appended')", [$tid, $week]),
+            'out' => (int) db()->value("SELECT COUNT(*) FROM ticket_messages WHERE tenant_id = ? AND mail_status = 'sent' AND created_at >= ?", [$tid, $week]),
+            'failed' => (int) db()->value("SELECT COUNT(*) FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id AND t.deleted_at IS NULL WHERE m.tenant_id = ? AND m.mail_status = 'failed' AND m.deleted_at IS NULL", [$tid]),
+        ];
+        view('tickets/settings/maillog', $this->nav('maillog', [
+            'title' => 'Αρχείο email', 'rows' => $rows, 'total' => $total, 'page' => $page, 'per' => $per, 'filters' => $f, 'summary' => $summary,
+            'boxes' => db()->all('SELECT id, address FROM ticket_mailboxes WHERE tenant_id = ? ORDER BY address', [$tid]),
+        ]));
+    }
+
+    /** Επανάληψη αποστολής για επιλεγμένα (ή όλα τα) αποτυχημένα εξερχόμενα, έως 25 τη φορά */
+    public function retryMail(): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        $ids = array_slice(array_filter(array_map('intval', (array) input('ids', []))), 0, 25);
+        $sql = "SELECT m.* FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id AND t.deleted_at IS NULL
+                WHERE m.tenant_id = ? AND m.mail_status = 'failed' AND m.kind IN ('reply','forward','system') AND m.deleted_at IS NULL";
+        $rows = $ids
+            ? db()->all($sql . ' AND m.id IN (' . implode(',', $ids) . ') ORDER BY m.id', [$tid])
+            : (input('all') === '1' ? db()->all($sql . ' ORDER BY m.id DESC LIMIT 25', [$tid]) : []);
+        $ok = 0;
+        $fail = 0;
+        foreach ($rows as $m) {
+            $t = db()->first('SELECT * FROM tickets WHERE id = ?', [$m['ticket_id']]);
+            if ($t && \App\Tickets\Outbound::deliver($t, $m)) {
+                $ok++;
+            } else {
+                $fail++;
+            }
+        }
+        Audit::log('tickets.mail_retry', "Επανάληψη αποστολής email tickets: {$ok} στάλθηκαν, {$fail} απέτυχαν", null, null, ['messages' => array_column($rows, 'id')]);
+        Session::toast($fail ? 'error' : 'success', $rows ? "Στάλθηκαν {$ok}" . ($fail ? ", απέτυχαν ξανά {$fail} (δείτε το σφάλμα)." : '.') : 'Δεν επιλέχθηκε κανένα αποτυχημένο email.');
+        back();
     }
 
     public function saveSender(): void

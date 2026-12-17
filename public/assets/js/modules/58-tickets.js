@@ -780,6 +780,40 @@
             }
         });
 
+        // ------------------------------------------------------------ αποστολή με κατάσταση / προεπισκόπηση
+        $$('[data-tk-send-as]', form).forEach((b) => b.addEventListener('click', () => {
+            const sel = form.querySelector('select[name="status_id"]');
+            if (sel) sel.value = b.dataset.tkSendAs;
+            form.requestSubmit($('[data-tk-send]', form));
+        }));
+        $('[data-tk-preview]', form)?.addEventListener('click', async () => {
+            const html = editor.get();
+            if (kindInput.value === 'note') { toast('Οι εσωτερικές σημειώσεις δεν στέλνονται με email.', 'info'); return; }
+            if (!html) { toast('Γράψτε πρώτα το μήνυμα.', 'error'); editor.focus(); return; }
+            const val = (n) => form.querySelector(`[name="${n}"]`)?.value || '';
+            try {
+                const r = await post('/preview', { body: html, kind: kindInput.value, to: val('to'), cc: val('cc'), bcc: val('bcc') });
+                const dlg = document.createElement('dialog');
+                dlg.className = 'tk-dialog tk-preview';
+                dlg.innerHTML = `<header><h3>Προεπισκόπηση email</h3><button type="button" class="btn-icon" data-close aria-label="Κλείσιμο">✕</button></header>
+                    <dl class="tk-preview-meta"></dl><iframe sandbox title="Σώμα email"></iframe>
+                    <footer><span class="muted small">Τα συνημμένα του συντάκτη επισυνάπτονται κατά την αποστολή.</span><span class="spacer"></span><button type="button" class="btn btn-ghost" data-close>Κλείσιμο</button></footer>`;
+                const meta = $('.tk-preview-meta', dlg);
+                [['Από', r.from], ['Μέσω', r.via], ['Προς', r.to], ['Κοιν.', r.cc], ['Κρυφή κοιν.', r.bcc], ['Θέμα', r.subject]].forEach(([k, v]) => {
+                    if (!v) return;
+                    const dt = document.createElement('dt'); dt.textContent = k;
+                    const dd = document.createElement('dd'); dd.textContent = v;
+                    meta.append(dt, dd);
+                });
+                // το σώμα σε iframe χωρίς scripts (sandbox): εμφανίζεται όπως σε πρόγραμμα email
+                $('iframe', dlg).srcdoc = `<!doctype html><meta charset="utf-8"><body style="margin:16px;background:#fff">${r.html}</body>`;
+                document.body.append(dlg);
+                $$('[data-close]', dlg).forEach((c) => c.addEventListener('click', () => dlg.close()));
+                dlg.addEventListener('close', () => dlg.remove());
+                dlg.showModal();
+            } catch (err) { toast(err.message, 'error'); }
+        });
+
         // ------------------------------------------------------------ παρουσία (ανίχνευση σύγκρουσης)
         let typing = false;
         let typingT;
@@ -838,19 +872,49 @@
         sync();
     });
 
+    // Headers εισερχόμενου email (κείμενο, χωρίς HTML)
+    $$('[data-tk-headers]').forEach((b) => b.addEventListener('click', async () => {
+        try {
+            const r = await api(`${APP.base || ''}/tickets/messages/${b.dataset.tkHeaders}/headers`);
+            const dlg = document.createElement('dialog');
+            dlg.className = 'tk-dialog tk-headers';
+            dlg.innerHTML = `<header><h3>Headers email</h3><button type="button" class="btn-icon" data-close aria-label="Κλείσιμο">✕</button></header>
+                <p class="muted small"></p><pre></pre>
+                <footer><button type="button" class="btn btn-ghost" data-copy>Αντιγραφή</button><span class="spacer"></span><button type="button" class="btn btn-ghost" data-close>Κλείσιμο</button></footer>`;
+            $('p', dlg).textContent = [r.mailbox && `Mailbox: ${r.mailbox}`, r.message_id && `Message-ID: ${r.message_id}`].filter(Boolean).join(' · ');
+            $('pre', dlg).textContent = r.headers || '(δεν αποθηκεύτηκαν headers)';
+            $('[data-copy]', dlg).addEventListener('click', async () => { try { await navigator.clipboard.writeText(r.headers); toast('Αντιγράφηκε.', 'success'); } catch { toast('Δεν ήταν δυνατή η αντιγραφή.', 'error'); } });
+            document.body.append(dlg);
+            $$('[data-close]', dlg).forEach((c) => c.addEventListener('click', () => dlg.close()));
+            dlg.addEventListener('close', () => dlg.remove());
+            dlg.showModal();
+        } catch (err) { toast(err.message, 'error'); }
+    }));
+
+    // Αρχείο email: επιλογή αποτυχημένων για επανάληψη
+    $$('[data-tk-log]').forEach((f) => {
+        const boxes = () => $$('input[name="ids[]"]', f);
+        const btn = $('[data-tk-log-retry]', f);
+        const sync = () => { if (btn) btn.disabled = !boxes().some((c) => c.checked); };
+        $('[data-tk-log-all]', f)?.addEventListener('change', (e) => { boxes().forEach((c) => { c.checked = e.target.checked; }); sync(); });
+        boxes().forEach((c) => c.addEventListener('change', sync));
+    });
+
     // Ενέργειες mailbox: δοκιμή, έλεγχος, αφαίρεση
-    $$('[data-tks-box]').forEach((b) => b.addEventListener('click', async () => {
+    $$('[data-tks-box]').forEach((b) => b.addEventListener(b.type === 'checkbox' ? 'change' : 'click', async () => {
         if (b.dataset.ask && !(await ask(b.dataset.ask))) return;
+        const isSwitch = b.type === 'checkbox';
         const old = b.innerHTML;
         b.disabled = true;
-        b.textContent = '…';
+        if (!isSwitch) b.textContent = '…';
         try {
             const r = await api(`${APP.base || ''}/settings/tickets/email/mailboxes/${b.dataset.tksBox}/action`, { method: 'POST', body: { action: b.dataset.action } });
             toast(r.message, 'success');
             if (b.dataset.action !== 'test') setTimeout(() => location.reload(), 900);
         } catch (err) {
             toast(err.message, 'error');
-        } finally { b.disabled = false; b.innerHTML = old; }
+            if (isSwitch) b.checked = !b.checked;
+        } finally { b.disabled = false; if (!isSwitch) b.innerHTML = old; }
     }));
 
     // Ταξινόμηση με σύρσιμο (γραμμές πίνακα ή λίστας)
