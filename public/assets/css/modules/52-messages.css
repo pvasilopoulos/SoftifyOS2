@@ -182,3 +182,92 @@
     .msg-tools { right: 8px; }
     .msg-img img { max-width: 100%; }
 }
+
+/* ------------------------------------------------------------------ Φάση 2: νήματα, αναφορές, αναζήτηση, SoftiAI */
+
+/* Συντομεύσεις στην πλαϊνή στήλη */
+.msg-shortcuts { display: flex; flex-direction: column; gap: 2px; padding: 0 8px 8px; }
+.msg-shortcut { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 500; text-align: left; cursor: pointer; }
+.msg-shortcut:hover { background: var(--surface-3); }
+.msg-shortcut .msg-count { margin-left: auto; }
+.msg-shortcut .msg-count[hidden] { display: none; }
+.msg-shortcut-ic { width: 24px; height: 24px; border-radius: 7px; display: inline-grid; place-items: center; background: var(--primary-soft); color: var(--primary); font-weight: 700; font-size: 13px; flex-shrink: 0; }
+.msg-count-at { background: var(--danger); margin-right: 4px; }
+
+/* @αναφορές */
+.msg-mention { display: inline-block; padding: 0 4px; border-radius: 5px; background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.msg-mention.me { background: #fde68a; color: #92400e; }
+[data-theme="dark"] .msg-mention.me { background: rgba(251,191,36,.22); color: #fcd34d; }
+.msg.mention-me { background: rgba(251,191,36,.08); box-shadow: inset 3px 0 0 #f59e0b; }
+.msg-mention-pop { position: fixed; z-index: 1000; max-height: 280px; overflow-y: auto; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-lg); }
+.msg-mention-pop button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 7px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.msg-mention-pop button > span:not(.msg-av) { display: flex; flex-direction: column; min-width: 0; font-size: 13px; }
+.msg-mention-pop button small { font-size: 11.5px; }
+.msg-mention-pop button.active, .msg-mention-pop button:hover { background: var(--primary-soft); }
+
+/* Σύνοψη νήματος κάτω από το μήνυμα */
+.msg-thread-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; padding: 4px 10px 4px 4px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.msg-thread-link strong { color: var(--primary); font-weight: 600; }
+.msg-thread-link:hover { border-color: var(--border); background: var(--surface); }
+.msg-thread-go { display: none; color: var(--muted); }
+.msg-thread-link:hover .msg-thread-go { display: inline; }
+.msg-thread-avs { display: inline-flex; }
+.msg-thread-avs .msg-av + .msg-av { margin-left: -6px; }
+.msg-av-xs { width: 22px; height: 22px; font-size: 9.5px; border: 2px solid var(--surface); }
+
+/* Πάνελ: τίτλος και ενέργειες */
+.msg-panel-title { display: flex; flex-direction: column; font-size: 15px; font-weight: 700; line-height: 1.25; }
+.msg-panel-title small { font-size: 12px; font-weight: 500; }
+.msg-panel-head-actions { display: flex; align-items: center; gap: 4px; }
+
+/* Νήμα: λίστα με κύλιση και πεδίο απάντησης κάτω */
+.msg-app.has-panel:has(.msg-panel.is-thread) { grid-template-columns: 300px minmax(0, 1fr) 380px; }
+.msg-panel.is-thread { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.msg-panel.is-thread .msg-panel-head { padding: 12px 14px 10px; border-bottom: 1px solid var(--border); }
+.msg-th-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 0; }
+.msg-th-scroll .msg { padding-left: 14px; padding-right: 14px; }
+.msg-th-scroll .msg-tools { right: 10px; }
+.msg-th-sep { display: flex; align-items: center; gap: 10px; margin: 8px 14px; font-size: 12px; color: var(--muted); }
+.msg-th-sep::after { content: ""; flex: 1; border-top: 1px solid var(--border); }
+.msg-th-composer { display: flex; align-items: flex-end; gap: 8px; padding: 10px 14px 12px; border-top: 1px solid var(--border); }
+.msg-th-composer textarea { flex: 1; resize: none; min-height: 38px; max-height: 160px; line-height: 1.4; padding-top: 8px; }
+
+/* Αναφορές, νήματα και αποτελέσματα αναζήτησης */
+.msg-actrow { display: flex; gap: 10px; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); cursor: pointer; font-size: 13px; }
+.msg-actrow:hover, .msg-actrow:focus-visible { border-color: var(--primary); outline: none; }
+.msg-actrow.unread { border-color: var(--primary); background: var(--primary-soft); }
+.msg-actrow-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.msg-actrow-top { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; min-width: 0; }
+.msg-actrow-top strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-actrow-top .muted { order: 3; flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.msg-actrow-top time { margin-left: auto; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.msg-actrow-text { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.msg-actrow-text .msg-code { max-height: 3.2em; overflow: hidden; }
+.msg-actrow-note { font-size: 12px; color: var(--muted); }
+.msg-s-form { border-top: 0; padding-top: 2px; }
+.msg-s-form .msg-search { margin: 0; }
+.msg-s-results { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
+
+/* SoftiAI */
+.msg-ai-btn { gap: 6px; color: var(--primary); }
+.msg-ai-loading { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; padding: 10px 0; }
+.msg-ai-scope { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.msg-chipbtn { padding: 4px 10px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.msg-chipbtn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.msg-ai-summary { margin: 4px 0 0; line-height: 1.55; }
+.msg-ai-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; line-height: 1.45; }
+.msg-ai-note { margin-top: 6px; }
+
+/* Εργασία από μήνυμα */
+.msg-task-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+@media (max-width: 1100px) {
+    .msg-app.has-panel:has(.msg-panel.is-thread) { grid-template-columns: 260px minmax(0, 1fr); }
+    .msg-panel.is-thread { width: min(400px, 94%); }
+}
+@media (max-width: 760px) {
+    .msg-app.has-panel:has(.msg-panel.is-thread) { grid-template-columns: minmax(0, 1fr); }
+    .msg-panel, .msg-panel.is-thread { width: 100%; }
+    .msg-ai-btn span { display: none; }
+    .msg-task-grid { grid-template-columns: 1fr; }
+}

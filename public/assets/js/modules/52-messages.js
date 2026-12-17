@@ -35,11 +35,11 @@
             o.start(); o.stop(audioCtx.currentTime + 0.26);
         } catch (e) { /* χωρίς ήχο */ }
     }
-    function browserNotify(title, body, channel) {
+    function browserNotify(title, body, channel, messageId) {
         if (!('Notification' in window) || Notification.permission !== 'granted') return;
         try {
-            var n = new Notification(title, { body: body, tag: 'softify-msg-' + channel, silent: true });
-            n.onclick = function () { window.focus(); location.href = U('/messages?c=' + channel); n.close(); };
+            var n = new Notification(title, { body: body, tag: 'softify-msg-' + (channel || 'activity'), silent: true });
+            n.onclick = function () { window.focus(); location.href = U(messageId ? '/messages?m=' + messageId : channel ? '/messages?c=' + channel : '/messages'); n.close(); };
         } catch (e) { /* ορισμένοι browsers δεν επιτρέπουν Notification εκτός service worker */ }
     }
 
@@ -75,7 +75,7 @@
                     notified = Math.max.apply(null, fresh.map(function (m) { return m.id; }).concat([notified]));
                     localStorage.setItem(LS_NOTIFIED, String(notified));
                     beep();
-                    browserNotify(fresh[0].title, fresh[0].text, fresh[0].channel);
+                    browserNotify(fresh[0].title, fresh[0].text, fresh[0].channel, fresh[0].id);
                 }
             }).catch(function () { /* σιωπηλά: θα ξαναδοκιμάσει */ });
         }
@@ -85,12 +85,17 @@
     }
 
     // ------------------------------------------------------------------ μορφοποίηση μηνυμάτων (ασφαλές υποσύνολο markdown)
-    function format(src) {
+    var ME = 0;
+    function format(src, names) {
         var blocks = [];
         var s = esc(src || '');
         s = s.replace(/```(?:[a-z0-9]*\n)?([\s\S]*?)```/g, function (_, code) { blocks.push('<pre class="msg-code">' + code.replace(/^\n|\n$/g, '') + '</pre>'); return '\u0000' + (blocks.length - 1) + '\u0000'; });
         var inl = [];
         s = s.replace(/`([^`\n]+)`/g, function (_, c) { inl.push('<code>' + c + '</code>'); return '\u0001' + (inl.length - 1) + '\u0001'; });
+        s = s.replace(/&lt;@(\d+)&gt;/g, function (_, id) {
+            inl.push('<span class="msg-mention' + (+id === ME ? ' me' : '') + '">@' + esc((names && names[id]) || 'χρήστης') + '</span>');
+            return '\u0001' + (inl.length - 1) + '\u0001';
+        });
         s = s.replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, function (_, pre, url) {
             // Ο σύνδεσμος φυλάγεται ώστε η μορφοποίηση (_ * ~) να μην αλλάζει τη διεύθυνση
             inl.push('<a href="' + url + '" target="_blank" rel="noopener noreferrer nofollow">' + url + '</a>');
@@ -133,6 +138,7 @@
     // ------------------------------------------------------------------ σελίδα μηνυμάτων
     function startApp(root) {
         var boot = JSON.parse(root.querySelector('[data-msg-boot]').textContent);
+        ME = boot.me.id;
         var $ = function (s) { return root.querySelector(s); };
         var list = $('[data-msg-list]'), conv = $('[data-msg-conv]'), placeholder = $('[data-msg-placeholder]');
         var stream = $('[data-msg-stream]'), scroller = $('[data-msg-scroll]'), input = $('[data-msg-input]');
@@ -141,12 +147,13 @@
             channels: [], current: null, messages: {}, order: [], after: 0, since: null, more: false,
             reads: [], editing: null, pending: [], filter: '', polling: null, busy: false, lastTyping: 0, people: null, panel: null,
             notified: parseInt(localStorage.getItem(LS_NOTIFIED) || '0', 10) || 0, first: true,
+            thread: null, members: null, activity: { threads: 0, mentions: 0 },
         };
 
         // ---------------- λίστα συνομιλιών
         function renderList() {
-            var f = state.filter.toLowerCase();
-            var items = state.channels.filter(function (c) { return !f || c.name.toLowerCase().indexOf(f) >= 0; });
+            var f = fold(state.filter);
+            var items = state.channels.filter(function (c) { return !f || fold(c.name).indexOf(f) >= 0; });
             var groups = [
                 ['channel', 'Κανάλια', items.filter(function (c) { return c.type === 'channel' && !c.archived; })],
                 ['group', 'Ομαδικές συνομιλίες', items.filter(function (c) { return c.type === 'group' && !c.archived; })],
@@ -169,6 +176,7 @@
                 + '<span class="msg-item-body"><span class="msg-item-top"><span class="msg-item-name">' + esc(c.name || 'Ομαδική συνομιλία') + '</span>'
                 + '<span class="msg-item-time">' + esc(listTime(c.last_at)) + '</span></span>'
                 + '<span class="msg-item-last">' + (c.muted ? '🔕 ' : '') + esc(c.last || c.topic || '') + '</span></span>'
+                + (c.mentions ? '<span class="msg-count msg-count-at" title="Σας ανέφεραν">@</span>' : '')
                 + (c.unread ? '<span class="msg-count">' + (c.unread > 99 ? '99+' : c.unread) + '</span>' : '')
                 + '</button>';
         }
@@ -184,10 +192,10 @@
 
         // ---------------- άνοιγμα συνομιλίας
         function chan() { return state.channels.find(function (c) { return c.id === state.current; }) || null; }
-        function open(id, keepView) {
-            if (!id) return;
+        function open(id, keepView, around, keepPanel) {
+            if (!id) return Promise.resolve();
             cancelEdit();
-            state.current = id; state.messages = {}; state.order = []; state.after = 0; state.since = null; state.reads = []; state.pending = [];
+            state.current = id; state.messages = {}; state.order = []; state.after = 0; state.since = null; state.reads = []; state.pending = []; state.members = null;
             renderFiles();
             history.replaceState(null, '', U('/messages?c=' + id));
             placeholder.hidden = true; conv.hidden = false;
@@ -195,15 +203,15 @@
             stream.innerHTML = '<div class="msg-empty muted">Φόρτωση…</div>';
             renderHead();
             renderList();
-            closePanel();
-            api('/messages/' + id + '/history').then(function (res) {
+            if (!keepPanel) closePanel();
+            return api('/messages/' + id + '/history' + (around ? '?around=' + around : '')).then(function (res) {
                 if (state.current !== id) return;
                 stream.innerHTML = '';
                 state.more = res.more;
                 merge(res.messages);
                 renderStream(true);
                 poll();
-                input.focus();
+                if (!around) input.focus();
             }).catch(function (err) {
                 stream.innerHTML = '<div class="msg-empty muted">' + esc(err.message) + '</div>';
             });
@@ -262,8 +270,8 @@
             if (c && c.type === 'dm') return '<div class="msg-read">✓✓ Διαβάστηκε</div>';
             return '<div class="msg-read">✓✓ Διαβάστηκε από ' + readers.length + (state.reads.length ? '/' + state.reads.length : '') + '</div>';
         }
-        function msgHtml(m, grouped, d, read) {
-            var body = m.deleted ? '<span class="msg-deleted">Το μήνυμα διαγράφηκε</span>' : format(m.body);
+        function msgHtml(m, grouped, d, read, inThread) {
+            var body = m.deleted ? '<span class="msg-deleted">Το μήνυμα διαγράφηκε</span>' : format(m.body, m.names);
             var atts = (m.attachments || []).map(function (a) {
                 return a.image
                     ? '<a class="msg-img" href="' + esc(a.url) + '" target="_blank" rel="noopener"><img src="' + esc(a.view) + '" alt="' + esc(a.name) + '" loading="lazy"></a>'
@@ -274,17 +282,24 @@
             }).join('');
             var tools = m.deleted ? '' : '<div class="msg-tools">'
                 + '<button type="button" data-act="react-pick" title="Αντίδραση" aria-label="Αντίδραση">🙂</button>'
-                + '<button type="button" data-act="pin" title="' + (m.pinned ? 'Ξεκαρφίτσωμα' : 'Καρφίτσωμα') + '" aria-label="Καρφίτσωμα">📌</button>'
+                + (!inThread && !m.parent_id ? '<button type="button" data-act="thread" title="Απάντηση σε νήμα" aria-label="Απάντηση σε νήμα">💬</button>' : '')
+                + (m.parent_id ? '' : '<button type="button" data-act="pin" title="' + (m.pinned ? 'Ξεκαρφίτσωμα' : 'Καρφίτσωμα') + '" aria-label="Καρφίτσωμα">📌</button>')
+                + (boot.task ? '<button type="button" data-act="task" title="Δημιουργία εργασίας" aria-label="Δημιουργία εργασίας">✅</button>' : '')
                 + (m.mine ? '<button type="button" data-act="edit" title="Επεξεργασία" aria-label="Επεξεργασία">✏️</button>' : '')
                 + (m.mine || canManage() ? '<button type="button" data-act="delete" title="Διαγραφή" aria-label="Διαγραφή">🗑️</button>' : '')
                 + '</div>';
-            return '<div class="msg' + (grouped ? ' grouped' : '') + (m.mine ? ' mine' : '') + (m.pinned ? ' pinned' : '') + '" data-id="' + m.id + '">'
+            var thread = !inThread && m.reply_count ? '<button type="button" class="msg-thread-link" data-act="thread">'
+                + '<span class="msg-thread-avs">' + (m.repliers || []).map(function (p) { return avatar(p, 'msg-av-xs'); }).join('') + '</span>'
+                + '<strong>' + m.reply_count + (m.reply_count === 1 ? ' απάντηση' : ' απαντήσεις') + '</strong>'
+                + (m.last_reply ? '<span class="muted">' + esc(listTime(m.last_reply)) + '</span>' : '') + '<span class="msg-thread-go">Προβολή νήματος ›</span></button>' : '';
+            return '<div class="msg' + (grouped ? ' grouped' : '') + (m.mine ? ' mine' : '') + (m.pinned ? ' pinned' : '') + (m.mentions_me ? ' mention-me' : '') + '" data-id="' + m.id + '">'
                 + (grouped ? '<span class="msg-gutter"><time>' + TIME.format(d) + '</time></span>' : avatar(m.user ? Object.assign({}, m.user, { presence: null }) : null))
                 + '<div class="msg-content">'
                 + (grouped ? '' : '<div class="msg-meta"><strong>' + esc(m.user ? m.user.name : 'Σύστημα') + '</strong><time title="' + esc(d.toLocaleString('el-GR')) + '">' + TIME.format(d) + '</time>' + (m.pinned ? '<span class="msg-pin-tag">📌 καρφιτσωμένο</span>' : '') + '</div>')
                 + '<div class="msg-body">' + body + (m.edited && !m.deleted ? ' <span class="msg-edited">(επεξεργάστηκε)</span>' : '') + '</div>'
                 + (atts ? '<div class="msg-atts">' + atts + '</div>' : '')
                 + (reacts ? '<div class="msg-reacts">' + reacts + '</div>' : '')
+                + thread
                 + read
                 + '</div>' + tools + '</div>';
         }
@@ -304,16 +319,21 @@
         });
 
         // ---------------- ενέργειες σε μήνυμα
-        stream.addEventListener('click', function (e) {
+        stream.addEventListener('click', function (e) { msgClick(e, function (id) { return state.messages[id]; }, false); });
+        function msgClick(e, get, inThread) {
             var row = e.target.closest('.msg[data-id]');
-            if (!row) return;
+            if (!row) return false;
             var id = parseInt(row.dataset.id, 10);
-            var m = state.messages[id];
+            var m = get(id);
+            if (!m) return false;
             var r = e.target.closest('[data-react]');
-            if (r) { react(id, r.dataset.react); return; }
+            if (r) { react(id, r.dataset.react); return true; }
             var a = e.target.closest('[data-act]');
-            if (!a) return;
+            if (!a) return false;
             if (a.dataset.act === 'react-pick') emojiPicker(a, function (emo) { react(id, emo); }, true);
+            else if (a.dataset.act === 'thread') openThread(id);
+            else if (a.dataset.act === 'task') taskModal(m);
+            else if (a.dataset.act === 'edit' && inThread) editModal(m);
             else if (a.dataset.act === 'pin') api('/messages/msg/' + id + '/pin', { method: 'POST', json: {} }).then(function (res) { toast(res.pinned ? 'Καρφιτσώθηκε.' : 'Ξεκαρφιτσώθηκε.', 'success'); poll(); }).catch(function (err) { toast(err.message); });
             else if (a.dataset.act === 'edit') startEdit(m);
             else if (a.dataset.act === 'delete') {
@@ -322,7 +342,8 @@
                     api('/messages/msg/' + id + '/delete', { method: 'POST', json: {} }).then(poll).catch(function (err) { toast(err.message); });
                 });
             }
-        });
+            return true;
+        }
         function react(id, emoji) {
             api('/messages/msg/' + id + '/react', { method: 'POST', json: { emoji: emoji } }).then(poll).catch(function (err) { toast(err.message); });
         }
@@ -359,7 +380,100 @@
             }, false);
         });
 
+        // ---------------- @αναφορές: αυτόματη συμπλήρωση στο πεδίο, αποθήκευση ως <@id>
+        function membersOfCurrent() {
+            var ch = state.current;
+            if (state.members && state.members.channel === ch) return Promise.resolve(state.members.list);
+            return api('/messages/' + ch + '/info').then(function (r) { state.members = { channel: ch, list: r.members }; return r.members; });
+        }
+        // Σύγκριση χωρίς τόνους και κεφαλαία (Βήτα = βητα)
+        function fold(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+        function mentionize(ta) {
+            ta._map = {};
+            var pop = null, items = [], sel = 0, start = -1, seq = 0;
+            function close() { if (pop) { pop.remove(); pop = null; } start = -1; }
+            function draw() {
+                if (!pop) {
+                    pop = document.createElement('div');
+                    pop.className = 'msg-mention-pop';
+                    pop.setAttribute('role', 'listbox');
+                    document.body.appendChild(pop);
+                    pop.addEventListener('mousedown', function (e) {
+                        var b = e.target.closest('[data-i]');
+                        if (b) { e.preventDefault(); pick(parseInt(b.dataset.i, 10)); }
+                    });
+                }
+                pop.innerHTML = items.map(function (p, i) {
+                    return '<button type="button" role="option" data-i="' + i + '"' + (i === sel ? ' class="active" aria-selected="true"' : '') + '>' + avatar(p, 'msg-av-sm') + '<span><strong>' + esc(p.name) + '</strong><small class="muted">' + esc(p.title || PRESENCE[p.presence] || '') + '</small></span></button>';
+                }).join('');
+                var r = ta.getBoundingClientRect();
+                pop.style.left = Math.max(8, r.left) + 'px';
+                pop.style.width = Math.min(320, Math.max(220, r.width)) + 'px';
+                pop.style.top = Math.max(8, r.top - pop.offsetHeight - 6) + 'px';
+            }
+            function pick(i) {
+                var p = items[i];
+                if (!p || start < 0) return close();
+                ta._map[p.name] = p.id;
+                var pos = ta.selectionStart;
+                ta.value = ta.value.slice(0, start) + '@' + p.name + ' ' + ta.value.slice(pos);
+                var caret = start + p.name.length + 2;
+                close();
+                ta.focus();
+                ta.selectionStart = ta.selectionEnd = caret;
+                ta.dispatchEvent(new Event('input'));
+            }
+            ta.addEventListener('input', function () {
+                var pos = ta.selectionStart;
+                var m = ta.value.slice(0, pos).match(/(^|\s)@([^\s@]{0,30})$/);
+                if (!m || !state.current) return close();
+                start = pos - m[2].length - 1;
+                var q = fold(m[2]), my = ++seq;
+                membersOfCurrent().then(function (list) {
+                    if (my !== seq || start < 0) return;
+                    items = list.filter(function (p) {
+                        var n = fold(p.name);
+                        return p.id !== boot.me.id && n.split(/\s+/).concat([n]).some(function (w) { return w.indexOf(q) === 0; });
+                    }).slice(0, 8);
+                    if (!items.length) return close();
+                    sel = 0;
+                    draw();
+                }).catch(close);
+            });
+            // Πριν από τον χειρισμό του Enter για αποστολή (capture στο ίδιο στοιχείο)
+            ta.addEventListener('keydown', function (e) {
+                if (!pop) return;
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                    e.preventDefault(); e.stopImmediatePropagation();
+                    sel = (sel + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length;
+                    draw();
+                } else if (e.key === 'Enter' || e.key === 'Tab') {
+                    e.preventDefault(); e.stopImmediatePropagation();
+                    pick(sel);
+                } else if (e.key === 'Escape') {
+                    e.stopImmediatePropagation();
+                    close();
+                }
+            }, true);
+            ta.addEventListener('blur', function () { setTimeout(close, 150); });
+        }
+        // «@Όνομα» → «<@id>» για όσους επιλέχθηκαν από τη λίστα (το μεγαλύτερο όνομα πρώτα)
+        function encodeMentions(text, map) {
+            Object.keys(map || {}).sort(function (a, b) { return b.length - a.length; }).forEach(function (name) {
+                text = text.split('@' + name).join('<@' + map[name] + '>');
+            });
+            return text;
+        }
+        function decodeMentions(body, names, ta) {
+            return String(body || '').replace(/<@(\d+)>/g, function (_, id) {
+                var n = (names && names[id]) || 'χρήστης';
+                if (ta) ta._map[n] = parseInt(id, 10);
+                return '@' + n;
+            });
+        }
+
         // ---------------- σύνθεση
+        mentionize(input);
         function grow() { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 180) + 'px'; }
         input.addEventListener('input', function () {
             grow();
@@ -414,7 +528,7 @@
         function startEdit(m) {
             state.editing = m.id;
             $('[data-msg-editing]').hidden = false;
-            input.value = m.body;
+            input.value = decodeMentions(m.body, m.names, input);
             grow(); input.focus();
         }
         function cancelEdit() {
@@ -427,7 +541,7 @@
 
         function submit() {
             if (state.busy || !state.current) return;
-            var body = input.value.trim();
+            var body = encodeMentions(input.value.trim(), input._map);
             if (state.editing) {
                 var id = state.editing;
                 state.busy = true;
@@ -464,8 +578,10 @@
             var ch = state.current;
             // Διαβάζεται μόνο όταν η συνομιλία φαίνεται πραγματικά (καρτέλα ενεργή, και στο κινητό ανοιχτή)
             var visible = !!ch && !document.hidden && (window.innerWidth > 760 || root.dataset.view === 'conv');
+            var th = state.panel === 'thread' && state.thread ? state.thread : null;
             var q = '/messages/poll?read=' + (visible ? '1' : '0')
-                + (ch ? '&c=' + ch + '&after=' + state.after + (state.since ? '&since=' + encodeURIComponent(state.since) : '') : '');
+                + (ch ? '&c=' + ch + '&after=' + state.after + (state.since ? '&since=' + encodeURIComponent(state.since) : '') : '')
+                + (th ? '&t=' + th.id + '&tafter=' + th.after : '');
             api(q).then(function (res) {
                 var before = {};
                 state.channels.forEach(function (c) { before[c.id] = c.unread; });
@@ -484,10 +600,15 @@
                 } else if (!ch) {
                     state.since = res.now;
                 }
+                if (th && res.thread && state.thread === th) threadUpdate(res.thread);
+                var prevAct = state.activity;
+                state.activity = res.activity || prevAct;
+                renderActivityCount();
                 renderList();
                 renderHead();
-                setBadge(totalUnread());
+                setBadge(totalUnread() + state.activity.threads);
                 notifyNew(before);
+                notifyActivity(prevAct, before);
             }).catch(function (err) {
                 if (state.current && /δεν βρέθηκε|δεν είστε μέλος/.test(err.message)) {
                     toast(err.message); state.current = null; conv.hidden = true; placeholder.hidden = false; history.replaceState(null, '', U('/messages'));
@@ -607,8 +728,8 @@
         }
 
         // ---------------- πάνελ λεπτομερειών
-        function closePanel() { panel.hidden = true; state.panel = null; root.classList.remove('has-panel'); }
-        function renderPanelIfOpen() { if (state.panel) showPanel(state.panel, true); }
+        function closePanel() { panel.hidden = true; state.panel = null; state.thread = null; root.classList.remove('has-panel'); panel.classList.remove('is-thread'); }
+        function renderPanelIfOpen() { if (state.panel === 'info' || state.panel === 'pins') showPanel(state.panel, true); }
         $('[data-msg-info]').addEventListener('click', function () { state.panel === 'info' ? closePanel() : showPanel('info'); });
         $('[data-msg-pins]').addEventListener('click', function () { state.panel === 'pins' ? closePanel() : showPanel('pins'); });
         function showPanel(kind, quiet) {
@@ -623,7 +744,7 @@
                 var head = '<div class="msg-panel-head"><h3>' + (kind === 'pins' ? 'Καρφιτσωμένα' : 'Λεπτομέρειες') + '</h3><button type="button" class="btn-icon" data-panel-close aria-label="Κλείσιμο">✕</button></div>';
                 if (kind === 'pins') {
                     panel.innerHTML = head + (res.pinned.length ? res.pinned.map(function (m) {
-                        return '<button type="button" class="msg-pinrow" data-jump="' + m.id + '"><strong>' + esc(m.user ? m.user.name : '') + '</strong><span>' + format(m.body) + '</span><small class="muted">' + new Date(m.created_at).toLocaleString('el-GR') + '</small></button>';
+                        return '<button type="button" class="msg-pinrow" data-jump="' + m.id + '"><strong>' + esc(m.user ? m.user.name : '') + '</strong><span>' + format(m.body, m.names) + '</span><small class="muted">' + new Date(m.created_at).toLocaleString('el-GR') + '</small></button>';
                     }).join('') : '<p class="muted small">Δεν υπάρχουν καρφιτσωμένα μηνύματα. Πατήστε 📌 σε ένα μήνυμα για να το καρφιτσώσετε.</p>');
                     return;
                 }
@@ -661,6 +782,8 @@
         panel.addEventListener('click', function (e) {
             var id = state.current, t;
             if (e.target.closest('[data-panel-close]')) return closePanel();
+            if (state.panel === 'thread' && state.thread && msgClick(e, function (mid) { var th = state.thread; return th && (th.root.id === mid ? th.root : th.msgs[mid]); }, true)) return;
+            if ((t = e.target.closest('[data-go]'))) { var g = t.dataset.go.split(':').map(function (x) { return parseInt(x, 10) || null; }); goTo(g[0], g[1], g[2], g[3]); return; }
             if ((t = e.target.closest('[data-jump]'))) {
                 var row = stream.querySelector('.msg[data-id="' + t.dataset.jump + '"]');
                 if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.add('flash'); setTimeout(function () { row.classList.remove('flash'); }, 1600); }
@@ -719,6 +842,287 @@
             }
         });
 
+        // ---------------- πλαϊνό πάνελ για νήμα, αναζήτηση, αναφορές και σύνοψη
+        function panelHead(title, extra) {
+            return '<div class="msg-panel-head"><div class="msg-panel-title">' + title + '</div><div class="msg-panel-head-actions">' + (extra || '')
+                + '<button type="button" class="btn-icon" data-panel-close aria-label="Κλείσιμο">✕</button></div></div>';
+        }
+        function sidePanel(kind, title, body, extra) {
+            state.panel = kind; state.thread = null;
+            panel.classList.toggle('is-thread', kind === 'thread');
+            panel.hidden = false; root.classList.add('has-panel');
+            panel.innerHTML = panelHead(title, extra) + body;
+        }
+        function flash(container, id) {
+            var row = container.querySelector('.msg[data-id="' + id + '"]');
+            if (!row) return;
+            row.scrollIntoView({ block: 'center' });
+            row.classList.add('flash');
+            setTimeout(function () { row.classList.remove('flash'); }, 1800);
+        }
+        // Μετάβαση σε μήνυμα: άνοιγμα συνομιλίας γύρω από αυτό και, αν είναι απάντηση, του νήματος
+        function goTo(ch, msgId, thread, reply) {
+            if (!ch) return;
+            if (!state.channels.some(function (c) { return c.id === ch; })) { toast('Η συνομιλία δεν είναι διαθέσιμη.'); return; }
+            var keep = !thread && window.innerWidth > 1100 && (state.panel === 'search' || state.panel === 'activity');
+            var done = function () {
+                if (msgId) flash(stream, msgId);
+                if (thread) openThread(thread, reply);
+            };
+            if (state.current === ch && (!msgId || state.messages[msgId])) {
+                root.dataset.view = 'conv';
+                if (!keep && !thread) closePanel();
+                done();
+                return;
+            }
+            open(ch, false, msgId, keep).then(done);
+        }
+
+        // ---------------- νήμα
+        function openThread(rootId, flashId) {
+            var th = { id: rootId, root: null, msgs: {}, order: [], after: 0, following: false, archived: false, channel: state.current };
+            sidePanel('thread', 'Νήμα', '<div class="msg-empty muted">Φόρτωση…</div>');
+            state.thread = th;
+            return api('/messages/thread/' + rootId).then(function (res) {
+                if (state.thread !== th) return;
+                th.root = res.root; th.following = res.following; th.archived = res.archived; th.channel = res.channel;
+                res.replies.forEach(function (m) { th.msgs[m.id] = m; th.order.push(m.id); if (m.id > th.after) th.after = m.id; });
+                var c = chan();
+                panel.innerHTML = panelHead('Νήμα' + (c ? '<small class="muted">' + esc((c.type === 'channel' ? '# ' : '') + (c.name || 'Ομαδική συνομιλία')) + '</small>' : ''),
+                    '<button type="button" class="btn btn-ghost btn-sm" data-th-follow></button>')
+                    + '<div class="msg-th-scroll" data-th-scroll><div data-th-list></div></div>'
+                    + (th.archived ? '<div class="msg-archived">Η συνομιλία έχει αρχειοθετηθεί.</div>'
+                        : '<form class="msg-th-composer" data-th-form><textarea class="input" rows="1" maxlength="' + boot.maxBody + '" placeholder="Απάντηση στο νήμα… (@ για αναφορά)" data-th-input aria-label="Απάντηση στο νήμα"></textarea>'
+                        + '<button type="submit" class="btn btn-primary btn-sm" data-th-send aria-label="Αποστολή απάντησης">Αποστολή</button></form>');
+                renderFollow();
+                renderThreadList(true);
+                var ta = panel.querySelector('[data-th-input]');
+                if (ta) { mentionize(ta); wireThreadComposer(ta, th); if (!flashId) ta.focus(); }
+                if (flashId) flash(panel, flashId);
+            }).catch(function (err) {
+                if (state.thread === th) panel.innerHTML = panelHead('Νήμα') + '<div class="msg-empty muted">' + esc(err.message) + '</div>';
+            });
+        }
+        function renderFollow() {
+            var b = panel.querySelector('[data-th-follow]');
+            if (b && state.thread) b.textContent = state.thread.following ? '🔔 Ακολουθείτε' : '🔕 Ακολούθηση';
+        }
+        function renderThreadList(toBottom) {
+            var th = state.thread;
+            var box = panel.querySelector('[data-th-scroll]'), list = panel.querySelector('[data-th-list]');
+            if (!th || !th.root || !box) return;
+            var stick = toBottom || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+            var n = th.order.filter(function (i) { return !th.msgs[i].deleted; }).length;
+            var html = msgHtml(th.root, false, new Date(th.root.created_at), '', true)
+                + '<div class="msg-th-sep"><span>' + (n ? n + (n === 1 ? ' απάντηση' : ' απαντήσεις') : 'Καμία απάντηση ακόμη') + '</span></div>';
+            var prev = null;
+            th.order.forEach(function (i) {
+                var m = th.msgs[i], d = new Date(m.created_at);
+                var grouped = prev && prev.user && m.user && prev.user.id === m.user.id && (d - new Date(prev.created_at)) < 5 * 60000;
+                html += msgHtml(m, grouped, d, '', true);
+                prev = m;
+            });
+            list.innerHTML = html;
+            if (stick) box.scrollTop = box.scrollHeight;
+        }
+        function threadUpdate(res) {
+            var th = state.thread;
+            if (res.gone) { closePanel(); toast('Το νήμα δεν είναι πλέον διαθέσιμο.', 'info'); return; }
+            if (!th || res.id !== th.id) return;
+            th.root = res.root;
+            (res.messages || []).forEach(function (m) {
+                if (!th.msgs[m.id]) th.order.push(m.id);
+                th.msgs[m.id] = m;
+                if (m.id > th.after) th.after = m.id;
+            });
+            th.order.sort(function (a, b) { return a - b; });
+            renderThreadList(false);
+        }
+        function wireThreadComposer(ta, th) {
+            var busy = false;
+            function grow2() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 160) + 'px'; }
+            function send() {
+                var body = encodeMentions(ta.value.trim(), ta._map);
+                if (busy || !body || state.thread !== th) return;
+                busy = true;
+                var fd = new FormData();
+                fd.append('body', body);
+                fd.append('parent', th.id);
+                api('/messages/' + th.channel + '/send', { method: 'POST', body: fd }).then(function (res) {
+                    ta.value = ''; grow2();
+                    if (state.thread === th) {
+                        if (!th.msgs[res.message.id]) th.order.push(res.message.id);
+                        th.msgs[res.message.id] = res.message;
+                        th.after = Math.max(th.after, res.message.id);
+                        th.following = true;
+                        renderFollow();
+                        renderThreadList(true);
+                    }
+                    poll();
+                }).catch(function (err) { toast(err.message); }).finally(function () { busy = false; ta.focus(); });
+            }
+            ta.addEventListener('input', grow2);
+            ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+            panel.querySelector('[data-th-form]').addEventListener('submit', function (e) { e.preventDefault(); send(); });
+        }
+        function editModal(m) {
+            var md = modal('<div class="msg-modal-head"><h3>Επεξεργασία μηνύματος</h3><button type="button" class="btn-icon" data-close aria-label="Κλείσιμο">✕</button></div>'
+                + '<textarea class="input" rows="4" maxlength="' + boot.maxBody + '" data-edit-body aria-label="Κείμενο μηνύματος"></textarea>'
+                + '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>Άκυρο</button><button type="button" class="btn btn-primary" data-ok>Αποθήκευση</button></div>');
+            var ta = md.querySelector('[data-edit-body]');
+            mentionize(ta);
+            ta.value = decodeMentions(m.body, m.names, ta);
+            md.querySelector('[data-ok]').addEventListener('click', function () {
+                api('/messages/msg/' + m.id + '/edit', { method: 'POST', json: { body: encodeMentions(ta.value.trim(), ta._map) } })
+                    .then(function () { md.remove(); poll(); })
+                    .catch(function (err) { toast(err.message); });
+            });
+        }
+
+        // ---------------- μήνυμα → εργασία CRM
+        function taskModal(m) {
+            loadPeople().then(function (data) {
+                var text = decodeMentions(m.body, m.names).replace(/```[\s\S]*?```/g, ' ').replace(/[*_~`>]/g, '').replace(/\s+/g, ' ').trim();
+                var people = [boot.me].concat((data.people || []).filter(function (p) { return p.id !== boot.me.id; }));
+                var md = modal('<div class="msg-modal-head"><h3>Νέα εργασία από μήνυμα</h3><button type="button" class="btn-icon" data-close aria-label="Κλείσιμο">✕</button></div>'
+                    + '<div class="field"><label for="msg-t-subject">Θέμα</label><input class="input" id="msg-t-subject" data-t-subject maxlength="190" value="' + esc(text.slice(0, 120)) + '"></div>'
+                    + '<div class="msg-task-grid"><div class="field"><label for="msg-t-due">Προθεσμία</label><input class="input" id="msg-t-due" type="date" data-t-due></div>'
+                    + '<div class="field"><label for="msg-t-pri">Προτεραιότητα</label><select class="input" id="msg-t-pri" data-t-priority><option value="low">Χαμηλή</option><option value="normal" selected>Κανονική</option><option value="high">Υψηλή</option></select></div></div>'
+                    + '<div class="field"><label for="msg-t-user">Ανάθεση σε</label><select class="input" id="msg-t-user" data-t-user>' + people.map(function (p) {
+                        return '<option value="' + p.id + '">' + esc(p.name) + (p.id === boot.me.id ? ' (εγώ)' : '') + '</option>';
+                    }).join('') + '</select></div>'
+                    + '<p class="muted small">Η εργασία θα έχει το κείμενο του μηνύματος και σύνδεσμο προς αυτό.</p>'
+                    + '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>Άκυρο</button><button type="button" class="btn btn-primary" data-ok>Δημιουργία εργασίας</button></div>');
+                md.querySelector('[data-ok]').addEventListener('click', function (e) {
+                    e.currentTarget.disabled = true;
+                    var btn = e.currentTarget;
+                    api('/messages/msg/' + m.id + '/task', { method: 'POST', json: {
+                        subject: md.querySelector('[data-t-subject]').value,
+                        due: md.querySelector('[data-t-due]').value,
+                        priority: md.querySelector('[data-t-priority]').value,
+                        assigned_to: parseInt(md.querySelector('[data-t-user]').value, 10),
+                    } }).then(function (res) {
+                        md.querySelector('.msg-modal-box').innerHTML = '<div class="msg-modal-head"><h3>✅ Η εργασία δημιουργήθηκε</h3><button type="button" class="btn-icon" data-close aria-label="Κλείσιμο">✕</button></div>'
+                            + '<p class="muted">Θα τη βρείτε στις δραστηριότητες και στο ημερολόγιο.</p>'
+                            + '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>Κλείσιμο</button><a class="btn btn-primary" href="' + esc(res.url) + '">Άνοιγμα εργασίας</a></div>';
+                    }).catch(function (err) { btn.disabled = false; toast(err.message); });
+                });
+            }).catch(function (err) { toast(err.message); });
+        }
+
+        // ---------------- αναφορές & νήματα
+        function actRow(m, opt) {
+            opt = opt || {};
+            var go = m.channel + ':' + (m.parent_id || m.id) + ':' + (opt.thread || m.parent_id || '') + ':' + (m.parent_id ? m.id : '');
+            return '<div class="msg-actrow' + (opt.unread ? ' unread' : '') + '" role="button" tabindex="0" data-go="' + go + '">'
+                + avatar(m.user ? Object.assign({}, m.user, { presence: null }) : null, 'msg-av-sm')
+                + '<span class="msg-actrow-body"><span class="msg-actrow-top"><strong>' + esc(m.user ? m.user.name : '') + '</strong>'
+                + '<span class="muted">' + esc(m.channel_name || '') + (m.parent_id ? ' · νήμα' : '') + '</span><time>' + esc(listTime(m.created_at)) + '</time></span>'
+                + '<span class="msg-actrow-text">' + (format(m.body, m.names) || (m.attachments && m.attachments.length ? '📎 ' + esc(m.attachments[0].name) : '')) + '</span>'
+                + (opt.note || '') + '</span></div>';
+        }
+        function renderActivityCount() {
+            var n = state.activity.threads + state.activity.mentions;
+            var b = $('[data-msg-activity-count]');
+            b.hidden = !n;
+            b.textContent = n > 99 ? '99+' : String(n);
+        }
+        function notifyActivity(prev, before) {
+            if (!prev) return;
+            // Αν ειδοποίησε ήδη νέο μήνυμα σε συνομιλία, όχι δεύτερη φορά
+            if (state.channels.some(function (c) { return !c.muted && !c.archived && c.unread > (before[c.id] || 0); })) return;
+            if (state.activity.mentions > prev.mentions) { beep(); browserNotify('Σας ανέφεραν σε μήνυμα', 'Δείτε το στις «Αναφορές & νήματα».', null); }
+            else if (state.activity.threads > prev.threads && (state.panel !== 'thread' || document.hidden)) { beep(); browserNotify('Νέα απάντηση σε νήμα', 'Δείτε την στις «Αναφορές & νήματα».', null); }
+        }
+        function showActivity() {
+            sidePanel('activity', 'Αναφορές &amp; νήματα', '<div class="msg-empty muted">Φόρτωση…</div>');
+            api('/messages/activity').then(function (res) {
+                if (state.panel !== 'activity') return;
+                panel.innerHTML = panelHead('Αναφορές &amp; νήματα')
+                    + '<div class="msg-sec"><div class="msg-sec-h">Νήματα που ακολουθείτε</div>' + (res.threads.length ? res.threads.map(function (m) {
+                        return actRow(m, { unread: m.unread, thread: m.id, note: '<span class="msg-actrow-note">💬 ' + m.reply_count + (m.reply_count === 1 ? ' απάντηση' : ' απαντήσεις') + (m.unread ? ' · <strong>' + m.unread + ' νέ' + (m.unread === 1 ? 'α' : 'ες') + '</strong>' : '') + '</span>' });
+                    }).join('') : '<p class="muted small">Όταν γράφετε ή απαντάτε σε νήμα, ή σας αναφέρουν σε αυτό, θα εμφανίζεται εδώ.</p>') + '</div>'
+                    + '<div class="msg-sec"><div class="msg-sec-h">Αναφορές σε εσάς</div>' + (res.mentions.length ? res.mentions.map(function (m) {
+                        return actRow(m, { unread: m.unseen });
+                    }).join('') : '<p class="muted small">Δεν σας έχουν αναφέρει ακόμη. Γράψτε @ και όνομα για να αναφέρετε συνάδελφο.</p>') + '</div>';
+            }).catch(function (err) { if (state.panel === 'activity') panel.innerHTML = panelHead('Αναφορές &amp; νήματα') + '<div class="msg-empty muted">' + esc(err.message) + '</div>'; });
+        }
+
+        // ---------------- αναζήτηση μηνυμάτων
+        function showSearch(scoped) {
+            var c = chan();
+            sidePanel('search', 'Αναζήτηση μηνυμάτων',
+                '<div class="msg-sec msg-s-form"><div class="msg-search msg-search-in"><input type="search" data-s-q placeholder="Λέξεις ή όνομα αρχείου…" autocomplete="off" aria-label="Αναζήτηση μηνυμάτων"></div>'
+                + '<select class="input" data-s-scope aria-label="Πού να γίνει η αναζήτηση"><option value="">Σε όλες τις συνομιλίες</option>'
+                + (c ? '<option value="' + c.id + '"' + (scoped ? ' selected' : '') + '>Μόνο στη: ' + esc((c.type === 'channel' ? '# ' : '') + (c.name || 'Ομαδική συνομιλία')) + '</option>' : '') + '</select></div>'
+                + '<div class="msg-s-results" data-s-results><p class="muted small">Γράψτε τουλάχιστον 2 χαρακτήρες.</p></div>');
+            var q = panel.querySelector('[data-s-q]'), sc = panel.querySelector('[data-s-scope]'), box = panel.querySelector('[data-s-results]'), timer = null, seq = 0;
+            function run() {
+                var v = q.value.trim();
+                if (v.length < 2) { box.innerHTML = '<p class="muted small">Γράψτε τουλάχιστον 2 χαρακτήρες.</p>'; return; }
+                var my = ++seq;
+                box.innerHTML = '<p class="muted small">Αναζήτηση…</p>';
+                api('/messages/search?q=' + encodeURIComponent(v) + (sc.value ? '&c=' + sc.value : '')).then(function (res) {
+                    if (my !== seq || state.panel !== 'search') return;
+                    var n = res.results.length;
+                    box.innerHTML = n ? '<div class="msg-sec-h">' + (n >= 50 ? 'Τα 50 πιο πρόσφατα αποτελέσματα' : n + (n === 1 ? ' αποτέλεσμα' : ' αποτελέσματα')) + '</div>' + res.results.map(function (m) { return actRow(m); }).join('')
+                        : '<p class="muted small">Δεν βρέθηκαν μηνύματα.</p>';
+                }).catch(function (err) { if (my === seq) box.innerHTML = '<p class="muted small">' + esc(err.message) + '</p>'; });
+            }
+            q.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(run, 300); });
+            sc.addEventListener('change', run);
+            setTimeout(function () { q.focus(); }, 30);
+        }
+
+        // ---------------- σύνοψη από το SoftiAI
+        function showSummary(scope) {
+            var id = state.current;
+            if (!id) return;
+            var title = '✨ Σύνοψη συνομιλίας';
+            var scopes = function (active, count) {
+                return '<div class="msg-ai-scope"><button type="button" class="msg-chipbtn' + (active === 'unread' ? ' active' : '') + '" data-ai-scope="unread">Αδιάβαστα</button>'
+                    + '<button type="button" class="msg-chipbtn' + (active === 'recent' ? ' active' : '') + '" data-ai-scope="recent">Πρόσφατα</button>'
+                    + (count ? '<span class="muted small">' + count + ' μηνύματα</span>' : '') + '</div>';
+            };
+            sidePanel('summary', title, '<div class="msg-sec"><div class="msg-ai-loading"><span class="ai-dots"><i></i><i></i><i></i></span> Το SoftiAI διαβάζει τη συνομιλία…</div></div>');
+            api('/messages/' + id + '/summary', { method: 'POST', json: { scope: scope || 'auto' } }).then(function (res) {
+                if (state.panel !== 'summary' || state.current !== id) return;
+                var s = res.summary || {};
+                var list = function (h, arr, fn) {
+                    return arr && arr.length ? '<div class="msg-sec"><div class="msg-sec-h">' + h + '</div><ul class="msg-ai-list">' + arr.map(fn || function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '';
+                };
+                panel.innerHTML = panelHead(title)
+                    + '<div class="msg-sec">' + scopes(res.scope, res.count) + '<p class="msg-ai-summary">' + esc(s.summary || '') + '</p></div>'
+                    + list('Βασικά σημεία', s.key_points)
+                    + list('Αποφάσεις', s.decisions)
+                    + list('Εκκρεμότητες', s.action_items, function (a) { return '<li>' + (a.owner ? '<strong>' + esc(a.owner) + ':</strong> ' : '') + esc(a.task) + '</li>'; })
+                    + list('Ανοιχτές ερωτήσεις', s.open_questions)
+                    + '<p class="muted small msg-ai-note">Η σύνοψη γίνεται από AI και μπορεί να έχει λάθη. Δεν αποθηκεύεται.</p>';
+            }).catch(function (err) {
+                if (state.panel === 'summary') panel.innerHTML = panelHead(title) + '<div class="msg-sec">' + scopes(scope) + '<p class="muted">' + esc(err.message) + '</p></div>';
+            });
+        }
+
+        panel.addEventListener('click', function (e) {
+            var t;
+            if ((t = e.target.closest('[data-ai-scope]'))) { showSummary(t.dataset.aiScope); return; }
+            if (e.target.closest('[data-th-follow]') && state.thread) {
+                var th = state.thread;
+                api('/messages/thread/' + th.id + '/follow', { method: 'POST', json: { on: th.following ? '0' : '1' } }).then(function (res) {
+                    th.following = res.following; renderFollow(); poll();
+                    toast(res.following ? 'Θα ειδοποιείστε για νέες απαντήσεις.' : 'Δεν θα ειδοποιείστε πλέον για αυτό το νήμα.', 'success');
+                }).catch(function (err) { toast(err.message); });
+            }
+        });
+        panel.addEventListener('keydown', function (e) {
+            var t = e.target.closest('[data-go]');
+            if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); }
+        });
+        $('[data-msg-activity]').addEventListener('click', function () { state.panel === 'activity' ? closePanel() : showActivity(); });
+        $('[data-msg-search-all]').addEventListener('click', function () { showSearch(false); });
+        $('[data-msg-search]').addEventListener('click', function () { state.panel === 'search' ? closePanel() : showSearch(true); });
+        if ($('[data-msg-ai]')) $('[data-msg-ai]').addEventListener('click', function () { state.panel === 'summary' ? closePanel() : showSummary('auto'); });
+
         // ---------------- ύψος: γεμίζει το παράθυρο κάτω από τις μπάρες (και πάνω από την κάτω μπάρα στο κινητό)
         function fit() {
             var nav = document.querySelector('.bottom-nav');
@@ -734,10 +1138,13 @@
             state.channels = res.channels || [];
             state.since = res.now;
             renderList();
-            setBadge(totalUnread());
+            setBadge(totalUnread() + ((res.activity && res.activity.threads) || 0));
             state.first = false;
+            state.activity = res.activity || state.activity;
+            renderActivityCount();
             var want = boot.channel || 0;
-            if (want && state.channels.some(function (c) { return c.id === want; })) open(want);
+            if (boot.target) goTo(boot.target.channel, boot.target.message, boot.target.thread, boot.target.reply);
+            else if (want && state.channels.some(function (c) { return c.id === want; })) open(want);
             else if (window.innerWidth > 760 && state.channels.length) open(state.channels[0].id, true);
             schedule();
         }).catch(function (err) { list.innerHTML = '<div class="msg-empty muted">' + esc(err.message) + '</div>'; });

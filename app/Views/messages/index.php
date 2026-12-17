@@ -29,7 +29,11 @@
             </div>
             <button type="button" class="btn-icon" data-msg-notify title="Ειδοποιήσεις και ήχος" aria-label="Ειδοποιήσεις και ήχος">🔔</button>
         </div>
-        <div class="msg-search"><?= icon('search', 15) ?><input type="search" placeholder="Αναζήτηση συνομιλίας…" data-msg-filter aria-label="Αναζήτηση συνομιλίας"></div>
+        <div class="msg-shortcuts">
+            <button type="button" class="msg-shortcut" data-msg-activity><span class="msg-shortcut-ic">@</span> Αναφορές &amp; νήματα <span class="msg-count" data-msg-activity-count hidden></span></button>
+            <button type="button" class="msg-shortcut" data-msg-search-all><span class="msg-shortcut-ic"><?= icon('search', 14) ?></span> Αναζήτηση μηνυμάτων</button>
+        </div>
+        <div class="msg-search"><?= icon('filter', 15) ?><input type="search" placeholder="Φιλτράρισμα συνομιλιών…" data-msg-filter aria-label="Φιλτράρισμα συνομιλιών"></div>
         <div class="msg-list" data-msg-list><div class="msg-empty muted">Φόρτωση…</div></div>
     </aside>
 
@@ -49,6 +53,8 @@
                     <small class="muted" data-msg-subtitle></small>
                 </div>
                 <div class="msg-head-actions">
+                    <?php if ($boot['ai']): ?><button type="button" class="btn btn-ghost btn-sm msg-ai-btn" data-msg-ai title="Σύνοψη από το SoftiAI"><?= icon('sparkles', 15) ?> <span>Σύνοψη</span></button><?php endif; ?>
+                    <button type="button" class="btn-icon" data-msg-search title="Αναζήτηση στη συνομιλία" aria-label="Αναζήτηση στη συνομιλία"><?= icon('search', 17) ?></button>
                     <button type="button" class="btn-icon" data-msg-pins title="Καρφιτσωμένα" aria-label="Καρφιτσωμένα"><?= icon('pin', 17) ?></button>
                     <button type="button" class="btn-icon" data-msg-info title="Λεπτομέρειες" aria-label="Λεπτομέρειες"><?= icon('info', 17) ?></button>
                 </div>
@@ -68,7 +74,7 @@
                     <textarea rows="1" placeholder="Γράψτε μήνυμα…" data-msg-input aria-label="Μήνυμα" maxlength="<?= (int) $boot['maxBody'] ?>"></textarea>
                     <button type="submit" class="btn btn-primary msg-send" data-msg-send aria-label="Αποστολή"><?= icon('send', 17) ?></button>
                 </div>
-                <div class="msg-hint muted">Enter: αποστολή · Shift+Enter: νέα γραμμή · **έντονα** · _πλάγια_ · `κώδικας` · ```μπλοκ κώδικα```</div>
+                <div class="msg-hint muted">Enter: αποστολή · Shift+Enter: νέα γραμμή · @: αναφορά σε συνάδελφο · **έντονα** · _πλάγια_ · `κώδικας`</div>
             </form>
         </div>
     </section>

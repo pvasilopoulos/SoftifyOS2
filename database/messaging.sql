@@ -95,3 +95,31 @@ WHERE NOT EXISTS (SELECT 1 FROM role_permissions x WHERE x.permission_id = p.id)
 INSERT IGNORE INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id FROM roles r JOIN permissions p ON p.name = 'org.messages.admin'
 WHERE r.name IN ('admin', 'org_owner') AND NOT EXISTS (SELECT 1 FROM role_permissions x WHERE x.permission_id = p.id);
+
+-- ------------------------------------------------------------------ Φάση 2: νήματα και αναφορές
+
+-- Νήματα: η απάντηση δείχνει στο αρχικό μήνυμα (parent_id)· το αρχικό κρατά πλήθος και ώρα τελευταίας απάντησης
+ALTER TABLE msg_messages ADD COLUMN IF NOT EXISTS parent_id INT UNSIGNED NULL AFTER channel_id;
+ALTER TABLE msg_messages ADD COLUMN IF NOT EXISTS reply_count INT UNSIGNED NOT NULL DEFAULT 0 AFTER kind;
+ALTER TABLE msg_messages ADD COLUMN IF NOT EXISTS last_reply_at DATETIME NULL AFTER reply_count;
+ALTER TABLE msg_messages ADD KEY IF NOT EXISTS idx_msg_parent (parent_id, id);
+
+-- Ποιος ακολουθεί ένα νήμα (συγγραφέας, όσοι απάντησαν, όσοι αναφέρθηκαν) και ως πού το έχει διαβάσει
+CREATE TABLE IF NOT EXISTS msg_thread_reads (
+    root_id       INT UNSIGNED NOT NULL,
+    user_id       INT UNSIGNED NOT NULL,
+    last_read_id  INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (root_id, user_id),
+    KEY idx_mtr_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- @αναφορές: ειδοποιούν και σε σιγασμένες συνομιλίες
+CREATE TABLE IF NOT EXISTS msg_mentions (
+    message_id  INT UNSIGNED NOT NULL,
+    user_id     INT UNSIGNED NOT NULL,
+    channel_id  INT UNSIGNED NOT NULL,
+    created_at  DATETIME     NOT NULL,
+    seen_at     DATETIME     NULL,
+    PRIMARY KEY (message_id, user_id),
+    KEY idx_mm_user (user_id, seen_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

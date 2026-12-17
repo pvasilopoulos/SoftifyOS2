@@ -5,6 +5,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Files\Files;
+use App\Integrations\Claude;
 use App\Messages\Messenger;
 use RuntimeException;
 
@@ -49,6 +50,9 @@ final class MessageController extends Controller
                 'maxBody'  => Messenger::MAX_BODY,
                 'maxBytes' => Files::maxBytes(),
                 'channel'  => (int) input('c', 0),
+                'target'   => ((int) input('m', 0)) ? Messenger::locate((int) input('m', 0)) : null,
+                'ai'       => Claude::available(),
+                'task'     => can('crm.activities.create'),
             ],
         ]);
     }
@@ -59,7 +63,9 @@ final class MessageController extends Controller
             ((int) input('c', 0)) ?: null,
             (int) input('after', 0),
             preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d{1,3})?$/', (string) input('since', '')) ? (string) input('since') : null,
-            input('read', '') === '1'
+            input('read', '') === '1',
+            ((int) input('t', 0)) ?: null,
+            (int) input('tafter', 0)
         ));
     }
 
@@ -75,7 +81,7 @@ final class MessageController extends Controller
 
     public function history(string $id): void
     {
-        $this->run(static fn () => Messenger::messages((int) $id, ((int) input('before', 0)) ?: null));
+        $this->run(static fn () => Messenger::messages((int) $id, ((int) input('before', 0)) ?: null, ((int) input('around', 0)) ?: null));
     }
 
     public function info(string $id): void
@@ -113,7 +119,7 @@ final class MessageController extends Controller
 
     public function send(string $id): void
     {
-        $this->run(static fn () => ['message' => Messenger::send((int) $id, (string) input('body', ''), $_FILES['files'] ?? [])]);
+        $this->run(static fn () => ['message' => Messenger::send((int) $id, (string) input('body', ''), $_FILES['files'] ?? [], ((int) input('parent', 0)) ?: null)]);
     }
 
     public function update(string $id): void
@@ -195,5 +201,48 @@ final class MessageController extends Controller
             abort(404, $e->getMessage());
         }
         Files::send((string) $a['path'], (string) $a['name'], (string) $a['mime'], input('inline', '') === '1');
+    }
+
+    // ------------------------------------------------------------------ Φάση 2
+
+    public function thread(string $id): void
+    {
+        $this->run(static fn () => Messenger::thread((int) $id));
+    }
+
+    public function follow(string $id): void
+    {
+        $this->run(static fn () => ['following' => Messenger::follow((int) $id, input('on', '1') === '1')]);
+    }
+
+    public function activity(): void
+    {
+        $this->run(static fn () => Messenger::activity());
+    }
+
+    public function search(): void
+    {
+        $this->run(static fn () => ['results' => Messenger::search((string) input('q', ''), ((int) input('c', 0)) ?: null, ((int) input('from', 0)) ?: null)]);
+    }
+
+    public function summary(string $id): void
+    {
+        if (!Claude::available()) {
+            json(['ok' => false, 'error' => 'Το SoftiAI δεν είναι διαθέσιμο για τον λογαριασμό σας.'], 403);
+        }
+        $this->run(static fn () => Messenger::summarize((int) $id, in_array(input('scope', 'auto'), ['auto', 'unread', 'recent'], true) ? (string) input('scope', 'auto') : 'auto'));
+    }
+
+    public function task(string $id): void
+    {
+        if (!can('crm.activities.create')) {
+            json(['ok' => false, 'error' => 'Δεν έχετε δικαίωμα δημιουργίας εργασιών.'], 403);
+        }
+        $this->run(static fn () => Messenger::toTask((int) $id, [
+            'subject'     => (string) input('subject', ''),
+            'due'         => (string) input('due', ''),
+            'priority'    => (string) input('priority', 'normal'),
+            'assigned_to' => (int) input('assigned_to', 0),
+        ]));
     }
 }
