@@ -60,7 +60,6 @@ final class MenuBuilder
                 ['/crm/activities', 'check-square', 'Δραστηριότητες', 'crm.activities.view'],
                 ['/crm/calendar', 'calendar', 'Ημερολόγιο', 'crm.activities.view'],
                 ['/crm/visits', 'map-pin', 'Επισκέψεις', ['crm.visits', 'crm.activities.view']],
-                ['/crm/reports', 'bar-chart', 'Αναφορές', 'crm.reports.view'],
                 ['/files', 'folder', 'Αρχεία', 'files.view'],
             ] : [],
             'Πελάτες' => $crm ? [
@@ -76,6 +75,9 @@ final class MenuBuilder
                 ['/crm/products?type=product', 'package', 'Προϊόντα', 'crm.products.view'],
                 ['/crm/products?type=service', 'briefcase', 'Υπηρεσίες', 'crm.products.view'],
                 ['/crm/products?type=subscription', 'refresh', 'Συνδρομές', 'crm.products.view'],
+            ] : [],
+            'Αναφορές' => $crm ? [
+                ['/crm/reports', 'bar-chart', 'Αναφορές', 'crm.reports.view'],
             ] : [],
             // Υποστήριξη πελατών (tickets)
             'Υποστήριξη' => \App\Core\Tenant::id() ? [
@@ -95,7 +97,7 @@ final class MenuBuilder
                 ['/settings', 'settings', 'Ρυθμίσεις', null],
             ],
         ];
-        $navGroupIcons = ['Γενικά' => 'home', 'CRM' => 'trending', 'Πελάτες' => 'building', 'Παραστατικά' => 'receipt', 'Προϊόντα' => 'package', 'Υποστήριξη' => 'inbox', 'Εργασίες' => 'zap', 'Οργανισμός' => 'briefcase', 'Σύστημα' => 'settings'];
+        $navGroupIcons = ['Γενικά' => 'home', 'CRM' => 'trending', 'Πελάτες' => 'building', 'Παραστατικά' => 'receipt', 'Προϊόντα' => 'package', 'Αναφορές' => 'bar-chart', 'Υποστήριξη' => 'inbox', 'Εργασίες' => 'zap', 'Οργανισμός' => 'briefcase', 'Σύστημα' => 'settings'];
         return [$nav, $navGroupIcons];
     }
 
@@ -126,13 +128,13 @@ final class MenuBuilder
     // ------------------------------------------------------------------ αποθήκευση
 
     /** Έκδοση της δομής του προεπιλεγμένου μενού· τα αποθηκευμένα μενού παλαιότερης έκδοσης αναβαθμίζονται στο upgradeMenu() */
-    public const LAYOUT = 2;
+    public const LAYOUT = 3;
 
     /** Τα στοιχεία ανά τύπο προϊόντος που αντικατέστησαν το ενιαίο «/crm/products» */
     private const PRODUCT_KEYS = ['/crm/products?type=product', '/crm/products?type=service', '/crm/products?type=subscription'];
 
     /**
-     * Φέρνει ένα αποθηκευμένο μενού στη δομή LAYOUT 2: Πελάτες / Υποκαταστήματα, Προσφορές / Τιμολόγια και Προϊόντα
+     * Φέρνει ένα αποθηκευμένο μενού στη δομή LAYOUT 3: Πελάτες / Υποκαταστήματα, Προσφορές / Τιμολόγια, Προϊόντα και Αναφορές
      * σε δικές τους ομάδες (μόνο όσα βρίσκονται ακόμη στην ομάδα «CRM»), προϊόντα ανά τύπο, «Πλατφόρμα» μέσα στο «Σύστημα».
      */
     public static function upgradeMenu(array $m): array
@@ -152,7 +154,7 @@ final class MenuBuilder
         $crm = $find('CRM');
         if ($crm !== null) {
             $new = [];
-            foreach (['Πελάτες' => ['building', ['/crm/companies', '/crm/branches']], 'Παραστατικά' => ['receipt', ['/crm/quotes', '/crm/invoices']], 'Προϊόντα' => ['package', ['/crm/products']]] as $label => [$icon, $keys]) {
+            foreach (['Πελάτες' => ['building', ['/crm/companies', '/crm/branches']], 'Παραστατικά' => ['receipt', ['/crm/quotes', '/crm/invoices']], 'Προϊόντα' => ['package', ['/crm/products']], 'Αναφορές' => ['bar-chart', ['/crm/reports']]] as $label => [$icon, $keys]) {
                 $taken = [];
                 $groups[$crm]['items'] = array_values(array_filter((array) ($groups[$crm]['items'] ?? []), static function ($it) use ($keys, &$taken) {
                     if (is_array($it) && in_array($it['key'] ?? null, $keys, true)) {
