@@ -49,6 +49,11 @@
         const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
         document.documentElement.dataset.theme = next;
         localStorage.setItem('theme', next);
+        // Συνδεδεμένος χρήστης: η επιλογή αποθηκεύεται στις προτιμήσεις του (όλες οι συσκευές)
+        if (APP.themeMode !== undefined) {
+            document.documentElement.dataset.themeMode = next;
+            api(`${APP.base}/preferences/theme`, { method: 'POST', body: { theme: next } }).catch(() => {});
+        }
     }));
 
     // ------------------------------------------------------------- sidebar (mobile)

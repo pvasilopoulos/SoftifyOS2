@@ -91,7 +91,7 @@ $overdueDays = (!$isQuote && $st === 'overdue' && $d['due_date']) ? (int) floor(
 
             <header class="doc-head">
                 <div class="doc-org">
-                    <div class="doc-logo" style="--c:<?= e($tenantRow['color'] ?? '#6366f1') ?>"><?= e($orgInitial) ?></div>
+                    <?php if ($__docLogo = App\Core\Branding::logoUrl()): ?><div class="doc-logo has-img"><img src="<?= e($__docLogo) ?>" alt=""></div><?php else: ?><div class="doc-logo" style="--c:<?= e($tenantRow['color'] ?? '#6366f1') ?>"><?= e($orgInitial) ?></div><?php endif; ?>
                     <div>
                         <h2><?= e($org['company_name']) ?></h2>
                         <?php if ($org['company_address']): ?><div><?= nl2br(e($org['company_address'])) ?></div><?php endif; ?>

@@ -125,6 +125,6 @@ final class AuthController extends Controller
             header('Location: ' . $intended);
             exit;
         }
-        redirect('/');
+        redirect(\App\Core\Preferences::startPage((int) Auth::id()));
     }
 }

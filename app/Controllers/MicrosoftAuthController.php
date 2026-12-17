@@ -137,7 +137,7 @@ final class MicrosoftAuthController extends Controller
         if ($intended !== '' && str_starts_with($intended, '/') && !str_starts_with($intended, '//')) {
             $this->go($intended);
         }
-        redirect('/');
+        redirect(\App\Core\Preferences::startPage((int) $user['id']));
     }
 
     private function createUser(array $claims): array

@@ -14,7 +14,7 @@ require __DIR__ . '/../app/bootstrap.php';
 require __DIR__ . '/SqlRunner.php';
 
 /** Αρχεία που εφαρμόζονται σε υπάρχουσα βάση, με τη σειρά (τα νέα μπαίνουν στο τέλος) */
-const MIGRATIONS = ['billing.sql', 'microsoft.sql', 'search.sql', 'operations.sql', 'registry.sql', 'field.sql', 'ai.sql', 'audit.sql', 'copilot.sql', 'files.sql', 'views.sql', 'actions.sql', 'dashboards.sql', 'messaging.sql', 'notifications.sql'];
+const MIGRATIONS = ['billing.sql', 'microsoft.sql', 'search.sql', 'operations.sql', 'registry.sql', 'field.sql', 'ai.sql', 'audit.sql', 'copilot.sql', 'files.sql', 'views.sql', 'actions.sql', 'dashboards.sql', 'messaging.sql', 'notifications.sql', 'preferences.sql'];
 
 $only = array_slice($argv, 1);
 $runner = new SqlRunner(db()->pdo);

@@ -9,7 +9,22 @@
     const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const debounce = (fn, ms = 250) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-    const money = (n, cur = 'EUR') => new Intl.NumberFormat('el-GR', { style: 'currency', currency: cur || 'EUR' }).format(Number(n) || 0);
+    // Ποσά με τα διαχωριστικά των ρυθμίσεων «Εμφάνιση & περιοχή» (APP.locale)
+    const LOC = APP.locale || { decimal: ',', thousands: '.' };
+    const money = (n, cur = 'EUR') => {
+        const parts = new Intl.NumberFormat('en-US', { style: 'currency', currency: cur || 'EUR', currencyDisplay: 'narrowSymbol' }).formatToParts(Number(n) || 0);
+        let num = '';
+        let sym = '';
+        let neg = '';
+        parts.forEach((p) => {
+            if (p.type === 'currency') sym = p.value;
+            else if (p.type === 'minusSign') neg = '-';
+            else if (p.type === 'group') num += LOC.thousands;
+            else if (p.type === 'decimal') num += LOC.decimal;
+            else if (p.type === 'integer' || p.type === 'fraction') num += p.value;
+        });
+        return (cur === 'USD' || cur === 'GBP') ? neg + sym + num : neg + num + ' ' + sym;
+    };
     const toast = (m, t = 'info') => (window.toast ? window.toast(m, t) : alert(m));
 
     async function api(url, { method = 'GET', body, json } = {}) {

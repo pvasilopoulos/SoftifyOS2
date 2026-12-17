@@ -22,6 +22,8 @@ if (!is_file($configFile)) {
 }
 
 App\Core\App::boot(require $configFile);
+// Ζώνη ώρας από τις ρυθμίσεις της πλατφόρμας (αν έχει οριστεί)
+App\Core\Locale::applyTimezone();
 
 if (PHP_SAPI !== 'cli') {
     // Μόνο η προεπισκόπηση κινητού του επεξεργαστή διατάξεων ενσωματώνεται, και μόνο από την ίδια εφαρμογή

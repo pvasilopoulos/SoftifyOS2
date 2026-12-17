@@ -21,3 +21,6 @@ Thumbs.db
 
 # Κλείδωμα του cron
 /storage/cron.lock
+
+# Λογότυπα / favicon που ανεβαίνουν από τις ρυθμίσεις
+/storage/branding/

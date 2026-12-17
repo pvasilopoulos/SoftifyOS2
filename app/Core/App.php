@@ -22,7 +22,9 @@ final class App
         error_reporting(E_ALL);
         ini_set('display_errors', $debug ? '1' : '0');
 
-        if (PHP_SAPI !== 'cli') {
+        // Ο built-in server (php -S) σερβίρει πάντα από τη ρίζα· για URL με κατάληξη (π.χ. .png)
+        // βάζει στο SCRIPT_NAME το ίδιο το URL, οπότε δεν πρέπει να υπολογιστεί βάση από αυτό
+        if (PHP_SAPI !== 'cli' && PHP_SAPI !== 'cli-server') {
             $dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
             self::$basePath = rtrim($dir, '/.');
         }

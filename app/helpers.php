@@ -246,7 +246,8 @@ function avatar(array $user, string $size = ''): string
 
 function format_date(?string $date, string $format = 'd/m/Y H:i'): string
 {
-    return $date ? date($format, strtotime($date)) : '—';
+    // Οι μορφές d/m/Y και H:i ακολουθούν τις ρυθμίσεις «Εμφάνιση & περιοχή»
+    return $date ? date(\App\Core\Locale::format($format), strtotime($date)) : '—';
 }
 
 function time_ago(?string $date): string

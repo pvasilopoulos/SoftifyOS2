@@ -41,7 +41,7 @@ function money(mixed $amount, ?string $currency = null, int $decimals = 2): stri
 {
     $currency ??= tenant_setting('currency', 'EUR');
     $symbols = ['EUR' => '€', 'USD' => '$', 'GBP' => '£', 'CHF' => 'CHF', 'BGN' => 'лв', 'RON' => 'lei'];
-    $formatted = number_format((float) $amount, $decimals, ',', '.');
+    $formatted = App\Core\Locale::number((float) $amount, $decimals);
     $sym = $symbols[$currency] ?? $currency;
     return $currency === 'USD' || $currency === 'GBP' ? $sym . $formatted : $formatted . ' ' . $sym;
 }

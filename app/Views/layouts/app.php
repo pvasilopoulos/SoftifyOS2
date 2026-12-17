@@ -57,25 +57,33 @@ foreach ([
 $toasts = Session::getFlash('_toasts', []);
 ?>
 <!DOCTYPE html>
-<html lang="el"<?= $navPrefs['tabs'] ? ' class="has-app-tabs"' : '' ?>>
+<?php $__htmlClass = trim(($navPrefs['tabs'] ? 'has-app-tabs ' : '') . App\Core\Preferences::htmlClasses()); $__themeMode = App\Core\Preferences::themeMode(); ?>
+<html lang="el"<?= $__htmlClass !== '' ? ' class="' . e($__htmlClass) . '"' : '' ?> data-theme-mode="<?= e($__themeMode) ?>">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <title><?= e(($title ?? '') ? $title . ' · ' : '') ?><?= e($appName) ?></title>
-    <script>document.documentElement.dataset.theme = localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    <script>(function (d) { var m = d.dataset.themeMode; d.dataset.theme = m === 'light' || m === 'dark' ? m : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); try { localStorage.setItem('theme', d.dataset.theme); } catch (e) {} })(document.documentElement);
     (function (d, w) { var v = w <= 640 ? 'mobile' : (w < 1280 ? 'tablet' : 'desktop'); d.dataset.view = v; if (v === 'desktop' && localStorage.getItem('navRail') === '1') d.classList.add('nav-rail'); })(document.documentElement, window.innerWidth);</script>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%236366f1'/><text x='50%' y='56%' text-anchor='middle' dominant-baseline='middle' font-family='Arial' font-weight='700' font-size='18' fill='white'>S</text></svg>">
+<?php if ($__fav = App\Core\Branding::faviconUrl()): ?>
+    <link rel="icon" href="<?= e($__fav) ?>">
+<?php else: ?>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='<?= rawurlencode(App\Core\Branding::color()) ?>'/><text x='50%' y='56%' text-anchor='middle' dominant-baseline='middle' font-family='Arial' font-weight='700' font-size='18' fill='white'><?= e(mb_strtoupper(mb_substr($appName, 0, 1))) ?></text></svg>">
+<?php endif; ?>
     <link rel="stylesheet" href="<?= asset('css/app.css') ?>">
 <?php foreach (glob(BASE_PATH . '/public/assets/css/modules/*.css') ?: [] as $__css): ?>
     <link rel="stylesheet" href="<?= asset('css/modules/' . basename($__css)) ?>">
 <?php endforeach; ?>
+<?php if ($__brandCss = App\Core\Branding::css()): ?>
+    <style id="brand-css"><?= $__brandCss ?></style>
+<?php endif; ?>
 </head>
 <body>
 <div class="app">
     <aside class="sidebar" id="sidebar">
         <a class="brand" href="<?= url('/') ?>">
-            <span class="brand-logo">S</span>
+            <?php if ($__logo = App\Core\Branding::logoUrl()): ?><span class="brand-logo has-img"><img src="<?= e($__logo) ?>" alt=""></span><?php else: ?><span class="brand-logo"><?= e(mb_strtoupper(mb_substr($appName, 0, 1))) ?></span><?php endif; ?>
             <span class="brand-name"><?= e($appName) ?></span>
                 </a>
         <?php if ($memberships || can('tenants.view')): ?>
@@ -199,6 +207,7 @@ $toasts = Session::getFlash('_toasts', []);
                         <a href="<?= url('/profile') ?>"><?= icon('user', 16) ?> Το προφίλ μου</a>
                         <?php if ($crm): ?><a href="<?= url('/crm/menu', ['scope' => 'mine']) ?>"><?= icon('menu', 16) ?> Το μενού μου</a><?php endif; ?>
                         <a href="<?= url('/profile#security') ?>"><?= icon('lock', 16) ?> Ασφάλεια</a>
+                        <a href="<?= url('/preferences') ?>"><?= icon('sun', 16) ?> Προτιμήσεις</a>
                         <a href="<?= url('/notifications/settings') ?>"><?= icon('bell', 16) ?> Ειδοποιήσεις</a>
                         <?php if (can('api.access')): ?><a href="<?= url('/profile#api') ?>"><?= icon('code', 16) ?> API tokens</a><?php endif; ?>
                         <button type="button" data-app-tabs-toggle hidden><?= icon('tabs', 16) ?> <span data-label>Καρτέλες εφαρμογής</span></button>
@@ -306,6 +315,8 @@ $toasts = Session::getFlash('_toasts', []);
         'nav'    => $paletteNav,
         'toasts' => $toasts,
         'navPrefs' => $navPrefs,
+        'locale' => App\Core\Locale::client(),
+        'themeMode' => $__themeMode,
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 </script>
 <script src="<?= asset('js/app.js') ?>"></script>
