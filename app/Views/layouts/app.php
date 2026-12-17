@@ -160,6 +160,27 @@ $toasts = Session::getFlash('_toasts', []);
                 <?php if (App\Core\Tenant::id() && can('org.messages.use')): ?>
                 <a class="btn-icon msg-trigger" href="<?= url('/messages') ?>" data-msg-badge title="Μηνύματα" aria-label="Μηνύματα"><?= icon('message') ?></a>
                 <?php endif; ?>
+                <div class="ntf" data-ntf data-ntf-user="<?= (int) $me['id'] ?>">
+                    <button type="button" class="btn-icon ntf-trigger" data-ntf-toggle title="Ειδοποιήσεις" aria-label="Ειδοποιήσεις" aria-haspopup="dialog" aria-expanded="false">
+                        <?= icon('bell') ?><span class="ntf-badge" data-ntf-badge hidden></span>
+                    </button>
+                    <div class="ntf-panel" data-ntf-panel role="dialog" aria-label="Ειδοποιήσεις" hidden>
+                        <header class="ntf-panel-head">
+                            <strong>Ειδοποιήσεις</strong>
+                            <div class="ntf-panel-tools">
+                                <button type="button" class="btn-icon btn-icon-sm" data-ntf-readall title="Σήμανση όλων ως αναγνωσμένων" aria-label="Σήμανση όλων ως αναγνωσμένων"><?= icon('check', 16) ?></button>
+                                <a class="btn-icon btn-icon-sm" href="<?= url('/notifications/settings') ?>" title="Ρυθμίσεις ειδοποιήσεων" aria-label="Ρυθμίσεις ειδοποιήσεων"><?= icon('settings', 16) ?></a>
+                            </div>
+                        </header>
+                        <div class="ntf-seg" role="tablist">
+                            <button type="button" class="active" data-ntf-view="inbox" role="tab">Όλες</button>
+                            <button type="button" data-ntf-view="unread" role="tab">Αδιάβαστες <span data-ntf-unread-n></span></button>
+                        </div>
+                        <div class="ntf-list" data-ntf-list aria-live="polite"></div>
+                        <a class="ntf-panel-foot" href="<?= url('/notifications') ?>">Όλες οι ειδοποιήσεις ›</a>
+                    </div>
+                    <div data-ntf-icons hidden><?php foreach (['bell', 'user-check', 'clock', 'target', 'receipt', 'message', 'zap', 'megaphone', 'shield', 'check-square', 'alert', 'archive', 'check', 'eye', 'inbox', 'trash', 'refresh', 'bell-off'] as $__i): ?><span data-i="<?= $__i ?>"><?= icon($__i, 16) ?></span><?php endforeach; ?></div>
+                </div>
                 <button class="btn-icon" data-theme-toggle title="Εναλλαγή θέματος" aria-label="Εναλλαγή θέματος">
                     <span class="theme-light"><?= icon('moon') ?></span>
                     <span class="theme-dark"><?= icon('sun') ?></span>
@@ -178,6 +199,7 @@ $toasts = Session::getFlash('_toasts', []);
                         <a href="<?= url('/profile') ?>"><?= icon('user', 16) ?> Το προφίλ μου</a>
                         <?php if ($crm): ?><a href="<?= url('/crm/menu', ['scope' => 'mine']) ?>"><?= icon('menu', 16) ?> Το μενού μου</a><?php endif; ?>
                         <a href="<?= url('/profile#security') ?>"><?= icon('lock', 16) ?> Ασφάλεια</a>
+                        <a href="<?= url('/notifications/settings') ?>"><?= icon('bell', 16) ?> Ειδοποιήσεις</a>
                         <?php if (can('api.access')): ?><a href="<?= url('/profile#api') ?>"><?= icon('code', 16) ?> API tokens</a><?php endif; ?>
                         <button type="button" data-app-tabs-toggle hidden><?= icon('tabs', 16) ?> <span data-label>Καρτέλες εφαρμογής</span></button>
                         <hr>

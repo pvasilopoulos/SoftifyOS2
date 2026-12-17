@@ -35,6 +35,7 @@ $directory = [
     'Οργανισμός' => $hasTenant ? [
         ['/organization#members', 'users', 'Μέλη & ρόλοι', 'Προσκλήσεις, ρόλοι και πρόσβαση των μελών του οργανισμού.', 'org.members', 'χρήστες ομάδα πρόσκληση'],
         ['/organization#settings', 'briefcase', 'Στοιχεία εταιρείας', 'Επωνυμία, ΑΦΜ, ΔΟΥ, διεύθυνση, IBAN και νόμισμα.', 'org.settings', 'αφμ λογότυπο iban νόμισμα παραστατικά'],
+        ['/settings/notifications', 'megaphone', 'Ειδοποιήσεις & ανακοινώσεις', 'Προεπιλογές ειδοποιήσεων, υποχρεωτικές κατηγορίες και ανακοινώσεις προς τα μέλη.', 'org.notifications.manage', 'ειδοποιήσεις notifications ανακοινώσεις announcements κουδούνι υπενθυμίσεις'],
         ['/settings/uploads#org', 'folder', 'Αρχεία & ανεβάσματα', 'Μέγεθος, πλήθος και τύποι αρχείων στις εγγραφές και στο chat, και χώρος του οργανισμού.', 'org.settings', 'αρχεία ανέβασμα upload μέγεθος τύποι καταλήξεις συνημμένα chat χώρος quota'],
     ] : [],
     'Τιμολόγηση' => $hasTenant ? [
@@ -91,6 +92,7 @@ $directory = [
     'Ο λογαριασμός μου' => [
         ['/profile#account', 'user', 'Προσωπικά στοιχεία', 'Όνομα, email, φωτογραφία.', null, 'προφίλ'],
         ['/profile#security', 'lock', 'Κωδικός & 2FA', 'Αλλαγή κωδικού και έλεγχος δύο βημάτων.', null, 'password authenticator ασφάλεια'],
+        ['/notifications/settings', 'bell', 'Ειδοποιήσεις', 'Τι ειδοποιήσεις λαμβάνετε, ειδοποιήσεις browser, ήχος και ώρες ησυχίας.', null, 'ειδοποιήσεις notifications browser ήχος ησυχία κουδούνι'],
         ['/profile#sessions', 'server', 'Συνδεδεμένες συσκευές', 'Ενεργές συνεδρίες και αποσύνδεση συσκευών.', null, 'sessions'],
         ['/profile#permissions', 'key', 'Τα δικαιώματά μου', 'Τι μπορείτε να κάνετε και γιατί.', null, ''],
         ['/profile#api', 'key', 'API tokens', 'Προσωπικά tokens για το REST API.', 'api.access', 'token'],

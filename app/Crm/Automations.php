@@ -131,6 +131,7 @@ final class Automations
         'update_contact' => 'Ενημέρωση συνδεδεμένης επαφής (απλή)',
         'add_note'       => 'Προσθήκη σημείωσης',
         'webhook'        => 'Αποστολή σε URL (webhook)',
+        'notify'         => 'Ειδοποίηση χρηστών',
     ];
 
     /** Πεδία που επιτρέπεται να αλλάξει η ενέργεια update_field */
@@ -488,6 +489,9 @@ final class Automations
                     'automation_id' => $rule['id'],
                     'created_at'    => now(),
                 ]);
+                if ($assign && $actType !== 'note') {
+                    \App\Notifications\Sources::activityAssigned((int) $assign, (int) $id, ['type' => $actType, 'subject' => self::template((string) ($a['subject'] ?? 'Εργασία'), $data), 'due_at' => $due, 'priority' => $a['priority'] ?? 'normal']);
+                }
                 return "Δημιουργήθηκε δραστηριότητα #{$id}";
 
             case 'assign_owner':
@@ -541,6 +545,33 @@ final class Automations
                     'created_at'    => now(),
                 ]);
                 return 'Προστέθηκε σημείωση';
+
+            case 'notify':
+                $users = [];
+                foreach ((array) ($a['to'] ?? []) as $who) {
+                    $who = (string) $who;
+                    if (str_starts_with($who, 'team:')) {
+                        $users = array_merge($users, array_map('intval', array_column(db()->all('SELECT m.user_id FROM crm_team_members m JOIN crm_teams t ON t.id = m.team_id WHERE t.id = ? AND t.tenant_id = ?', [(int) substr($who, 5), $tid]), 'user_id')));
+                    } elseif ($who === 'all') {
+                        $users = array_merge($users, array_map('intval', array_column(tenant_members(), 'id')));
+                    } elseif (($u = self::resolveUser($who, $data)) !== null) {
+                        $users[] = $u;
+                    }
+                }
+                $users = array_values(array_unique(array_filter($users)));
+                if (!$users) {
+                    return 'Παραλείφθηκε: κανένας παραλήπτης';
+                }
+                $n = \App\Notifications\Notifier::asSystem(static fn () => \App\Notifications\Notifier::send($users, 'automations', 'automation', [
+                    'title' => mb_substr(self::template((string) ($a['title'] ?? ''), $data), 0, 200) ?: (string) $rule['name'],
+                    'body'  => mb_substr(self::template((string) ($a['body'] ?? ''), $data), 0, 600),
+                    'url'   => \App\Notifications\Notifier::entityUrl($entityType, $entityId),
+                    'icon'  => 'zap',
+                    'entity_type' => $entityType,
+                    'entity_id'   => $entityId,
+                    'priority'    => ($a['priority'] ?? '') === 'high' ? 1 : 0,
+                ]));
+                return 'Ειδοποιήθηκαν ' . $n . ' χρήστες';
 
             case 'webhook':
                 $url = (string) ($a['url'] ?? '');

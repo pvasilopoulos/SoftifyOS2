@@ -847,11 +847,19 @@ final class Messenger
             'SELECT user_id FROM msg_members WHERE channel_id = ? AND user_id IN (' . Database::in($ids) . ')',
             [$channelId, ...$ids]
         ), 'user_id'));
+        $fresh = [];
         foreach ($members as $u) {
-            db()->query('INSERT IGNORE INTO msg_mentions (message_id, user_id, channel_id, created_at) VALUES (?, ?, ?, ?)', [$messageId, $u, $channelId, now()]);
+            if (db()->query('INSERT IGNORE INTO msg_mentions (message_id, user_id, channel_id, created_at) VALUES (?, ?, ?, ?)', [$messageId, $u, $channelId, now()])->rowCount()) {
+                $fresh[] = $u;
+            }
             if ($rootId) {
                 db()->query('INSERT IGNORE INTO msg_thread_reads (root_id, user_id, last_read_id) VALUES (?, ?, ?)', [$rootId, $u, $messageId - 1]);
             }
+        }
+        if ($fresh) {
+            $ch = db()->first('SELECT type, name FROM msg_channels WHERE id = ?', [$channelId]);
+            $label = !$ch ? 'συνομιλία' : ($ch['type'] === 'channel' ? '#' . $ch['name'] : ($ch['type'] === 'dm' ? 'προσωπικό μήνυμα' : ($ch['name'] ? '«' . $ch['name'] . '»' : 'ομαδική συνομιλία')));
+            \App\Notifications\Sources::mention($fresh, $messageId, $label . ($rootId ? ' (νήμα)' : ''), self::plain($body));
         }
     }
 

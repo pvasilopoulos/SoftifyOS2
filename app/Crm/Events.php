@@ -145,6 +145,8 @@ final class Events
         } catch (Throwable $e) {
             self::logError($e);
         }
+        // Ειδοποιήσεις χρηστών (ανάθεση, στάδιο ευκαιρίας, εξόφληση…)· ποτέ δεν σταματά τη ροή
+        \App\Notifications\Notifier::onEvent($event, $entityType, $entityId, $data, $changes);
         try {
             Webhooks::dispatch($event, [
                 'event'       => $event,

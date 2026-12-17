@@ -602,6 +602,28 @@
                     row.read = () => ({ type, field: fieldSel.value, value: valueEl.value });
                     break;
                 }
+                case 'notify': {
+                    // Παραλήπτες: πολλαπλή επιλογή (υπεύθυνος, όποιος το προκάλεσε, όλα τα μέλη, ομάδες, συγκεκριμένα μέλη)
+                    const opts = [
+                        { id: 'owner', label: 'Υπεύθυνος της εγγραφής' },
+                        { id: 'creator', label: 'Χρήστης που προκάλεσε το συμβάν' },
+                        { id: 'all', label: 'Όλα τα μέλη του οργανισμού' },
+                        ...meta.options.team.map((t) => ({ id: 'team:' + t.id, label: t.label, group: 'Ομάδα' })),
+                        ...meta.options.user.map((u) => ({ id: 'user:' + u.id, label: u.label, group: 'Συγκεκριμένο μέλος' })),
+                    ];
+                    const to = select(opts, null);
+                    to.multiple = true;
+                    to.size = Math.min(8, opts.length + 2);
+                    const chosen = Array.isArray(a.to) ? a.to : ['owner'];
+                    Array.from(to.options).forEach((o) => { o.selected = chosen.includes(o.value); });
+                    field('Παραλήπτες', to, { hint: 'Ctrl/⌘ + κλικ για πολλούς. Δεν ειδοποιείται όποιος δεν είναι ενεργό μέλος.' });
+                    const prio = field('Σημασία', select([{ id: 'normal', label: 'Κανονική' }, { id: 'high', label: 'Υψηλή' }], a.priority || 'normal'));
+                    const title = field('Τίτλος', input(a.title, { maxlength: 200, placeholder: 'π.χ. Νέα ευκαιρία: {title}' }), { wide: true, hint: placeholderHint });
+                    withPlaceholders(title);
+                    const body = field('Κείμενο (προαιρετικά)', textarea(a.body, { maxlength: 600 }), { wide: true });
+                    row.read = () => ({ type, to: Array.from(to.selectedOptions).map((o) => o.value), title: title.value, body: body.value, priority: prio.value });
+                    break;
+                }
                 case 'add_note': {
                     const subject = field('Θέμα', input(a.subject, { maxlength: 190, placeholder: 'Σημείωση αυτοματισμού' }), { wide: true, hint: placeholderHint });
                     withPlaceholders(subject);

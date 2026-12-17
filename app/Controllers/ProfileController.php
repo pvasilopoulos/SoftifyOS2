@@ -85,6 +85,7 @@ final class ProfileController extends Controller
             $revoked = Auth::revokeAllSessions((int) $user['id'], Auth::sessionKey());
         }
         Audit::log('profile.password_changed', 'Αλλαγή κωδικού' . ($revoked ? " και τερματισμός {$revoked} συνεδριών" : ''), 'user', $user['id']);
+        \App\Notifications\Sources::security((int) $user['id'], 'security.password', 'Ο κωδικός σας άλλαξε', 'Αν δεν το κάνατε εσείς, επικοινωνήστε αμέσως με τον διαχειριστή.');
         Session::toast('success', 'Ο κωδικός άλλαξε.');
         redirect('/profile#security');
     }
@@ -100,6 +101,7 @@ final class ProfileController extends Controller
         db()->update('users', ['totp_secret' => $secret, 'totp_enabled' => 1], 'id = ?', [$user['id']]);
         Session::forget('2fa_setup_secret');
         Audit::log('profile.2fa_enabled', 'Ενεργοποίηση 2FA', 'user', $user['id']);
+        \App\Notifications\Sources::security((int) $user['id'], 'security.2fa_on', 'Ενεργοποιήθηκε ο έλεγχος δύο βημάτων', 'Ο λογαριασμός σας προστατεύεται πλέον και με κωδικό από την εφαρμογή επαλήθευσης.');
         Session::toast('success', 'Ο έλεγχος δύο βημάτων ενεργοποιήθηκε.');
         redirect('/profile#security');
     }
@@ -113,6 +115,7 @@ final class ProfileController extends Controller
         }
         db()->update('users', ['totp_secret' => null, 'totp_enabled' => 0], 'id = ?', [$user['id']]);
         Audit::log('profile.2fa_disabled', 'Απενεργοποίηση 2FA', 'user', $user['id']);
+        \App\Notifications\Sources::security((int) $user['id'], 'security.2fa_off', 'Απενεργοποιήθηκε ο έλεγχος δύο βημάτων', 'Αν δεν το κάνατε εσείς, αλλάξτε κωδικό και ενεργοποιήστε τον ξανά.');
         Session::toast('warning', 'Ο έλεγχος δύο βημάτων απενεργοποιήθηκε.');
         redirect('/profile#security');
     }
@@ -158,6 +161,7 @@ final class ProfileController extends Controller
             'created_at' => now(),
         ]);
         Audit::log('profile.token_created', "Νέο API token: {$data['token_name']}", 'user', $this->userId());
+        \App\Notifications\Sources::security($this->userId(), 'security.token', 'Νέο API token: ' . $data['token_name'], 'Δημιουργήθηκε προσωπικό token πρόσβασης στο API.');
         Session::flash('new_token', $plain);
         Session::toast('success', 'Το token δημιουργήθηκε. Αντιγράψτε το τώρα — δεν θα εμφανιστεί ξανά.');
         redirect('/profile#api');

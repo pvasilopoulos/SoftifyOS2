@@ -251,6 +251,9 @@ final class ActivityController extends CrmController
         if ($changes) {
             Audit::log('crm.activity_updated', 'Ενημέρωση δραστηριότητας: ' . $row['subject'], 'activity', $before['id'], ['changes' => $changes]);
         }
+        if ($row['assigned_to'] && (int) $row['assigned_to'] !== (int) $before['assigned_to'] && !$row['done_at'] && !$isNote) {
+            \App\Notifications\Sources::activityAssigned((int) $row['assigned_to'], (int) $before['id'], array_merge($before, $row));
+        }
         if (!$before['done_at'] && $row['done_at'] && !$isNote) {
             $this->touch($contactId);
             Audit::log('crm.activity_completed', 'Ολοκληρώθηκε: ' . $row['subject'], 'activity', $before['id']);
@@ -321,6 +324,9 @@ final class ActivityController extends CrmController
                         }
                         db()->update('crm_activities', ['assigned_to' => $assignee], ...$where);
                         Audit::log('crm.activity_updated', 'Ανάθεση: ' . $a['subject'], 'activity', $id, ['changes' => ['assigned_to' => ['from' => $a['assigned_to'], 'to' => $assignee]]]);
+                        if (!$a['done_at'] && $a['type'] !== 'note') {
+                            \App\Notifications\Sources::activityAssigned($assignee, $id, $a);
+                        }
                         break;
                     case 'delete':
                         db()->delete('crm_activities', ...$where);

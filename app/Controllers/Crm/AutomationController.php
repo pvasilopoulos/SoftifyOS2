@@ -41,13 +41,13 @@ final class AutomationController extends CrmController
 
     /** Ενέργειες που υποστηρίζονται ανά οντότητα του trigger */
     public const ENTITY_ACTIONS = [
-        'contact'  => ['create_task', 'set_field', 'assign_owner', 'add_tag', 'add_note', 'php', 'webhook', 'update_field', 'update_contact'],
-        'company'  => ['create_task', 'set_field', 'assign_owner', 'add_tag', 'add_note', 'php', 'webhook', 'update_field'],
-        'branch'   => ['create_task', 'set_field', 'add_note', 'php', 'webhook'],
-        'deal'     => ['create_task', 'set_field', 'assign_owner', 'add_tag', 'add_note', 'php', 'webhook', 'update_field', 'update_contact'],
-        'activity' => ['create_task', 'set_field', 'add_note', 'php', 'webhook', 'update_contact'],
-        'quote'    => ['create_task', 'set_field', 'add_note', 'php', 'webhook', 'update_contact'],
-        'invoice'  => ['create_task', 'set_field', 'add_note', 'php', 'webhook', 'update_contact'],
+        'contact'  => ['create_task', 'notify', 'set_field', 'assign_owner', 'add_tag', 'add_note', 'php', 'webhook', 'update_field', 'update_contact'],
+        'company'  => ['create_task', 'notify', 'set_field', 'assign_owner', 'add_tag', 'add_note', 'php', 'webhook', 'update_field'],
+        'branch'   => ['create_task', 'notify', 'set_field', 'add_note', 'php', 'webhook'],
+        'deal'     => ['create_task', 'notify', 'set_field', 'assign_owner', 'add_tag', 'add_note', 'php', 'webhook', 'update_field', 'update_contact'],
+        'activity' => ['create_task', 'notify', 'set_field', 'add_note', 'php', 'webhook', 'update_contact'],
+        'quote'    => ['create_task', 'notify', 'set_field', 'add_note', 'php', 'webhook', 'update_contact'],
+        'invoice'  => ['create_task', 'notify', 'set_field', 'add_note', 'php', 'webhook', 'update_contact'],
     ];
 
     public const ENTITY_LABELS = [
@@ -462,6 +462,31 @@ final class AutomationController extends CrmController
                         continue 2;
                     }
                     $out[] = ['type' => $type, 'field' => $field, 'value' => $value];
+                    break;
+
+                case 'notify':
+                    $title = $str('title', 200);
+                    if ($title === '') {
+                        $err('απαιτείται τίτλος ειδοποίησης.');
+                        continue 2;
+                    }
+                    $to = [];
+                    foreach (array_slice((array) ($a['to'] ?? []), 0, 30) as $who) {
+                        $who = (string) $who;
+                        if (in_array($who, ['owner', 'creator', 'all'], true)) {
+                            $to[] = $who;
+                        } elseif (str_starts_with($who, 'user:') && $this->memberOrNull(substr($who, 5))) {
+                            $to[] = 'user:' . (int) substr($who, 5);
+                        } elseif (str_starts_with($who, 'team:') && $this->relatedOrNull('crm_teams', (int) substr($who, 5))) {
+                            $to[] = 'team:' . (int) substr($who, 5);
+                        }
+                    }
+                    $to = array_values(array_unique($to));
+                    if (!$to) {
+                        $err('επιλέξτε τουλάχιστον έναν παραλήπτη.');
+                        continue 2;
+                    }
+                    $out[] = ['type' => $type, 'to' => $to, 'title' => $title, 'body' => $str('body', 600), 'priority' => ($a['priority'] ?? '') === 'high' ? 'high' : 'normal'];
                     break;
 
                 case 'add_note':

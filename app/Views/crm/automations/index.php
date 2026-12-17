@@ -39,6 +39,12 @@ $describeAction = static function (array $a, string $entity = '') use ($valueLab
         'add_tag'        => 'Ετικέτα «' . ($a['tag'] ?? '') . '»',
         'update_field', 'update_contact' => ($a['type'] === 'update_contact' ? 'Επαφή: ' : '') . ($types[$a['field'] ?? ''][0] ?? ($a['field'] ?? '')) . ' → ' . $valueLabel($types[$a['field'] ?? ''][1] ?? 'text', $a['value'] ?? ''),
         'add_note'       => 'Σημείωση «' . ($a['subject'] ?? '') . '»',
+        'notify'         => 'Ειδοποίηση «' . ($a['title'] ?? '') . '» → ' . implode(', ', array_map(static fn ($w) => match (true) {
+            $w === 'owner' => 'υπεύθυνος', $w === 'creator' => 'αυτός που το προκάλεσε', $w === 'all' => 'όλα τα μέλη',
+            str_starts_with((string) $w, 'user:') => $labels['user'][(int) substr((string) $w, 5)] ?? 'μέλος',
+            str_starts_with((string) $w, 'team:') => 'ομάδα ' . ($labels['team'][(int) substr((string) $w, 5)] ?? ''),
+            default => '?',
+        }, (array) ($a['to'] ?? []))),
         'set_field'      => ((($a['target'] ?? 'self') !== 'self') ? (App\Crm\FieldWriter::ENTITY_LABELS[$a['target']] ?? '') . ': ' : '') . (App\Crm\FieldWriter::targets(($a['target'] ?? 'self') === 'self' ? $entity : $a['target'])[$a['field'] ?? '']['label'] ?? ($a['field'] ?? '')) . ' → ' . mb_substr((string) ($a['value'] ?? ''), 0, 60),
         'php'            => 'PHP: ' . (App\Actions\Registry::get((string) ($a['key'] ?? ''))?->label() ?? ($a['key'] ?? '?')),
         'webhook'        => 'Webhook → ' . (parse_url((string) ($a['url'] ?? ''), PHP_URL_HOST) ?: '?'),

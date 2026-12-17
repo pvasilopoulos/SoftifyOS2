@@ -192,6 +192,11 @@ final class Auth
 
         $labels = ['password' => '', 'remember' => ' (remember me)', '2fa' => ' (με 2FA)', 'microsoft' => ' (με Microsoft)', 'microsoft+2fa' => ' (με Microsoft και 2FA)'];
         Audit::log('auth.login', 'Σύνδεση στο σύστημα' . ($labels[$via] ?? ''), 'user', $user['id']);
+        try {
+            \App\Notifications\Sources::login((int) $user['id'], (string) request_ip(), (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
+        } catch (\Throwable) {
+            // η σύνδεση δεν εξαρτάται από τις ειδοποιήσεις
+        }
     }
 
     public static function logout(): void
