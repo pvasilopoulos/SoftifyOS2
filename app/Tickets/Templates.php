@@ -7,7 +7,8 @@ use App\Core\Tenant;
 
 /**
  * Πρότυπα email προς τον πελάτη (παραλαβή, εκτός ωραρίου, επίλυση, ερωτηματολόγιο ικανοποίησης, σύνδεσμος πύλης)
- * ανά τμήμα και γλώσσα, με μεταβλητές {{ticket.number}}, {{customer.name}} κ.ά. (κοινή λίστα: Vars).
+ * με πολλά ονομασμένα πρότυπα ανά γεγονός (επιλογή: TemplateMap), μεταβλητές {{ticket.number}}, {{customer.name}} κ.ά. (κοινή λίστα: Vars)
+ * και πλαίσιο του Email builder ανά πρότυπο (ή του mailbox / προεπιλογής).
  */
 final class Templates
 {
@@ -65,17 +66,19 @@ final class Templates
         ], $extra);
     }
 
-    /** Πρότυπο (του τμήματος, αλλιώς γενικό, αλλιώς προεπιλογή). null αν είναι ανενεργό. */
+    /** Το πρότυπο που ισχύει χωρίς ticket (π.χ. σύνδεσμος πύλης): τμήμα → προεπιλογή. null = κανένα email. */
     public static function get(string $key, ?int $departmentId = null, string $lang = 'el', ?int $tid = null): ?array
     {
         $tid ??= (int) Tenant::id();
-        $row = null;
-        if ($departmentId) {
-            $row = db()->first('SELECT * FROM ticket_templates WHERE tenant_id = ? AND `key` = ? AND department_id = ? AND language = ?', [$tid, $key, $departmentId, $lang]);
-        }
-        $row ??= db()->first('SELECT * FROM ticket_templates WHERE tenant_id = ? AND `key` = ? AND department_id IS NULL AND language = ?', [$tid, $key, $lang]);
-        if ($row) {
-            return (int) $row['active'] ? ['subject' => $row['subject'], 'body' => $row['body']] : null;
+        $r = TemplateMap::resolve($key, ['tenant_id' => $tid, 'department_id' => $departmentId, 'language' => $lang], $tid);
+        return $r['send'] ? self::source($key, $r['template']) : null;
+    }
+
+    /** Θέμα και κείμενο: του προτύπου ή το ενσωματωμένο */
+    private static function source(string $key, ?array $tpl): ?array
+    {
+        if ($tpl) {
+            return ['subject' => (string) $tpl['subject'], 'body' => (string) $tpl['body']];
         }
         $d = self::DEFAULTS[$key] ?? null;
         return $d ? ['subject' => $d[2], 'body' => $d[3]] : null;
@@ -84,18 +87,52 @@ final class Templates
     /** [θέμα, html] με αντικατάσταση μεταβλητών (το κείμενο του προτύπου μένει απλό κείμενο) */
     public static function render(string $key, array $t, array $extra = []): ?array
     {
-        $tpl = self::get($key, $t['department_id'] ? (int) $t['department_id'] : null, (string) ($t['language'] ?: 'el'), (int) $t['tenant_id']);
-        if (!$tpl) {
-            return null;
+        $c = self::compose($key, $t, $extra);
+        return $c['send'] ? [$c['subject'], $c['html']] : null;
+    }
+
+    /**
+     * Τι θα φύγει για ένα γεγονός, μέσω του «Ποιο πρότυπο φεύγει» (TemplateMap):
+     * ['send', 'template' (γραμμή ή null = ενσωματωμένο), 'label' (πού βρέθηκε), 'steps', 'layout', 'subject', 'html' (περιεχόμενο), 'full' (με πλαίσιο)].
+     * $t μπορεί να είναι ψευδο-ticket χωρίς id (π.χ. σύνδεσμος πύλης).
+     */
+    public static function compose(string $key, array $t, array $extra = [], ?int $tid = null): array
+    {
+        $tid ??= (int) ($t['tenant_id'] ?? 0) ?: (int) Tenant::id();
+        return self::build($key, TemplateMap::resolve($key, $t, $tid), $t, $extra, $tid);
+    }
+
+    /** Όπως compose(), αλλά με συγκεκριμένο πρότυπο (π.χ. ενέργεια αυτοματισμού «Email στον πελάτη από πρότυπο») */
+    public static function composeWith(array $tpl, array $t, array $extra = []): array
+    {
+        $tid = (int) $t['tenant_id'];
+        $tpl = TemplateMap::variant($tpl, (string) ($t['language'] ?? '') ?: 'el', $tid);
+        $res = ['send' => true, 'template' => $tpl, 'scope' => 'action', 'ref' => '', 'label' => 'Ενέργεια αυτοματισμού', 'steps' => []];
+        return self::build((string) $tpl['key'], $res, $t, $extra, $tid);
+    }
+
+    private static function build(string $key, array $res, array $t, array $extra, int $tid): array
+    {
+        $out = $res + ['layout' => null, 'subject' => null, 'html' => null, 'full' => null];
+        $src = $res['send'] ? self::source($key, $res['template']) : null;
+        if (!$src) {
+            $out['send'] = false;
+            return $out;
         }
-        return self::format($tpl, self::context($t, $extra));
+        $real = array_key_exists('number', $t) ? $t : null; // ψευδο-ticket (π.χ. σύνδεσμος πύλης): χωρίς στοιχεία ticket
+        $ctx = self::context($real, $extra, ['tid' => $tid]);
+        [$out['subject'], $out['html']] = self::format($src, $ctx);
+        $layoutId = (int) ($res['template']['layout_id'] ?? 0);
+        $out['layout'] = ($layoutId ? EmailLayouts::find($layoutId, $tid) : null) ?? EmailLayouts::forTicket($t + ['tenant_id' => $tid, 'mailbox_id' => null], $tid);
+        $out['full'] = EmailLayouts::wrap($out['layout'], $out['html'], $ctx, $out['subject'], false);
+        return $out;
     }
 
     /** Αυτόματο email μέσα στο πλαίσιο email (Email builder) του mailbox / οργανισμού, χωρίς υπογραφή συνεργάτη */
-    public static function wrap(?array $t, string $html, string $subject, array $extra = [], ?int $tid = null): string
+    public static function wrap(?array $t, string $html, string $subject, array $extra = [], ?int $tid = null, ?array $layout = null): string
     {
         $tid ??= (int) ($t['tenant_id'] ?? 0);
-        return EmailLayouts::wrap(EmailLayouts::forTicket($t, $tid), $html, self::context($t, $extra, ['tid' => $tid]), $subject, false);
+        return EmailLayouts::wrap($layout ?? EmailLayouts::forTicket($t, $tid), $html, self::context($t, $extra, ['tid' => $tid]), $subject, false);
     }
 
     /** [θέμα, html] προτύπου με τις τιμές των μεταβλητών (και για email χωρίς ticket, π.χ. σύνδεσμος πύλης) */
@@ -106,18 +143,34 @@ final class Templates
     }
 
     /**
-     * Αυτόματο email προς τον αιτούντα (δεν μετρά ως απάντηση για το SLA). Καταγράφεται ως μήνυμα συστήματος.
+     * Αυτόματο email προς τον αιτούντα (δεν μετρά ως απάντηση για το SLA). Καταγράφεται ως μήνυμα συστήματος, με το πρότυπο που χρησιμοποιήθηκε.
+     * Το πρότυπο επιλέγεται από το «Ποιο πρότυπο φεύγει»· «κανένα email» = δεν στέλνεται τίποτα.
      */
     public static function sendAuto(string $key, array $t, array $extra = []): bool
     {
         if (!$t['requester_email'] || Mailboxes::blocked((string) $t['requester_email'], (int) $t['tenant_id'])) {
             return false;
         }
-        $r = self::render($key, $t, $extra);
-        if (!$r) {
-            return false;
+        $c = self::compose($key, $t, $extra);
+        return $c['send'] && self::deliver($t, $c, 'auto:' . $key);
+    }
+
+    /** Email από συγκεκριμένο πρότυπο (ενέργεια αυτοματισμού). RuntimeException αν δεν μπορεί να σταλεί. */
+    public static function sendTemplate(int $templateId, array $t): bool
+    {
+        $tpl = TemplateMap::templates((int) $t['tenant_id'])[$templateId] ?? throw new \RuntimeException('το πρότυπο δεν υπάρχει πια');
+        if (!$t['requester_email'] || $t['channel'] === 'internal') {
+            throw new \RuntimeException('το ticket δεν έχει email πελάτη');
         }
-        [$subject, $html] = $r;
+        if (Mailboxes::blocked((string) $t['requester_email'], (int) $t['tenant_id'])) {
+            throw new \RuntimeException('ο παραλήπτης είναι αποκλεισμένος');
+        }
+        return self::deliver($t, self::composeWith($tpl, $t), 'rule:' . $tpl['key']);
+    }
+
+    private static function deliver(array $t, array $c, string $via): bool
+    {
+        [$subject, $html] = [(string) $c['subject'], (string) $c['html']];
         $box = Mailboxes::forTicket($t);
         $error = null;
         $messageId = null;
@@ -127,7 +180,7 @@ final class Templates
             $lastIn = db()->first("SELECT message_id, external_id FROM ticket_messages WHERE ticket_id = ? AND kind = 'customer' ORDER BY id DESC LIMIT 1", [$t['id']]);
             Outbound::send($box, [
                 'from' => $from, 'to' => [(string) $t['requester_email']], 'cc' => [], 'bcc' => [],
-                'subject' => $subject, 'html' => $full = self::wrap($t, $html, $subject, $extra), 'text' => EmailLayouts::toText($full),
+                'subject' => $subject, 'html' => $c['full'], 'text' => EmailLayouts::toText((string) $c['full']),
                 'message_id' => $messageId, 'in_reply_to' => $lastIn['message_id'] ?? null, 'references' => array_filter([$lastIn['message_id'] ?? null]),
                 'reply_to' => $box['address'] ?? null, 'attachments' => [], 'auto' => true, 'reply_to_external' => null,
             ], (int) $t['tenant_id']);
@@ -137,7 +190,8 @@ final class Templates
         db()->insert('ticket_messages', [
             'tenant_id' => $t['tenant_id'], 'ticket_id' => $t['id'], 'kind' => 'system', 'to_list' => $t['requester_email'], 'subject' => mb_substr($subject, 0, 255),
             'body_html' => $html, 'body_text' => Tickets::toText($html), 'message_id' => $error ? null : $messageId, 'mail_status' => $error ? 'failed' : 'sent',
-            'mail_error' => $error, 'sent_at' => $error ? null : now(), 'via' => 'auto:' . $key, 'mailbox_id' => $box ? (int) $box['id'] : null, 'created_at' => now(),
+            'mail_error' => $error, 'sent_at' => $error ? null : now(), 'via' => $via, 'template_id' => isset($c['template']['id']) ? (int) $c['template']['id'] : null,
+            'mailbox_id' => $box ? (int) $box['id'] : null, 'created_at' => now(),
         ]);
         return $error === null;
     }

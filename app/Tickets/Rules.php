@@ -120,6 +120,9 @@ final class Rules
         'notify'        => ['Ειδοποίηση', 'select', 'recipients', ['t' => 'Μήνυμα (προαιρετικό, με μεταβλητές)']],
         'note'          => ['Εσωτερική σημείωση', 'textarea', null, []],
         'reply'         => ['Email στον πελάτη', 'textarea', null, ['rule' => true]],
+        'send_template' => ['Email στον πελάτη από πρότυπο', 'select', 'tpl_send', ['rule' => true]],
+        'email_template' => ['Ορισμός προτύπου email', 'select', 'email_templates', []],
+        'email_set'     => ['Ορισμός σετ προτύπων email', 'select', 'email_sets', []],
         'macro'         => ['Εφαρμογή macro', 'select', 'macros', ['rule' => true]],
         'confidential'  => ['Σήμανση εμπιστευτικού', 'none', null, []],
         'csat'          => ['Αποστολή αξιολόγησης (CSAT)', 'none', null, ['rule' => true]],
@@ -628,6 +631,42 @@ final class Rules
                 Tickets::addMessage($id, 'reply', Vars::textToHtml($v, Vars::context($t)), ['user_id' => $actor, 'via' => 'rule']);
                 self::$done[] = 'Email στον πελάτη';
                 return;
+            case 'send_template':
+                $tpl = TemplateMap::templates($tid)[(int) $v] ?? null;
+                if (!$tpl) {
+                    throw new RuntimeException('το πρότυπο δεν υπάρχει πια');
+                }
+                if (!Templates::sendTemplate((int) $v, $t)) {
+                    throw new RuntimeException('η αποστολή απέτυχε (δείτε το αρχείο email)');
+                }
+                self::$done[] = 'Email «' . $tpl['name'] . '»';
+                return;
+            case 'email_template':
+                [$ev, $val] = array_pad(explode(':', $v, 2), 2, '');
+                if (!in_array($ev, TemplateMap::TICKET_EVENTS, true)) {
+                    throw new RuntimeException('άγνωστο γεγονός email');
+                }
+                $ov = TemplateMap::overrides($t);
+                if ($val === 'auto') {
+                    unset($ov[$ev]);
+                } elseif ($val === 'none') {
+                    $ov[$ev] = 0;
+                } elseif (ctype_digit($val) && (TemplateMap::templates($tid)[(int) $val]['key'] ?? null) === $ev) {
+                    $ov[$ev] = (int) $val;
+                } else {
+                    throw new RuntimeException('το πρότυπο δεν υπάρχει πια');
+                }
+                TemplateMap::applyToTicket($t, $ov, $t['email_set_id'] ? (int) $t['email_set_id'] : null, $actor);
+                self::$done[] = 'Πρότυπο email · ' . (Templates::DEFAULTS[$ev][0] ?? $ev) . ': ' . TemplateMap::valueName($ov[$ev] ?? null, $tid);
+                return;
+            case 'email_set':
+                $set = $v === 'none' ? null : (ctype_digit($v) ? (int) $v : -1);
+                if ($set !== null && !isset(TemplateMap::sets($tid)[$set])) {
+                    throw new RuntimeException('το σετ δεν υπάρχει πια');
+                }
+                TemplateMap::applyToTicket($t, TemplateMap::overrides($t), $set, $actor);
+                self::$done[] = 'Σετ προτύπων email: ' . ($set ? TemplateMap::sets($tid)[$set] : '—');
+                return;
             case 'macro':
                 $m = db()->first("SELECT * FROM ticket_macros WHERE id = ? AND tenant_id = ? AND active = 1 AND scope <> 'personal'", [(int) $v, $tid]);
                 if (!$m) {
@@ -793,6 +832,9 @@ final class Rules
             'recipients' => array_merge([['assignee', 'Υπευθύνους (ή επικεφαλής)'], ['leads', 'Επικεφαλής τμήματος'], ['department', 'Όλο το τμήμα']], $users),
             'changed' => array_merge(array_map(static fn ($k, $v) => [$k, $v], array_keys(self::CHANGED), self::CHANGED), $cfFields),
             'macros' => array_map(static fn ($m) => [(string) $m['id'], (string) $m['name']], db()->all("SELECT id, name FROM ticket_macros WHERE tenant_id = ? AND active = 1 AND scope <> 'personal' ORDER BY name", [$tid])),
+            'tpl_send' => TemplateMap::actionOptions($tid, false),
+            'email_templates' => TemplateMap::actionOptions($tid, true),
+            'email_sets' => array_merge([['none', 'Κανένα σετ (αφαίρεση)']], array_map(static fn ($id, $n) => [(string) $id, (string) $n], array_keys(TemplateMap::sets($tid)), TemplateMap::sets($tid))),
             'cf_fields' => $cfFields,
             'dup_days' => [['1', 'Της τελευταίας ημέρας'], ['3', 'Των τελευταίων 3 ημερών'], ['7', 'Των τελευταίων 7 ημερών'], ['14', 'Των τελευταίων 14 ημερών'], ['30', 'Των τελευταίων 30 ημερών']],
             'weekdays' => array_map(static fn ($k, $v) => [(string) $k, $v], array_keys(self::WEEKDAYS), self::WEEKDAYS),

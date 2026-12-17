@@ -65,6 +65,8 @@ final class Setup
         'csat_scale'           => ['5', 'Κλίμακα', 'in:2,5'],
         'csat_comment'         => ['1', 'Σχόλιο με την αξιολόγηση', 'in:0,1'],
         'csat_expire_days'     => ['30', 'Ισχύς συνδέσμου (ημέρες)', 'integer|between:1,365'],
+        // Πρότυπα email: σειρά των επιπέδων στο «Ποιο πρότυπο φεύγει»
+        'template_order'       => ['type,category,priority,channel,department,mailbox', 'Σειρά επιλογής προτύπου email', 'max:120'],
     ];
 
     /** Ρυθμίσεις της σελίδας «Πύλη, φόρμα & CSAT» */
@@ -74,6 +76,8 @@ final class Setup
     /** Ρυθμίσεις της σελίδας «Χρόνος & χρέωση» (οι υπόλοιπες είναι στα «Γενικά») */
     public const BILLING_KEYS = ['time_tracking', 'time_unit', 'billable_default', 'hourly_rate', 'contract_auto', 'invoice_grouping', 'invoice_round', 'invoice_vat', 'invoice_product_id', 'asset_kinds', 'warranty_alert_days'];
     /** Ρυθμίσεις της σελίδας «SoftiAI» */
+    /** Ρυθμίσεις της σελίδας «Ποιο πρότυπο φεύγει» */
+    public const TEMPLATE_KEYS = ['template_order'];
     public const AI_KEYS = ['ai_enabled', 'ai_classify', 'ai_sentiment', 'ai_reply_tone', 'ai_instructions', 'ai_kb', 'ai_notes'];
 
     private static array $done = [];

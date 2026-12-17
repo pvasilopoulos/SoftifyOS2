@@ -1,0 +1,72 @@
+/* Πρότυπα email tickets: λίστα προτύπων, «Ποιο πρότυπο φεύγει», κάρτα στο ticket */
+.tkt-intro p { margin: 0 0 6px; }
+.tkt-item summary b { font-weight: 600; }
+.tkt-subj { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tkt-item-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin-top: 8px; }
+.tkt-item-actions form { margin: 0; }
+.tkt-new summary { color: var(--primary, #4f46e5); font-weight: 500; }
+.tkt-danger { color: var(--danger, #dc2626); }
+
+/* σειρά επιπέδων */
+.tkt-order { list-style: none; margin: 10px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; counter-reset: none; }
+.tkt-order li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 13px; }
+.tkt-order li:not(:last-child)::after { content: "→"; color: var(--text-3, #94a3b8); margin-left: 6px; }
+.tkt-order li.is-fixed { background: var(--surface-2, transparent); }
+.tkt-order-n { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--surface-3); font-size: 11px; font-weight: 600; }
+.tkt-order-move { display: inline-flex; gap: 2px; margin: 0; }
+.tkt-mini { padding: 0 5px; min-height: 22px; font-size: 10px; line-height: 1; }
+
+/* πίνακας ανάθεσης */
+.tkt-defaults { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.tkt-defaults .field { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 13px; }
+.tkt-matrix th[scope="row"] { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 500; color: var(--text); white-space: nowrap; }
+.tkt-matrix thead th { white-space: normal; }
+.tkt-matrix td { min-width: 170px; }
+.tkt-matrix .tkt-group th { background: var(--surface-2, var(--surface-3)); text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); font-weight: 600; }
+.tkt-cell { width: 100%; min-width: 140px; }
+.tkt-cell.is-inherit { color: var(--text-3, #94a3b8); border-style: dashed; }
+.tkt-cell.is-set { border-color: color-mix(in srgb, var(--primary, #4f46e5) 55%, var(--border)); background: color-mix(in srgb, var(--primary, #4f46e5) 7%, var(--surface)); font-weight: 500; }
+.tkt-cell.is-none { border-color: color-mix(in srgb, #dc2626 45%, var(--border)); color: var(--text-2); }
+[data-tkt-matrix].only-set tr.is-empty { display: none; }
+.tkt-matrix-foot { display: flex; align-items: center; gap: 10px; position: sticky; bottom: 0; background: var(--surface); z-index: 2; }
+.tkt-key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--border); vertical-align: -2px; }
+.tkt-key.is-set { border-color: var(--primary, #4f46e5); background: color-mix(in srgb, var(--primary, #4f46e5) 20%, transparent); }
+.tkt-key.is-none { border-color: #dc2626; }
+.tkt-key.is-inherit { border-style: dashed; }
+
+/* σετ */
+.tkt-set { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.tkt-set form { margin: 0; }
+.tkt-set-form { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 260px; }
+.tkt-set-form .input { flex: 1; min-width: 140px; }
+.tkt-set-new { margin-top: 10px; }
+
+/* δοκιμή */
+.tkt-test-form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.tkt-test-form .input { max-width: 320px; }
+.tkt-test th[scope="row"] { text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); font-weight: 600; white-space: nowrap; }
+.tkt-none { color: var(--text-2); font-style: italic; }
+.tkt-why summary { cursor: pointer; font-size: 12px; }
+.tkt-why ol { margin: 4px 0 0; padding-left: 18px; }
+.tkt-why li.is-win { font-weight: 600; color: var(--text); }
+.tkt-previews { display: grid; gap: 8px; margin-top: 10px; }
+.tkt-preview { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+.tkt-preview summary { cursor: pointer; }
+.tkt-preview iframe { width: 100%; height: 420px; border: 1px solid var(--border); border-radius: 8px; margin-top: 8px; background: #fff; }
+
+/* κάρτα στο ticket */
+.tkt-side > details > summary { list-style: none; cursor: pointer; }
+.tkt-side > details > summary::-webkit-details-marker { display: none; }
+.tkt-side > details > summary h4 { margin: 0; }
+.tkt-side > details[open] > summary h4 { margin-bottom: 8px; }
+.tkt-side-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tkt-side-list li { display: grid; gap: 1px; font-size: 13px; }
+.tkt-side-eye { color: var(--text-3, #94a3b8); margin-left: 4px; }
+.tkt-side-eye:hover { color: var(--primary, #4f46e5); }
+.tkt-side-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.tkt-side-form label { display: grid; gap: 3px; font-size: 12.5px; color: var(--text-2); }
+.tkt-side-form .btn { justify-self: start; }
+
+/* Οι πλατιοί πίνακες (ανάθεση, δοκιμή) κυλούν μέσα στην κάρτα αντί να φαρδαίνουν τη σελίδα ρυθμίσεων */
+.tks-main { grid-template-columns: minmax(0, 1fr); }
+[data-tkt-matrix] { min-width: 0; }

@@ -13,7 +13,6 @@ use App\Tickets\Hours;
 use App\Tickets\Lists;
 use App\Tickets\Mailboxes;
 use App\Tickets\Setup;
-use App\Tickets\Templates;
 use Throwable;
 
 /**
@@ -30,7 +29,8 @@ final class TicketSettingsController extends CrmController
         'agents'        => ['user-check', 'Συνεργάτες', 'Διαθεσιμότητα, δεξιότητες, όριο ανοιχτών, βάρδιες, αναπληρωτές.'],
         'email'         => ['mail', 'Email & mailbox', 'Κοινόχρηστα mailbox ανά τμήμα, συγχρονισμός, αποστολείς, προστασία.'],
         'maillog'       => ['activity', 'Αρχείο email', 'Όλα τα εισερχόμενα και εξερχόμενα email, κατάσταση, σφάλματα, επανάληψη αποστολής.'],
-        'templates'     => ['file', 'Πρότυπα email', 'Αυτόματα email προς πελάτες: παραλαβή, εκτός ωραρίου, επίλυση, αξιολόγηση.'],
+        'templates'     => ['file', 'Πρότυπα email', 'Αυτόματα email προς πελάτες: πολλά πρότυπα ανά γεγονός (παραλαβή, εκτός ωραρίου, επίλυση, αξιολόγηση), με πλαίσιο.'],
+        'template-map'  => ['swap', 'Ποιο πρότυπο φεύγει', 'Ποιο πρότυπο email στέλνεται ανά τύπο, κατηγορία, προτεραιότητα, κανάλι, τμήμα, mailbox ή σετ· δοκιμή σε ticket.'],
         'design'        => ['layout', 'Σχεδίαση email', 'Πλαίσιο των email με blocks: λογότυπο, χρώματα, κουμπιά, στήλες, υπογραφή, μεταβλητές.'],
         'macros'        => ['message', 'Macros', 'Έτοιμες απαντήσεις με μεταβλητές και ενέργειες με ένα κλικ.'],
         'hours'         => ['clock', 'Ωράρια & SLA', 'Ωράρια εργασίας, αργίες, πολιτικές SLA και κλιμακώσεις.'],
@@ -43,7 +43,7 @@ final class TicketSettingsController extends CrmController
     ];
 
     /** Ενότητες που έχουν ήδη σελίδα (οι υπόλοιπες προστίθενται ανά φάση) */
-    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'maillog', 'templates', 'design', 'macros', 'hours', 'rules', 'fields', 'billing', 'ai', 'portal'];
+    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'maillog', 'templates', 'template-map', 'design', 'macros', 'hours', 'rules', 'fields', 'billing', 'ai', 'portal'];
 
     private function nav(string $active, array $data = []): array
     {
@@ -75,7 +75,7 @@ final class TicketSettingsController extends CrmController
         $this->guard();
         $rules = [];
         $input = [];
-        foreach (array_diff_key(Setup::SETTINGS, array_flip(array_merge(Setup::BILLING_KEYS, Setup::AI_KEYS, Setup::PORTAL_KEYS))) as $k => [$def, , $rule]) {
+        foreach (array_diff_key(Setup::SETTINGS, array_flip(array_merge(Setup::BILLING_KEYS, Setup::AI_KEYS, Setup::PORTAL_KEYS, Setup::TEMPLATE_KEYS))) as $k => [$def, , $rule]) {
             $input[$k] = isset($_POST[$k]) ? trim((string) $_POST[$k]) : (str_contains($rule, 'in:0,1') ? '0' : $def);
             $rules[$k] = $rule;
         }
@@ -831,7 +831,7 @@ final class TicketSettingsController extends CrmController
             if ($f['from'] !== '') { $w[] = 's.created_at >= ?'; $p[] = $f['from'] . ' 00:00:00'; }
             if ($f['to'] !== '') { $w[] = 's.created_at <= ?'; $p[] = $f['to'] . ' 23:59:59'; }
             $parts[] = "SELECT 'in' AS dir, s.created_at AS at, s.mailbox_id, b.address AS box, s.from_email AS address, s.subject, s.result AS status, s.detail,
-                    s.ticket_id, t.number, NULL AS msg_id, s.message_id FROM ticket_mail_seen s JOIN ticket_mailboxes b ON b.id = s.mailbox_id
+                    s.ticket_id, t.number, NULL AS msg_id, s.message_id, NULL AS tpl FROM ticket_mail_seen s JOIN ticket_mailboxes b ON b.id = s.mailbox_id
                     LEFT JOIN tickets t ON t.id = s.ticket_id WHERE " . implode(' AND ', $w);
             $params = array_merge($params, $p);
         }
@@ -844,8 +844,10 @@ final class TicketSettingsController extends CrmController
             if ($f['from'] !== '') { $w[] = 'm.created_at >= ?'; $p[] = $f['from'] . ' 00:00:00'; }
             if ($f['to'] !== '') { $w[] = 'm.created_at <= ?'; $p[] = $f['to'] . ' 23:59:59'; }
             $parts[] = "SELECT 'out' AS dir, COALESCE(m.sent_at, m.scheduled_at, m.created_at) AS at, m.mailbox_id, b.address AS box, m.to_list AS address,
-                    COALESCE(m.subject, t.subject) AS subject, m.mail_status AS status, m.mail_error AS detail, m.ticket_id, t.number, m.id AS msg_id, m.message_id
+                    COALESCE(m.subject, t.subject) AS subject, m.mail_status AS status, m.mail_error AS detail, m.ticket_id, t.number, m.id AS msg_id, m.message_id,
+                    CASE WHEN m.template_id IS NULL THEN NULL ELSE COALESCE(tt.name, CONCAT('#', m.template_id)) END AS tpl
                     FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id AND t.deleted_at IS NULL LEFT JOIN ticket_mailboxes b ON b.id = m.mailbox_id
+                    LEFT JOIN ticket_templates tt ON tt.id = m.template_id
                     WHERE " . implode(' AND ', $w);
             $params = array_merge($params, $p);
         }
@@ -913,50 +915,5 @@ final class TicketSettingsController extends CrmController
         Audit::log('tickets.sender_saved', ($kind === 'block' ? 'Αποκλεισμός' : 'Αποδεκτός') . " αποστολέας {$pattern}");
         Session::toast('success', 'Αποθηκεύτηκε.');
         redirect('/settings/tickets/email#senders');
-    }
-
-    // ================================================================== πρότυπα
-
-    public function templates(): void
-    {
-        $this->guard();
-        $tid = $this->tid();
-        $rows = db()->all('SELECT * FROM ticket_templates WHERE tenant_id = ? ORDER BY `key`, department_id, language', [$tid]);
-        $macros = db()->all('SELECT m.*, u.name AS owner_name FROM ticket_macros m LEFT JOIN users u ON u.id = m.owner_id WHERE m.tenant_id = ? ORDER BY m.scope, m.sort, m.name', [$tid]);
-        view('tickets/settings/templates', $this->nav('templates', ['title' => 'Πρότυπα email', 'rows' => $rows, 'macros' => $macros]));
-    }
-
-    public function saveTemplate(): void
-    {
-        $this->guard();
-        $tid = $this->tid();
-        $data = $this->validate([
-            'key' => 'required|in:' . implode(',', array_keys(Templates::DEFAULTS)),
-            'department_id' => 'nullable|integer',
-            'language' => 'required|in:el,en',
-            'subject' => 'required|max:255',
-            'body' => 'required|max:20000',
-        ]);
-        $dep = !empty($data['department_id']) && Lists::one('departments', (int) $data['department_id']) ? (int) $data['department_id'] : null;
-        $existing = db()->value('SELECT id FROM ticket_templates WHERE tenant_id = ? AND `key` = ? AND language = ? AND ' . ($dep ? 'department_id = ?' : 'department_id IS NULL'),
-            array_merge([$tid, $data['key'], $data['language']], $dep ? [$dep] : []));
-        $row = ['subject' => $data['subject'], 'body' => $data['body'], 'active' => input('active', '1') === '1' ? 1 : 0, 'updated_at' => now()];
-        if ($existing) {
-            db()->update('ticket_templates', $row, 'id = ?', [(int) $existing]);
-        } else {
-            db()->insert('ticket_templates', $row + ['tenant_id' => $tid, 'key' => $data['key'], 'department_id' => $dep, 'language' => $data['language']]);
-        }
-        Audit::log('tickets.template_saved', 'Πρότυπο email «' . Templates::DEFAULTS[$data['key']][0] . '»', null, null, ['department_id' => $dep, 'language' => $data['language']]);
-        $bad = \App\Tickets\Vars::unknown($data['subject'] . ' ' . $data['body'], $tid);
-        Session::toast($bad ? 'error' : 'success', 'Το πρότυπο αποθηκεύτηκε.' . ($bad ? ' Άγνωστες μεταβλητές (θα μείνουν κενές): {{' . implode('}}, {{', $bad) . '}}' : ''));
-        redirect('/settings/tickets/templates');
-    }
-
-    public function resetTemplate(string $id): void
-    {
-        $this->guard();
-        db()->query('DELETE FROM ticket_templates WHERE id = ? AND tenant_id = ?', [(int) $id, $this->tid()]);
-        Session::toast('success', 'Επαναφέρθηκε η προεπιλογή.');
-        redirect('/settings/tickets/templates');
     }
 }

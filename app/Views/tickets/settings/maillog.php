@@ -60,7 +60,8 @@ $failedOnPage = array_filter($rows, static fn ($r) => $r['dir'] === 'out' && $r[
                                         <td class="small nowrap" title="<?= e(format_date($r['at'])) ?>"><?= e(format_date($r['at'])) ?></td>
                                         <td><span class="tk-dir tk-dir-<?= $in ? 'in' : 'out' ?>" title="<?= $in ? 'Εισερχόμενο' : 'Εξερχόμενο' ?>"><?= icon($in ? 'inbox' : 'send', 13) ?></span></td>
                                         <td class="small"><?= e(mb_strimwidth((string) $r['address'], 0, 60, '…')) ?><?php if ($r['box']): ?><div class="muted"><?= $in ? 'στο' : 'από' ?> <?= e($r['box']) ?></div><?php endif; ?></td>
-                                        <td class="small tk-log-subj"><?= e(mb_strimwidth((string) ($r['subject'] ?? ''), 0, 90, '…')) ?: '<span class="muted">—</span>' ?></td>
+                                        <td class="small tk-log-subj"><?= e(mb_strimwidth((string) ($r['subject'] ?? ''), 0, 90, '…')) ?: '<span class="muted">—</span>' ?>
+                                            <?php if (!empty($r['tpl'])): ?><div class="muted"><?= icon('file', 11) ?> Πρότυπο: <?= e((string) $r['tpl']) ?></div><?php endif; ?></td>
                                         <td>
                                             <span class="tk-badge" style="--c:<?= e($sc) ?>"><?= e($sl) ?></span>
                                             <?php if ($r['detail']): ?><div class="muted small tk-log-detail" title="<?= e((string) $r['detail']) ?>"><?= e(mb_strimwidth((string) $r['detail'], 0, 120, '…')) ?></div><?php endif; ?>

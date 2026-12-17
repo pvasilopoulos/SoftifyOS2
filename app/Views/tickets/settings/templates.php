@@ -1,76 +1,95 @@
 <?php
-/** @var array $rows  @var array $macros  @var string $section */
-use App\Tickets\Lists;
+/**
+ * Πρότυπα email προς πελάτες: πολλά ονομασμένα ανά γεγονός, με θέμα, κείμενο, γλώσσα και πλαίσιο.
+ * @var array $rows  @var array $usage  @var array $defaults  @var array $layouts  @var int $edit  @var string $section
+ */
 use App\Tickets\Templates;
 
-$custom = [];
+$byKey = [];
 foreach ($rows as $r) {
-    $custom[$r['key']][] = $r;
+    $byKey[$r['key']][] = $r;
 }
-$depts = Lists::get('departments');
+$layoutNames = array_column($layouts, 'name', 'id');
+$old = \App\Core\Session::getFlash('_old') ?: [];
+$form = static function (array $c, string $key) use ($layouts, $old): string {
+    $id = (int) ($c['id'] ?? 0);
+    $o = ($old && (int) ($old['id'] ?? 0) === $id && ($old['key'] ?? '') === $key) ? $old : [];
+    $v = static fn (string $f) => (string) ($o[$f] ?? $c[$f] ?? '');
+    ob_start(); ?>
+    <form method="post" action="<?= url('/settings/tickets/templates') ?>" class="form-grid tks-tpl-form">
+        <?= csrf_field() ?>
+        <input type="hidden" name="key" value="<?= e($key) ?>">
+        <input type="hidden" name="id" value="<?= $id ?>">
+        <div class="field"><label for="tn-<?= e($key . $id) ?>">Όνομα</label><input class="input" id="tn-<?= e($key . $id) ?>" name="name" value="<?= e($v('name')) ?>" maxlength="120" required placeholder="π.χ. Παραλαβή – Λογιστήριο"></div>
+        <div class="field"><label for="tl-<?= e($key . $id) ?>">Γλώσσα</label>
+            <select class="input" id="tl-<?= e($key . $id) ?>" name="language">
+                <option value="el" <?= $v('language') !== 'en' ? 'selected' : '' ?>>Ελληνικά</option>
+                <option value="en" <?= $v('language') === 'en' ? 'selected' : '' ?>>English</option>
+            </select>
+        </div>
+        <div class="field span-2"><label for="tf-<?= e($key . $id) ?>">Πλαίσιο email</label>
+            <select class="input" id="tf-<?= e($key . $id) ?>" name="layout_id">
+                <option value="">Του mailbox (ή το προεπιλεγμένο πλαίσιο)</option>
+                <?php foreach ($layouts as $l): ?><option value="<?= (int) $l['id'] ?>" <?= (int) $v('layout_id') === (int) $l['id'] ? 'selected' : '' ?>><?= e($l['name']) ?><?= $l['is_default'] ? ' · προεπιλογή' : '' ?></option><?php endforeach; ?>
+            </select>
+        </div>
+        <div class="field span-2"><label for="ts-<?= e($key . $id) ?>">Θέμα</label><input class="input" id="ts-<?= e($key . $id) ?>" name="subject" value="<?= e($v('subject')) ?>" maxlength="255" required data-tk-vars></div>
+        <div class="field span-2"><label for="tb-<?= e($key . $id) ?>">Κείμενο</label><textarea class="input" id="tb-<?= e($key . $id) ?>" name="body" rows="8" maxlength="20000" required data-tk-vars><?= e($v('body')) ?></textarea></div>
+        <div class="tks-form-actions span-2">
+            <button class="btn btn-primary btn-sm"><?= icon('check', 14) ?> <?= $id ? 'Αποθήκευση' : 'Δημιουργία' ?></button>
+        </div>
+    </form>
+    <?php return (string) ob_get_clean();
+};
 ?>
-<?= partial('tickets/settings/_head', ['section' => $section]) ?>
+<?= partial('tickets/settings/_head', ['section' => $section, 'actions' => '<a class="btn btn-ghost" href="' . url('/settings/tickets/template-map') . '">' . icon('swap', 15) . ' Ποιο πρότυπο φεύγει</a>']) ?>
 <div class="tks-layout">
     <?= partial('tickets/settings/_nav', ['section' => $section]) ?>
     <div class="tks-main stack">
         <section class="card">
-            <div class="card-header"><h3>Αυτόματα email προς πελάτες</h3></div>
-            <div class="card-body">
-                <p class="muted small">Γράψτε <code>{{</code> σε θέμα ή κείμενο για λίστα μεταβλητών, ή διαλέξτε από το panel «Μεταβλητές». Η εμφάνιση γύρω από το κείμενο (λογότυπο, χρώματα) ορίζεται στη <a href="<?= url('/settings/tickets/design') ?>">Σχεδίαση email</a>.</p>
-                <?php foreach (Templates::DEFAULTS as $key => [$label, $desc, $subject, $body]): ?>
-                    <details class="tks-tpl">
-                        <summary><b><?= e($label) ?></b> <span class="muted small">· <?= e($desc) ?></span>
-                            <?php foreach ($custom[$key] ?? [] as $c): ?><span class="tk-badge" style="--c:<?= $c['active'] ? '#6366f1' : '#94a3b8' ?>"><?= e($c['department_id'] ? Lists::name('departments', $c['department_id'], '') : 'Όλα') ?> · <?= e(strtoupper($c['language'])) ?><?= $c['active'] ? '' : ' · ανενεργό' ?></span><?php endforeach; ?>
-                        </summary>
-                        <?php foreach (array_merge($custom[$key] ?? [], ($custom[$key] ?? []) ? [] : [['id' => 0, 'department_id' => null, 'language' => 'el', 'subject' => $subject, 'body' => $body, 'active' => 1]]) as $c): ?>
-                            <form method="post" action="<?= url('/settings/tickets/templates') ?>" class="form-grid tks-tpl-form">
-                                <?= csrf_field() ?>
-                                <input type="hidden" name="key" value="<?= e($key) ?>">
-                                <div class="field">
-                                    <label>Τμήμα</label>
-                                    <select class="input" name="department_id">
-                                        <option value="">Όλα τα τμήματα</option>
-                                        <?php foreach ($depts as $did => $d): ?><option value="<?= $did ?>" <?= (int) $c['department_id'] === $did ? 'selected' : '' ?>><?= e($d['name']) ?></option><?php endforeach; ?>
-                                    </select>
-                                </div>
-                                <div class="field">
-                                    <label>Γλώσσα</label>
-                                    <select class="input" name="language"><option value="el" <?= $c['language'] === 'el' ? 'selected' : '' ?>>Ελληνικά</option><option value="en" <?= $c['language'] === 'en' ? 'selected' : '' ?>>English</option></select>
-                                </div>
-                                <div class="field span-2"><label>Θέμα</label><input class="input" name="subject" value="<?= e($c['subject']) ?>" maxlength="255" required data-tk-vars></div>
-                                <div class="field span-2"><label>Κείμενο</label><textarea class="input" name="body" rows="7" maxlength="20000" required data-tk-vars><?= e($c['body']) ?></textarea></div>
-                                <label class="check"><input type="hidden" name="active" value="0"><input type="checkbox" name="active" value="1" <?= $c['active'] ? 'checked' : '' ?>> Ενεργό</label>
-                                <div class="tks-form-actions">
-                                    <?php if ($c['id']): ?>
-                                        <button class="btn btn-ghost btn-sm" form="tks-reset-<?= (int) $c['id'] ?>"><?= icon('refresh', 13) ?> Επαναφορά προεπιλογής</button>
-                                    <?php endif; ?>
-                                    <button class="btn btn-primary btn-sm"><?= icon('check', 14) ?> Αποθήκευση</button>
-                                </div>
-                            </form>
-                            <?php if ($c['id']): ?><form method="post" id="tks-reset-<?= (int) $c['id'] ?>" action="<?= url('/settings/tickets/templates/' . (int) $c['id'] . '/reset') ?>" data-confirm="Να διαγραφεί η παραλλαγή και να ισχύσει η προεπιλογή;"><?= csrf_field() ?></form><?php endif; ?>
-                        <?php endforeach; ?>
-                        <p class="muted small">Για διαφορετικό κείμενο ανά τμήμα ή γλώσσα, αλλάξτε τμήμα / γλώσσα και αποθηκεύστε: δημιουργείται νέα παραλλαγή.</p>
-                    </details>
-                <?php endforeach; ?>
+            <div class="card-body tkt-intro">
+                <p>Κάθε αυτόματο email μπορεί να έχει <b>πολλά πρότυπα</b> (π.χ. «Παραλαβή – Τεχνική», «Παραλαβή – Λογιστήριο»). Ποιο στέλνεται ορίζεται στο
+                    <a href="<?= url('/settings/tickets/template-map') ?>">Ποιο πρότυπο φεύγει</a> (ανά τύπο, κατηγορία, τμήμα, mailbox…), στο ίδιο το ticket ή με αυτοματισμό.</p>
+                <p class="muted small">Μετάφραση: πρότυπο με <b>ίδιο όνομα</b> σε άλλη γλώσσα στέλνεται στα tickets εκείνης της γλώσσας. Γράψτε <code>{{</code> για μεταβλητές. Το πλαίσιο (λογότυπο, χρώματα) φτιάχνεται στη <a href="<?= url('/settings/tickets/design') ?>">Σχεδίαση email</a>.</p>
             </div>
         </section>
+
+        <?php foreach (Templates::DEFAULTS as $key => [$label, $desc, $subject, $body]): $list = $byKey[$key] ?? []; $defId = array_key_exists($key, $defaults) ? $defaults[$key] : false; ?>
+            <section class="card" id="ev-<?= e($key) ?>">
+                <div class="card-header">
+                    <h3><?= e($label) ?> <span class="muted small">· <?= count($list) ?> πρότυπα</span></h3>
+                    <span class="muted small">Προεπιλογή: <b><?= $defId === null ? 'Κανένα email' : e((string) ($defId ? ($rows[$defId]['name'] ?? '—') : '—')) ?></b></span>
+                </div>
+                <div class="card-body">
+                    <p class="muted small"><?= e($desc) ?><?= $key === 'portal_link' ? ' Ορίζεται στην προεπιλογή ή ανά τμήμα.' : '' ?></p>
+                    <?php foreach ($list as $c): $id = (int) $c['id']; $n = $usage[$id] ?? 0; ?>
+                        <details class="tks-tpl tkt-item" id="tpl-<?= $id ?>" <?= $edit === $id ? 'open' : '' ?>>
+                            <summary>
+                                <b><?= e($c['name']) ?></b>
+                                <span class="tk-pill"><?= e(strtoupper($c['language'])) ?></span>
+                                <?php if ($defId === $id): ?><span class="tk-badge" style="--c:#6366f1">Προεπιλογή</span><?php endif; ?>
+                                <span class="muted small">· <?= e($c['layout_id'] ? ($layoutNames[$c['layout_id']] ?? 'πλαίσιο #' . $c['layout_id']) : 'πλαίσιο του mailbox') ?></span>
+                                <span class="muted small">· <?= $n ? $n . ($n === 1 ? ' ανάθεση' : ' αναθέσεις') : 'χωρίς ανάθεση' ?></span>
+                                <span class="tkt-subj muted small"><?= e(mb_strimwidth((string) $c['subject'], 0, 80, '…')) ?></span>
+                            </summary>
+                            <?= $form($c, $key) ?>
+                            <div class="tkt-item-actions">
+                                <a class="btn btn-ghost btn-sm" href="<?= url('/settings/tickets/templates/' . $id . '/preview') ?>" target="_blank" rel="noopener"><?= icon('eye', 13) ?> Προεπισκόπηση</a>
+                                <form method="post" action="<?= url('/settings/tickets/templates/' . $id . '/duplicate') ?>"><?= csrf_field() ?><button class="btn btn-ghost btn-sm"><?= icon('copy', 13) ?> Αντίγραφο</button></form>
+                                <form method="post" action="<?= url('/settings/tickets/templates/' . $id . '/delete') ?>" data-confirm="Να διαγραφεί το πρότυπο «<?= e($c['name']) ?>»;<?= $n ? ' Οι ' . $n . ' αναθέσεις του θα ακολουθούν το επόμενο επίπεδο.' : '' ?>"><?= csrf_field() ?><button class="btn btn-ghost btn-sm tkt-danger"><?= icon('trash', 13) ?> Διαγραφή</button></form>
+                            </div>
+                        </details>
+                    <?php endforeach; ?>
+                    <details class="tks-tpl tkt-new" <?= ($old && ($old['key'] ?? '') === $key && empty($old['id'])) ? 'open' : '' ?>>
+                        <summary><?= icon('plus', 14) ?> Νέο πρότυπο «<?= e($label) ?>»</summary>
+                        <?= $form(['id' => 0, 'name' => '', 'language' => 'el', 'subject' => $subject, 'body' => $body, 'layout_id' => null], $key) ?>
+                    </details>
+                </div>
+            </section>
+        <?php endforeach; ?>
 
         <?= partial('tickets/settings/_vars') ?>
 
-        <section class="card" id="macros">
-            <div class="card-header"><h3>Macros (έτοιμες απαντήσεις)</h3></div>
-            <div class="card-body">
-                <?php if ($macros): ?>
-                    <ul class="tk-mini-list">
-                        <?php foreach ($macros as $m): ?>
-                            <li><b><?= e($m['name']) ?></b> <span class="muted small"><?= e(['personal' => 'Προσωπικό · ' . ($m['owner_name'] ?? ''), 'department' => 'Τμήμα · ' . Lists::name('departments', $m['department_id'], ''), 'global' => 'Όλοι'][$m['scope']] ?? $m['scope']) ?> · <?= (int) $m['uses'] ?> χρήσεις</span></li>
-                        <?php endforeach; ?>
-                    </ul>
-                <?php else: ?>
-                    <p class="muted">Δεν υπάρχουν macros ακόμα.</p>
-                <?php endif; ?>
-                <p class="muted small"><?= icon('info', 13) ?> Τα macros δημιουργούνται και επεξεργάζονται από τη σελίδα <a href="<?= url('/settings/tickets/macros') ?>">Macros</a>.</p>
-            </div>
-        </section>
+        <p class="muted small"><?= icon('info', 13) ?> Οι έτοιμες απαντήσεις των συνεργατών είναι στα <a href="<?= url('/settings/tickets/macros') ?>">Macros</a>.</p>
     </div>
 </div>

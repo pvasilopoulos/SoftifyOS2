@@ -868,3 +868,54 @@ CREATE TABLE IF NOT EXISTS ticket_rule_fired (
 -- Πότε άλλαξε τελευταία φορά η κατηγορία κατάστασης (για «σε αναμονή για Χ ημέρες»)
 ALTER TABLE tickets ADD COLUMN IF NOT EXISTS status_changed_at DATETIME NULL AFTER status_category;
 UPDATE tickets SET status_changed_at = COALESCE(updated_at, created_at) WHERE status_changed_at IS NULL;
+
+-- ------------------------------------------------------------------ πολλά πρότυπα email ανά γεγονός και «ποιο πρότυπο φεύγει»
+-- Κάθε γεγονός (παραλαβή, εκτός ωραρίου, επίλυση, αξιολόγηση, σύνδεσμος πύλης) έχει πολλά ονομασμένα πρότυπα.
+-- Πρότυπα με ίδιο γεγονός και όνομα σε άλλη γλώσσα είναι μεταφράσεις του ίδιου προτύπου.
+ALTER TABLE ticket_templates ADD COLUMN IF NOT EXISTS name VARCHAR(120) NULL AFTER `key`;
+ALTER TABLE ticket_templates ADD COLUMN IF NOT EXISTS layout_id INT UNSIGNED NULL AFTER body;
+ALTER TABLE ticket_templates ADD COLUMN IF NOT EXISTS created_at DATETIME NULL AFTER active;
+ALTER TABLE ticket_templates ADD INDEX IF NOT EXISTS idx_tt_name (tenant_id, `key`, name);
+
+-- Σετ προτύπων (π.χ. «Λογιστήριο»): ορίζεται στο ticket με το χέρι ή από αυτοματισμό
+CREATE TABLE IF NOT EXISTS ticket_template_sets (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    name        VARCHAR(120) NOT NULL,
+    description VARCHAR(255) NULL,
+    created_at  DATETIME NOT NULL,
+    UNIQUE KEY uq_tts_name (tenant_id, name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Ανάθεση: για γραμμή (scope = default|set|type|category|priority|channel|department|mailbox, ref = id ή κωδικός)
+-- και γεγονός, ποιο πρότυπο φεύγει. template_id NULL = κανένα email. Χωρίς εγγραφή: ισχύει το επόμενο επίπεδο.
+CREATE TABLE IF NOT EXISTS ticket_template_map (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    scope       VARCHAR(12) NOT NULL,
+    ref         VARCHAR(40) NOT NULL DEFAULT '',
+    event       VARCHAR(30) NOT NULL,
+    template_id INT UNSIGNED NULL,
+    updated_at  DATETIME NULL,
+    UNIQUE KEY uq_ttm (tenant_id, scope, ref, event)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Επιλογή στο ίδιο το ticket: σετ και πρότυπο ανά γεγονός (JSON {"ack": 12, "solved": 0}· 0 = κανένα email)
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS email_set_id INT UNSIGNED NULL AFTER tags;
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS email_templates VARCHAR(500) NULL AFTER email_set_id;
+-- Ποιο πρότυπο χρησιμοποιήθηκε σε κάθε αυτόματο email (αρχείο email)
+ALTER TABLE ticket_messages ADD COLUMN IF NOT EXISTS template_id INT UNSIGNED NULL AFTER via;
+
+-- Backfill: το σημερινό πρότυπο κάθε γεγονότος γίνεται «Προεπιλογή», οι παραλλαγές τμήματος «Προεπιλογή – <τμήμα>»
+UPDATE ticket_templates t LEFT JOIN ticket_departments d ON d.id = t.department_id
+SET t.name = IF(t.department_id IS NULL, 'Προεπιλογή', CONCAT('Προεπιλογή – ', COALESCE(d.name, CONCAT('τμήμα ', t.department_id))))
+WHERE t.name IS NULL;
+UPDATE ticket_templates SET created_at = COALESCE(updated_at, NOW()) WHERE created_at IS NULL;
+-- … και η ανάθεσή τους (μόνο την πρώτη φορά, ώστε να μην επανέρχονται γραμμές που άλλαξε ο χρήστης):
+-- τμήματος → γραμμή τμήματος, γενικό → προεπιλογή (ανενεργό = κανένα email)
+INSERT IGNORE INTO ticket_template_map (tenant_id, scope, ref, event, template_id, updated_at)
+SELECT t.tenant_id, 'department', CAST(t.department_id AS CHAR), t.`key`, IF(t.active = 1, t.id, NULL), NOW() FROM ticket_templates t
+WHERE t.department_id IS NOT NULL AND t.language = 'el' AND NOT EXISTS (SELECT 1 FROM ticket_template_map m WHERE m.tenant_id = t.tenant_id);
+INSERT IGNORE INTO ticket_template_map (tenant_id, scope, ref, event, template_id, updated_at)
+SELECT t.tenant_id, 'default', '', t.`key`, IF(t.active = 1, t.id, NULL), NOW() FROM ticket_templates t
+WHERE t.department_id IS NULL AND t.language = 'el' AND NOT EXISTS (SELECT 1 FROM ticket_template_map m WHERE m.tenant_id = t.tenant_id AND m.scope = 'default');

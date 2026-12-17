@@ -352,6 +352,8 @@ $replyTo = $t['requester_email'] ?: '';
                 </section>
             <?php endif; ?>
 
+            <?php if ($t['channel'] !== 'internal'): ?><?= partial('tickets/_email_templates', ['t' => $t, 'canManage' => $canManage]) ?><?php endif; ?>
+
             <?php if ($ai !== null): ?><?= partial('tickets/_ai', ['t' => $t, 'ai' => $ai, 'canEditFields' => $canEditFields]) ?><?php endif; ?>
 
             <?= partial('tickets/_time', ['t' => $t, 'entries' => $timeEntries, 'contract' => $contract, 'contracts' => $contracts, 'assets' => $assets, 'asset' => $asset, 'uid' => $uid, 'canReply' => $canReply, 'canManage' => $canManage, 'tracking' => $tracking]) ?>

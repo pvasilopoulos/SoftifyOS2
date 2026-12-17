@@ -49,6 +49,8 @@ $router->post('/tickets/{id}/link', [T::class, 'link'], $mw);
 $router->post('/tickets/{id}/presence', [T::class, 'presence'], $mw);
 $router->post('/tickets/{id}/preview', [T::class, 'preview'], $mw);
 $router->post('/tickets/{id}/delete', [T::class, 'destroy'], $mw);
+$router->post('/tickets/{id}/email-templates', [\App\Controllers\TicketTemplateController::class, 'ticketSave'], $mw);
+$router->get('/tickets/{id}/email-preview/{event}', [\App\Controllers\TicketTemplateController::class, 'ticketPreview'], $mw);
 
 // Ρυθμίσεις tickets
 use App\Controllers\TicketSettingsController as TS;
@@ -83,9 +85,17 @@ $router->post('/settings/tickets/design/{id}', [\App\Controllers\EmailDesignCont
 $router->post('/settings/tickets/design/{id}/test', [\App\Controllers\EmailDesignController::class, 'test'], $ms);
 $router->post('/settings/tickets/design/{id}/action', [\App\Controllers\EmailDesignController::class, 'action'], $ms);
 $router->post('/settings/tickets/maillog/retry', [TS::class, 'retryMail'], $ms);
-$router->get('/settings/tickets/templates', [TS::class, 'templates'], $ms);
-$router->post('/settings/tickets/templates', [TS::class, 'saveTemplate'], $ms);
-$router->post('/settings/tickets/templates/{id}/reset', [TS::class, 'resetTemplate'], $ms);
+// Πρότυπα email (πολλά ανά γεγονός) και «Ποιο πρότυπο φεύγει»
+$router->get('/settings/tickets/templates', [\App\Controllers\TicketTemplateController::class, 'index'], $ms);
+$router->post('/settings/tickets/templates', [\App\Controllers\TicketTemplateController::class, 'save'], $ms);
+$router->post('/settings/tickets/templates/{id}/duplicate', [\App\Controllers\TicketTemplateController::class, 'duplicate'], $ms);
+$router->post('/settings/tickets/templates/{id}/delete', [\App\Controllers\TicketTemplateController::class, 'delete'], $ms);
+$router->get('/settings/tickets/templates/{id}/preview', [\App\Controllers\TicketTemplateController::class, 'preview'], $ms);
+$router->get('/settings/tickets/template-map', [\App\Controllers\TicketTemplateController::class, 'map'], $ms);
+$router->post('/settings/tickets/template-map', [\App\Controllers\TicketTemplateController::class, 'saveMap'], $ms);
+$router->post('/settings/tickets/template-map/order', [\App\Controllers\TicketTemplateController::class, 'saveOrder'], $ms);
+$router->post('/settings/tickets/template-map/sets', [\App\Controllers\TicketTemplateController::class, 'saveSet'], $ms);
+$router->post('/settings/tickets/template-map/sets/{id}/delete', [\App\Controllers\TicketTemplateController::class, 'deleteSet'], $ms);
 
 // Ωράρια & SLA, κανόνες, macros
 use App\Controllers\TicketAutomationController as TA;

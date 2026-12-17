@@ -147,18 +147,19 @@ final class Portal
     public static function mail(string $key, string $email, int $tid, array $vars): bool
     {
         $dept = (int) Setup::get('default_department', $tid) ?: (int) db()->value('SELECT id FROM ticket_departments WHERE tenant_id = ? AND active = 1 ORDER BY sort, id LIMIT 1', [$tid]);
-        $tpl = Templates::get($key, $dept ?: null, 'el', $tid);
-        if (!$tpl) {
+        $pseudo = ['tenant_id' => $tid, 'mailbox_id' => null, 'department_id' => $dept ?: null, 'language' => 'el'];
+        // πρότυπο και πλαίσιο από το «Ποιο πρότυπο φεύγει» (τμήμα → προεπιλογή)
+        $c = Templates::compose($key, $pseudo, $vars, $tid);
+        if (!$c['send']) {
             return false;
         }
-        [$subject, $html] = Templates::format($tpl, Templates::context(null, $vars, ['tid' => $tid]));
-        $pseudo = ['tenant_id' => $tid, 'mailbox_id' => null, 'department_id' => $dept ?: null];
+        $subject = (string) $c['subject'];
         try {
             $box = Mailboxes::forTicket($pseudo);
             $from = Mailboxes::fromFor($pseudo, $box);
             Outbound::send($box, [
                 'from' => $from, 'to' => [$email], 'cc' => [], 'bcc' => [], 'subject' => $subject,
-                'html' => $full = Templates::wrap($pseudo, $html, $subject, $vars, $tid), 'text' => EmailLayouts::toText($full),
+                'html' => $full = (string) $c['full'], 'text' => EmailLayouts::toText($full),
                 'message_id' => Mime::newId(substr((string) strrchr($from[0], '@'), 1) ?: 'localhost', 'tkp' . $tid), 'in_reply_to' => null, 'references' => [],
                 'reply_to' => $box['address'] ?? null, 'attachments' => [], 'auto' => true, 'reply_to_external' => null,
             ], $tid);
