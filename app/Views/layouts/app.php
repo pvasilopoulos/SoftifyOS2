@@ -16,8 +16,20 @@ $navPrefs = App\Crm\NavPrefs::forClient();
 $navAllowed = static fn ($perm) => !$perm || (is_array($perm) ? can_any($perm) : can($perm));
 // Οι σελίδες ρυθμίσεων (εκτός μενού) φωτίζουν το «Ρυθμίσεις»
 $onSettingsPage = (bool) array_filter(App\Crm\MenuBuilder::settingsPages($crm), static fn ($p) => is_active($p[0]));
-$navActive = static fn (string $href) => str_starts_with($href, '/')
-    && ($href === '/crm' ? current_path() === '/crm' : (is_active(strtok($href, '?')) || ($href === '/settings' && $onSettingsPage)));
+$navActive = static function (string $href) use ($onSettingsPage): bool {
+    if (!str_starts_with($href, '/')) {
+        return false;
+    }
+    if ($href === '/crm') {
+        return current_path() === '/crm';
+    }
+    // Στοιχεία με query (π.χ. /crm/products?type=service): ενεργά μόνο όταν ταιριάζουν και οι παράμετροι
+    if (str_contains($href, '?')) {
+        parse_str((string) parse_url($href, PHP_URL_QUERY), $q);
+        return current_path() === strtok($href, '?') && array_intersect_assoc(array_map('strval', $q), array_map(static fn ($v) => is_scalar($v) ? (string) $v : '', array_intersect_key($_GET, $q))) === $q;
+    }
+    return is_active($href) || ($href === '/settings' && $onSettingsPage);
+};
 $navHref = static fn (string $href) => str_starts_with($href, '/') ? url($href) : $href;
 // Μενού από το menu builder (οργανισμός → ρόλος → χρήστης)· τα δικαιώματα ισχύουν πάντα
 $menuState = $crm ? App\Crm\MenuBuilder::resolve() : ['menu' => null, 'source' => 'default', 'locked' => false];

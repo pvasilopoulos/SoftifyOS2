@@ -4,15 +4,19 @@ $type = (string) ($_GET['type'] ?? '');
 $active = (string) ($_GET['active'] ?? '1');
 $canManage = can('crm.products.manage');
 $filtersActive = ($_GET['q'] ?? '') !== '' || $active !== '1';
+// Από το μενού ανοίγει ανά τύπο (Προϊόντα / Υπηρεσίες / Συνδρομές)
+$typeTitles = ['product' => ['Προϊόντα', 'Νέο προϊόν'], 'service' => ['Υπηρεσίες', 'Νέα υπηρεσία'], 'subscription' => ['Συνδρομές', 'Νέα συνδρομή']];
+[$pageTitle, $newLabel] = $typeTitles[$type] ?? ['Προϊόντα & υπηρεσίες', 'Νέο προϊόν'];
+$createUrl = url('/crm/products/create', isset($typeTitles[$type]) ? ['type' => $type] : []);
 ?>
 <div class="page-header">
     <div>
-        <h1>Προϊόντα & υπηρεσίες</h1>
+        <h1><?= e($pageTitle) ?></h1>
         <p class="subtitle">Τιμοκατάλογος για προσφορές και τιμολόγια</p>
     </div>
     <div class="actions">
         <?php if ($canManage): ?>
-            <a class="btn btn-primary btn-icon-only" href="<?= url('/crm/products/create') ?>" title="Νέο προϊόν" aria-label="Νέο προϊόν"><?= icon('plus', 16) ?></a>
+            <a class="btn btn-primary btn-icon-only" href="<?= e($createUrl) ?>" title="<?= e($newLabel) ?>" aria-label="<?= e($newLabel) ?>"><?= icon('plus', 16) ?></a>
         <?php endif; ?>
     </div>
 </div>
@@ -133,7 +137,7 @@ $filtersActive = ($_GET['q'] ?? '') !== '' || $active !== '1';
                         <?= icon('package', 32) ?>
                         <h3>Δεν βρέθηκαν προϊόντα</h3>
                         <p class="muted"><?= $filtersActive || $type !== '' ? 'Δοκιμάστε άλλα φίλτρα.' : 'Δημιουργήστε τον τιμοκατάλογό σας για γρήγορη σύνταξη προσφορών και τιμολογίων.' ?></p>
-                        <?php if ($canManage && !$filtersActive): ?><a class="btn btn-primary" href="<?= url('/crm/products/create') ?>"><?= icon('plus', 16) ?> Νέο προϊόν</a><?php endif; ?>
+                        <?php if ($canManage && !$filtersActive): ?><a class="btn btn-primary" href="<?= e($createUrl) ?>"><?= icon('plus', 16) ?> <?= e($newLabel) ?></a><?php endif; ?>
                     </div>
                 </td></tr>
             <?php endif; ?>

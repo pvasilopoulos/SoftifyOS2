@@ -89,7 +89,7 @@ final class ProductController extends CrmController
         );
 
         view('crm/products/index', [
-            'title'  => 'Προϊόντα & υπηρεσίες',
+            'title'  => ['product' => 'Προϊόντα', 'service' => 'Υπηρεσίες', 'subscription' => 'Συνδρομές'][(string) input('type', '')] ?? 'Προϊόντα & υπηρεσίες',
             'page'   => $page,
             'counts' => $counts,
             'stats'  => $stats,
@@ -101,7 +101,7 @@ final class ProductController extends CrmController
     {
         view('crm/products/form', [
             'title'   => 'Νέο προϊόν / υπηρεσία',
-            'product' => ['type' => 'service', 'unit' => 'τεμ.', 'vat_rate' => tenant_setting('default_vat', '24'), 'active' => 1],
+            'product' => ['type' => array_key_exists($t = (string) input('type', ''), self::types()) ? $t : 'service', 'unit' => 'τεμ.', 'vat_rate' => tenant_setting('default_vat', '24'), 'active' => 1],
             'types'   => self::types(),
         ]);
     }

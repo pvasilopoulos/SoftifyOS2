@@ -56,35 +56,42 @@ final class MenuBuilder
             'CRM' => $crm ? [
                 ['/crm', 'trending', 'Επισκόπηση', 'crm.dashboard'],
                 ['/crm/contacts', 'users', 'Επαφές', 'crm.contacts.view'],
-                ['/crm/companies', 'building', 'Πελάτες', 'crm.companies.view'],
-                ['/crm/branches', 'layers', 'Υποκαταστήματα', 'crm.companies.view'],
                 ['/crm/deals', 'target', 'Ευκαιρίες', 'crm.deals.view'],
                 ['/crm/activities', 'check-square', 'Δραστηριότητες', 'crm.activities.view'],
                 ['/crm/calendar', 'calendar', 'Ημερολόγιο', 'crm.activities.view'],
                 ['/crm/visits', 'map-pin', 'Επισκέψεις', ['crm.visits', 'crm.activities.view']],
-                ['/crm/quotes', 'file', 'Προσφορές', 'crm.quotes.view'],
-                ['/crm/invoices', 'receipt', 'Τιμολόγια', 'crm.invoices.view'],
-                ['/crm/products', 'package', 'Προϊόντα', 'crm.products.view'],
                 ['/crm/reports', 'bar-chart', 'Αναφορές', 'crm.reports.view'],
                 ['/files', 'folder', 'Αρχεία', 'files.view'],
+            ] : [],
+            'Πελάτες' => $crm ? [
+                ['/crm/companies', 'building', 'Πελάτες', 'crm.companies.view'],
+                ['/crm/branches', 'layers', 'Υποκαταστήματα', 'crm.companies.view'],
+            ] : [],
+            'Παραστατικά' => $crm ? [
+                ['/crm/quotes', 'file', 'Προσφορές', 'crm.quotes.view'],
+                ['/crm/invoices', 'receipt', 'Τιμολόγια', 'crm.invoices.view'],
+            ] : [],
+            // Ένα στοιχείο μενού ανά τύπο προϊόντος (η λίστα φιλτράρεται με ?type=)
+            'Προϊόντα' => $crm ? [
+                ['/crm/products?type=product', 'package', 'Προϊόντα', 'crm.products.view'],
+                ['/crm/products?type=service', 'briefcase', 'Υπηρεσίες', 'crm.products.view'],
+                ['/crm/products?type=subscription', 'refresh', 'Συνδρομές', 'crm.products.view'],
             ] : [],
             // Μαζικές εργασίες στο παρασκήνιο
             'Εργασίες' => $crm && \App\Integrations\Registry::available() ? [
                 ...(\App\Core\Modules::enabled('registry') ? [['/crm/registry/bulk', 'refresh', 'Ενημέρωση ΑΑΔΕ / ΓΕΜΗ', 'crm.companies.edit']] : []),
             ] : [],
             // Οι ρυθμίσεις οργανισμού / CRM / τιμολόγησης ανοίγουν από το κέντρο ρυθμίσεων (/settings) — βλ. settingsPages()
-            'Πλατφόρμα' => [
+            'Σύστημα' => [
                 ['/tenants', 'globe', 'Οργανισμοί', 'tenants.view'],
                 ['/users', 'user', 'Χρήστες', 'users.view'],
                 ['/roles', 'shield', 'Ρόλοι', 'roles.view'],
                 ['/permissions', 'key', 'Δικαιώματα', 'permissions.view'],
-            ],
-            'Σύστημα' => [
                 ['/audit', 'activity', 'Καταγραφή ενεργειών', 'audit.view'],
                 ['/settings', 'settings', 'Ρυθμίσεις', null],
             ],
         ];
-        $navGroupIcons = ['Γενικά' => 'home', 'CRM' => 'trending', 'Εργασίες' => 'zap', 'Οργανισμός' => 'briefcase', 'Πλατφόρμα' => 'globe', 'Σύστημα' => 'settings'];
+        $navGroupIcons = ['Γενικά' => 'home', 'CRM' => 'trending', 'Πελάτες' => 'building', 'Παραστατικά' => 'receipt', 'Προϊόντα' => 'package', 'Εργασίες' => 'zap', 'Οργανισμός' => 'briefcase', 'Σύστημα' => 'settings'];
         return [$nav, $navGroupIcons];
     }
 
@@ -113,6 +120,82 @@ final class MenuBuilder
 
     // ------------------------------------------------------------------ αποθήκευση
 
+    /** Έκδοση της δομής του προεπιλεγμένου μενού· τα αποθηκευμένα μενού παλαιότερης έκδοσης αναβαθμίζονται στο upgradeMenu() */
+    public const LAYOUT = 2;
+
+    /** Τα στοιχεία ανά τύπο προϊόντος που αντικατέστησαν το ενιαίο «/crm/products» */
+    private const PRODUCT_KEYS = ['/crm/products?type=product', '/crm/products?type=service', '/crm/products?type=subscription'];
+
+    /**
+     * Φέρνει ένα αποθηκευμένο μενού στη δομή LAYOUT 2: Πελάτες / Υποκαταστήματα, Προσφορές / Τιμολόγια και Προϊόντα
+     * σε δικές τους ομάδες (μόνο όσα βρίσκονται ακόμη στην ομάδα «CRM»), προϊόντα ανά τύπο, «Πλατφόρμα» μέσα στο «Σύστημα».
+     */
+    public static function upgradeMenu(array $m): array
+    {
+        if ((int) ($m['v'] ?? 1) >= self::LAYOUT || !is_array($m['groups'] ?? null)) {
+            return $m;
+        }
+        $groups = array_values(array_filter($m['groups'], 'is_array'));
+        $find = static function (string $label) use (&$groups): ?int {
+            foreach ($groups as $i => $g) {
+                if (($g['label'] ?? '') === $label) {
+                    return $i;
+                }
+            }
+            return null;
+        };
+        $crm = $find('CRM');
+        if ($crm !== null) {
+            $new = [];
+            foreach (['Πελάτες' => ['building', ['/crm/companies', '/crm/branches']], 'Παραστατικά' => ['receipt', ['/crm/quotes', '/crm/invoices']], 'Προϊόντα' => ['package', ['/crm/products']]] as $label => [$icon, $keys]) {
+                $taken = [];
+                $groups[$crm]['items'] = array_values(array_filter((array) ($groups[$crm]['items'] ?? []), static function ($it) use ($keys, &$taken) {
+                    if (is_array($it) && in_array($it['key'] ?? null, $keys, true)) {
+                        $taken[] = $it;
+                        return false;
+                    }
+                    return true;
+                }));
+                if ($taken && $find($label) === null) {
+                    $new[] = ['id' => substr(md5($label), 0, 8), 'label' => $label, 'icon' => $icon, 'items' => $taken];
+                } elseif ($taken) {
+                    $groups[$find($label)]['items'] = array_merge($taken, (array) $groups[$find($label)]['items']);
+                }
+            }
+            array_splice($groups, $crm + 1, 0, $new);
+        }
+        // Το ενιαίο «Προϊόντα» γίνεται ένα στοιχείο ανά τύπο, στη θέση του
+        foreach ($groups as $i => $g) {
+            $items = [];
+            foreach ((array) ($g['items'] ?? []) as $it) {
+                if (is_array($it) && ($it['key'] ?? null) === '/crm/products') {
+                    foreach (self::PRODUCT_KEYS as $k) {
+                        $items[] = ['key' => $k];
+                    }
+                } else {
+                    $items[] = $it;
+                }
+            }
+            $groups[$i]['items'] = $items;
+        }
+        $platform = $find('Πλατφόρμα');
+        $system = $find('Σύστημα');
+        if ($platform !== null && $system !== null) {
+            $groups[$system]['items'] = array_merge((array) $groups[$platform]['items'], (array) $groups[$system]['items']);
+            unset($groups[$platform]);
+        } elseif ($platform !== null) {
+            $groups[$platform]['label'] = 'Σύστημα';
+        }
+        $hidden = [];
+        foreach ((array) ($m['hidden'] ?? []) as $k) {
+            array_push($hidden, ...($k === '/crm/products' ? self::PRODUCT_KEYS : [$k]));
+        }
+        $m['groups'] = array_values($groups);
+        $m['hidden'] = $hidden;
+        $m['v'] = self::LAYOUT;
+        return $m;
+    }
+
     public static function layer(string $scope, int $scopeId, ?int $tenantId = null): ?array
     {
         $tenantId ??= (int) Tenant::id();
@@ -124,7 +207,15 @@ final class MenuBuilder
             [$tenantId, $scope, $scope === 'tenant' ? 0 : $scopeId]
         );
         $cfg = $raw ? json_decode((string) $raw, true) : null;
-        return is_array($cfg) ? $cfg : null;
+        if (!is_array($cfg)) {
+            return null;
+        }
+        foreach (['menu', 'personal'] as $k) {
+            if (isset($cfg[$k]) && is_array($cfg[$k])) {
+                $cfg[$k] = self::upgradeMenu($cfg[$k]);
+            }
+        }
+        return $cfg;
     }
 
     public static function save(string $scope, int $scopeId, array $config): void
@@ -206,7 +297,7 @@ final class MenuBuilder
                     ], static fn ($v) => $v !== false);
                 } else {
                     $key = (string) ($it['key'] ?? '');
-                    if (!preg_match('#^/[a-z0-9/_-]*$#', $key) || isset($seen[$key])) {
+                    if (!self::validKey($key) || isset($seen[$key])) {
                         continue;
                     }
                     $seen[$key] = true;
@@ -221,8 +312,14 @@ final class MenuBuilder
                 'items' => $items,
             ];
         }
-        $hidden = array_values(array_unique(array_filter(array_map('strval', (array) ($m['hidden'] ?? [])), static fn ($k) => (bool) preg_match('#^/[a-z0-9/_-]*$#', $k))));
-        return $groups || $hidden ? ['groups' => $groups, 'hidden' => $hidden] : null;
+        $hidden = array_values(array_unique(array_filter(array_map('strval', (array) ($m['hidden'] ?? [])), static fn ($k) => self::validKey($k))));
+        return $groups || $hidden ? ['groups' => $groups, 'hidden' => $hidden, 'v' => self::LAYOUT] : null;
+    }
+
+    /** Κλειδί σελίδας της εφαρμογής: διαδρομή, προαιρετικά με ένα φίλτρο (π.χ. /crm/products?type=service) */
+    private static function validKey(string $k): bool
+    {
+        return (bool) preg_match('#^/[a-z0-9/_-]*(\?[a-z0-9_]+=[a-z0-9_-]+)?$#', $k);
     }
 
     /** Εσωτερική διαδρομή (/…) ή http(s) URL — τίποτε άλλο (π.χ. javascript:) */
