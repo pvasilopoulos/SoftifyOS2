@@ -57,8 +57,14 @@ $boxForm = static function (?array $b): string {
                 <option value="off" <?= ($b['auto_reply'] ?? '') === 'off' ? 'selected' : '' ?>>Όχι από αυτό το mailbox</option>
             </select>
         </div>
-        <div class="field"></div>
-        <div class="field span-2"><label>Υπογραφή <small class="muted">(απλό κείμενο· χρησιμοποιείται όταν ο agent δεν έχει δική του· μεταβλητές {agent.name}, {org.name})</small></label><textarea class="input<?= invalid('signature') ?>" name="signature" rows="3" maxlength="2000"><?= $val('signature') ?></textarea><?= field_error('signature') ?></div>
+        <div class="field">
+            <label>Πλαίσιο email <a class="small" href="<?= url('/settings/tickets/design') ?>">Σχεδίαση</a></label>
+            <select class="input" name="layout_id">
+                <option value="">Το προεπιλεγμένο του οργανισμού</option>
+                <?php foreach (\App\Tickets\EmailLayouts::all((int) \App\Core\Tenant::id()) as $l): ?><option value="<?= (int) $l['id'] ?>" <?= (int) ($b['layout_id'] ?? 0) === (int) $l['id'] ? 'selected' : '' ?>><?= e($l['name']) ?><?= (int) $l['is_default'] ? ' (προεπιλογή)' : '' ?></option><?php endforeach; ?>
+            </select>
+        </div>
+        <div class="field span-2"><label>Υπογραφή <small class="muted">(απλό κείμενο· χρησιμοποιείται όταν ο agent δεν έχει δική του· μεταβλητές π.χ. {{agent.name}}, {{org.phone}}· γράψτε {{ για λίστα)</small></label><textarea class="input<?= invalid('signature') ?>" name="signature" rows="3" maxlength="2000" data-tk-vars><?= $val('signature') ?></textarea><?= field_error('signature') ?></div>
         <label class="check"><input type="hidden" name="create_tickets" value="0"><input type="checkbox" name="create_tickets" value="1" <?= ($b['create_tickets'] ?? 1) ? 'checked' : '' ?>> Νέα email ανοίγουν νέο ticket</label>
         <label class="check"><input type="hidden" name="active" value="0"><input type="checkbox" name="active" value="1" <?= ($b['active'] ?? 1) ? 'checked' : '' ?>> Ενεργό</label>
         <div class="span-2 tks-form-actions"><button class="btn btn-primary"><?= icon('check', 15) ?> Αποθήκευση</button></div>

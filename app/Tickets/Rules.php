@@ -302,7 +302,7 @@ final class Rules
                         ], $tid);
                     }
                 } elseif ($k === 'note') {
-                    $text = strtr($v, array_map('strval', Templates::vars($t)));
+                    $text = Vars::render((string) $v, Vars::context($t), false);
                     Tickets::addMessage((int) $t['id'], 'note', Tickets::textToHtml($text), ['user_id' => $actor, 'via' => 'rule']);
                 }
             } catch (Throwable $e) {

@@ -37,17 +37,7 @@ final class Macros
     /** Κείμενο macro σε HTML, με τις μεταβλητές του ticket και του συνεργάτη */
     public static function renderBody(string $body, array $t, int $uid): string
     {
-        $vars = array_map('strval', Templates::vars($t, $uid));
-        $html = '';
-        foreach (preg_split("/\n{2,}/", trim(str_replace("\r", '', $body))) ?: [] as $p) {
-            if ($p === '') {
-                continue;
-            }
-            $p = e(strtr($p, $vars));
-            $p = (string) preg_replace('#(https?://[^\s<]+)#', '<a href="$1">$1</a>', $p);
-            $html .= '<p>' . nl2br($p, false) . '</p>';
-        }
-        return $html;
+        return Vars::textToHtml($body, Vars::context($t, ['agent_id' => $uid, 'message' => ['user_id' => $uid]]));
     }
 
     /**

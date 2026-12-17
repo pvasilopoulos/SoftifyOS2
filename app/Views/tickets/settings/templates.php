@@ -16,7 +16,7 @@ $depts = Lists::get('departments');
         <section class="card">
             <div class="card-header"><h3>Αυτόματα email προς πελάτες</h3></div>
             <div class="card-body">
-                <p class="muted small">Μεταβλητές: <?php foreach (Templates::VARS as $k => $l): ?><code title="<?= e($l) ?>"><?= e($k) ?></code> <?php endforeach; ?></p>
+                <p class="muted small">Γράψτε <code>{{</code> σε θέμα ή κείμενο για λίστα μεταβλητών, ή διαλέξτε από το panel «Μεταβλητές». Η εμφάνιση γύρω από το κείμενο (λογότυπο, χρώματα) ορίζεται στη <a href="<?= url('/settings/tickets/design') ?>">Σχεδίαση email</a>.</p>
                 <?php foreach (Templates::DEFAULTS as $key => [$label, $desc, $subject, $body]): ?>
                     <details class="tks-tpl">
                         <summary><b><?= e($label) ?></b> <span class="muted small">· <?= e($desc) ?></span>
@@ -37,8 +37,8 @@ $depts = Lists::get('departments');
                                     <label>Γλώσσα</label>
                                     <select class="input" name="language"><option value="el" <?= $c['language'] === 'el' ? 'selected' : '' ?>>Ελληνικά</option><option value="en" <?= $c['language'] === 'en' ? 'selected' : '' ?>>English</option></select>
                                 </div>
-                                <div class="field span-2"><label>Θέμα</label><input class="input" name="subject" value="<?= e($c['subject']) ?>" maxlength="255" required></div>
-                                <div class="field span-2"><label>Κείμενο</label><textarea class="input" name="body" rows="7" maxlength="20000" required><?= e($c['body']) ?></textarea></div>
+                                <div class="field span-2"><label>Θέμα</label><input class="input" name="subject" value="<?= e($c['subject']) ?>" maxlength="255" required data-tk-vars></div>
+                                <div class="field span-2"><label>Κείμενο</label><textarea class="input" name="body" rows="7" maxlength="20000" required data-tk-vars><?= e($c['body']) ?></textarea></div>
                                 <label class="check"><input type="hidden" name="active" value="0"><input type="checkbox" name="active" value="1" <?= $c['active'] ? 'checked' : '' ?>> Ενεργό</label>
                                 <div class="tks-form-actions">
                                     <?php if ($c['id']): ?>
@@ -54,6 +54,8 @@ $depts = Lists::get('departments');
                 <?php endforeach; ?>
             </div>
         </section>
+
+        <?= partial('tickets/settings/_vars') ?>
 
         <section class="card" id="macros">
             <div class="card-header"><h3>Macros (έτοιμες απαντήσεις)</h3></div>

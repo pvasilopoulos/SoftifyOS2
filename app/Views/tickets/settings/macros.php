@@ -36,7 +36,7 @@ $form = static function (?array $m) use ($users): string {
         </div>
         <div class="field span-2">
             <label>Κείμενο <small class="muted">(μπαίνει στον συνθέτη· κενή γραμμή = νέα παράγραφος)</small></label>
-            <textarea class="input" name="body" rows="6" maxlength="20000" placeholder="Καλησπέρα {customer.name},&#10;&#10;…&#10;&#10;{agent.name}"><?= e((string) ($m['body'] ?? '')) ?></textarea>
+            <textarea class="input" name="body" rows="6" maxlength="20000" placeholder="Καλησπέρα {{customer.name}},&#10;&#10;…&#10;&#10;{{agent.name}}" data-tk-vars><?= e((string) ($m['body'] ?? '')) ?></textarea>
             <?= field_error('body') ?>
         </div>
         <div class="field span-2">
@@ -88,11 +88,6 @@ $form = static function (?array $m) use ($users): string {
                 <div class="card-body"><p class="muted">Δεν υπάρχουν macros. Στη σελίδα του ticket εμφανίζονται στη λίστα «Macro…» δίπλα στα Αρχεία.</p></div>
             <?php endif; ?>
         </section>
-        <section class="card">
-            <div class="card-header"><h3>Μεταβλητές</h3></div>
-            <div class="card-body small">
-                <?php foreach (Templates::VARS as $k => $l): if (in_array($k, ['{portal.link}', '{survey.link}'], true)) continue; ?><code title="<?= e($l) ?>"><?= e($k) ?></code> <?php endforeach; ?>
-            </div>
-        </section>
+        <?= partial('tickets/settings/_vars') ?>
     </div>
 </div>

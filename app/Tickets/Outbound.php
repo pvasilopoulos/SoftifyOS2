@@ -51,11 +51,12 @@ final class Outbound
             $messageId = Mime::newId($domain, 'tk' . $t['id']);
             $refs = array_column(db()->all("SELECT message_id FROM ticket_messages WHERE ticket_id = ? AND message_id IS NOT NULL AND id <> ? ORDER BY id", [$t['id'], $msg['id']]), 'message_id');
             $lastIn = db()->first("SELECT message_id, external_id FROM ticket_messages WHERE ticket_id = ? AND kind = 'customer' AND deleted_at IS NULL ORDER BY id DESC LIMIT 1", [$t['id']]);
-            $html = self::html($t, $msg);
+            $subject = $msg['subject'] ?: self::subject($t, $msg['kind'] === 'reply' && (int) $t['replies'] + (int) db()->value("SELECT COUNT(*) FROM ticket_messages WHERE ticket_id = ? AND kind = 'customer'", [$t['id']]) > 1);
+            $html = self::html($t, $msg, $subject);
             $mail = [
                 'from' => $from, 'to' => $to, 'cc' => $cc, 'bcc' => $bcc,
-                'subject' => $msg['subject'] ?: self::subject($t, $msg['kind'] === 'reply' && (int) $t['replies'] + (int) db()->value("SELECT COUNT(*) FROM ticket_messages WHERE ticket_id = ? AND kind = 'customer'", [$t['id']]) > 1),
-                'html' => $html, 'text' => Tickets::toText($html),
+                'subject' => $subject,
+                'html' => $html, 'text' => EmailLayouts::toText($html),
                 'message_id' => $messageId, 'in_reply_to' => $lastIn['message_id'] ?? null, 'references' => $refs,
                 'reply_to' => $box['address'] ?? null,
                 'attachments' => self::attachments((int) $msg['id']),
@@ -82,22 +83,14 @@ final class Outbound
         return $error === null;
     }
 
-    /** Σώμα: κείμενο + υπογραφή (του agent, αλλιώς του mailbox, αλλιώς του τμήματος) */
-    public static function html(array $t, array $msg): string
+    /**
+     * Το HTML του email: το κείμενο και η υπογραφή (του agent, αλλιώς του mailbox, αλλιώς του τμήματος)
+     * μέσα στο πλαίσιο email του mailbox / του οργανισμού (Email builder), αν έχει οριστεί.
+     */
+    public static function html(array $t, array $msg, string $subject = ''): string
     {
-        $sig = '';
-        if ($msg['user_id']) {
-            $sig = (string) (db()->value('SELECT signature FROM ticket_agents WHERE tenant_id = ? AND user_id = ?', [$t['tenant_id'], $msg['user_id']]) ?? '');
-        }
-        if (trim(strip_tags($sig)) === '') {
-            $sig = Mailboxes::signature(Mailboxes::forTicket($t));
-        }
-        if (trim(strip_tags($sig)) === '' && $t['department_id']) {
-            $sig = (string) (Lists::one('departments', $t['department_id'])['signature'] ?? '');
-        }
-        $vars = Templates::vars($t, $msg['user_id'] ? (int) $msg['user_id'] : null);
-        $sig = trim($sig) !== '' ? '<div style="margin-top:16px;color:#475569">' . nl2br(e(strtr(strip_tags($sig), $vars)), false) . '</div>' : '';
-        return '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;line-height:1.55;color:#0f172a">' . $msg['body_html'] . $sig . '</div>';
+        $ctx = Vars::context($t, ['message' => $msg + ['user_id' => null]]);
+        return EmailLayouts::wrap(EmailLayouts::forTicket($t, (int) $t['tenant_id']), (string) $msg['body_html'], $ctx, $subject ?: self::subject($t));
     }
 
     /**
@@ -122,8 +115,8 @@ final class Outbound
         return [
             'from' => $fromText, 'via' => $box ? ($box['provider'] === 'graph' ? 'Microsoft 365' : 'IMAP / SMTP') . ' · ' . $box['address'] : 'Γενικές ρυθμίσεις email',
             'to' => implode(', ', $to), 'cc' => implode(', ', $cc), 'bcc' => implode(', ', $bcc),
-            'subject' => self::subject($t, $kind === 'reply' && (int) $t['replies'] + $customer > 1),
-            'html' => self::html($t, ['user_id' => $userId, 'body_html' => $body]),
+            'subject' => $subject = self::subject($t, $kind === 'reply' && (int) $t['replies'] + $customer > 1),
+            'html' => self::html($t, ['user_id' => $userId, 'body_html' => $body, 'created_at' => now()], $subject),
         ];
     }
 

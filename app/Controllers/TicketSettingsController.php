@@ -31,6 +31,7 @@ final class TicketSettingsController extends CrmController
         'email'         => ['mail', 'Email & mailbox', 'Κοινόχρηστα mailbox ανά τμήμα, συγχρονισμός, αποστολείς, προστασία.'],
         'maillog'       => ['activity', 'Αρχείο email', 'Όλα τα εισερχόμενα και εξερχόμενα email, κατάσταση, σφάλματα, επανάληψη αποστολής.'],
         'templates'     => ['file', 'Πρότυπα email', 'Αυτόματα email προς πελάτες: παραλαβή, εκτός ωραρίου, επίλυση, αξιολόγηση.'],
+        'design'        => ['layout', 'Σχεδίαση email', 'Πλαίσιο των email με blocks: λογότυπο, χρώματα, κουμπιά, στήλες, υπογραφή, μεταβλητές.'],
         'macros'        => ['message', 'Macros', 'Έτοιμες απαντήσεις με μεταβλητές και ενέργειες με ένα κλικ.'],
         'hours'         => ['clock', 'Ωράρια & SLA', 'Ωράρια εργασίας, αργίες, πολιτικές SLA και κλιμακώσεις.'],
         'rules'         => ['zap', 'Κανόνες δρομολόγησης', 'Αυτόματη δρομολόγηση, ανάθεση, ετικέτες και ενέργειες.'],
@@ -42,7 +43,7 @@ final class TicketSettingsController extends CrmController
     ];
 
     /** Ενότητες που έχουν ήδη σελίδα (οι υπόλοιπες προστίθενται ανά φάση) */
-    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'maillog', 'templates', 'macros', 'hours', 'rules', 'fields', 'billing', 'ai', 'portal'];
+    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'maillog', 'templates', 'design', 'macros', 'hours', 'rules', 'fields', 'billing', 'ai', 'portal'];
 
     private function nav(string $active, array $data = []): array
     {
@@ -679,6 +680,7 @@ final class TicketSettingsController extends CrmController
             'priority_id'   => 'nullable|integer',
             'signature'     => 'nullable|max:2000',
             'auto_reply'    => 'required|in:default,off',
+            'layout_id'     => 'nullable|integer',
         ];
         if ($provider === 'imap') {
             $rules += [
@@ -704,6 +706,7 @@ final class TicketSettingsController extends CrmController
             'priority_id' => !empty($data['priority_id']) && Lists::one('priorities', (int) $data['priority_id']) ? (int) $data['priority_id'] : null,
             // υπογραφή: απλό κείμενο (στην αποστολή γίνεται escape και αλλαγές γραμμής)
             'signature' => trim(strip_tags((string) ($data['signature'] ?? ''))) ?: null, 'auto_reply' => $data['auto_reply'],
+            'layout_id' => !empty($data['layout_id']) && \App\Tickets\EmailLayouts::find((int) $data['layout_id'], $tid) ? (int) $data['layout_id'] : null,
             'provider' => $provider, 'poll_minutes' => (int) $data['poll_minutes'], 'after_import' => $data['after_import'],
             'create_tickets' => input('create_tickets', '1') === '1' ? 1 : 0, 'active' => input('active', '1') === '1' ? 1 : 0, 'updated_at' => now(),
         ];
@@ -941,7 +944,8 @@ final class TicketSettingsController extends CrmController
             db()->insert('ticket_templates', $row + ['tenant_id' => $tid, 'key' => $data['key'], 'department_id' => $dep, 'language' => $data['language']]);
         }
         Audit::log('tickets.template_saved', 'Πρότυπο email «' . Templates::DEFAULTS[$data['key']][0] . '»', null, null, ['department_id' => $dep, 'language' => $data['language']]);
-        Session::toast('success', 'Το πρότυπο αποθηκεύτηκε.');
+        $bad = \App\Tickets\Vars::unknown($data['subject'] . ' ' . $data['body'], $tid);
+        Session::toast($bad ? 'error' : 'success', 'Το πρότυπο αποθηκεύτηκε.' . ($bad ? ' Άγνωστες μεταβλητές (θα μείνουν κενές): {{' . implode('}}, {{', $bad) . '}}' : ''));
         redirect('/settings/tickets/templates');
     }
 

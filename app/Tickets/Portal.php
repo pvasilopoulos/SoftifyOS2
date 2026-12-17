@@ -151,15 +151,14 @@ final class Portal
         if (!$tpl) {
             return false;
         }
-        $org = (string) (db()->value('SELECT name FROM tenants WHERE id = ?', [$tid]) ?: '');
-        [$subject, $html] = Templates::format($tpl, $vars + ['{org.name}' => $org, '{customer.name}' => '', '{portal.link}' => '', '{survey.link}' => '']);
+        [$subject, $html] = Templates::format($tpl, Templates::context(null, $vars, ['tid' => $tid]));
         $pseudo = ['tenant_id' => $tid, 'mailbox_id' => null, 'department_id' => $dept ?: null];
         try {
             $box = Mailboxes::forTicket($pseudo);
             $from = Mailboxes::fromFor($pseudo, $box);
             Outbound::send($box, [
                 'from' => $from, 'to' => [$email], 'cc' => [], 'bcc' => [], 'subject' => $subject,
-                'html' => '<div style="font-family:Segoe UI,Arial,sans-serif;font-size:14px;line-height:1.55">' . $html . '</div>', 'text' => Tickets::toText($html),
+                'html' => $full = Templates::wrap($pseudo, $html, $subject, $vars, $tid), 'text' => EmailLayouts::toText($full),
                 'message_id' => Mime::newId(substr((string) strrchr($from[0], '@'), 1) ?: 'localhost', 'tkp' . $tid), 'in_reply_to' => null, 'references' => [],
                 'reply_to' => $box['address'] ?? null, 'attachments' => [], 'auto' => true, 'reply_to_external' => null,
             ], $tid);

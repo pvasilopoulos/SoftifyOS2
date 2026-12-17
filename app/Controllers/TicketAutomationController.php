@@ -328,7 +328,8 @@ final class TicketAutomationController extends CrmController
             db()->insert('ticket_macros', $row + ['tenant_id' => $tid, 'sort' => (int) db()->value('SELECT COALESCE(MAX(sort), 0) + 1 FROM ticket_macros WHERE tenant_id = ?', [$tid]), 'created_at' => now()]);
         }
         Audit::log($m ? 'tickets.macro_updated' : 'tickets.macro_created', ($m ? 'Αλλαγή' : 'Νέο') . " macro «{$row['name']}»");
-        Session::toast('success', 'Το macro αποθηκεύτηκε.');
+        $bad = \App\Tickets\Vars::unknown((string) ($data['body'] ?? ''), $tid);
+        Session::toast($bad ? 'error' : 'success', 'Το macro αποθηκεύτηκε.' . ($bad ? ' Άγνωστες μεταβλητές (θα μείνουν κενές): {{' . implode('}}, {{', $bad) . '}}' : ''));
         redirect('/settings/tickets/macros');
     }
 

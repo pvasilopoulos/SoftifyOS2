@@ -781,3 +781,35 @@ ALTER TABLE ticket_messages ADD COLUMN IF NOT EXISTS mailbox_id INT UNSIGNED NUL
 ALTER TABLE ticket_messages ADD COLUMN IF NOT EXISTS headers MEDIUMTEXT NULL AFTER external_id;
 CREATE INDEX IF NOT EXISTS idx_tm_mail ON ticket_messages (tenant_id, mail_status, created_at);
 CREATE INDEX IF NOT EXISTS idx_tms_box_created ON ticket_mail_seen (mailbox_id, created_at);
+
+-- ------------------------------------------------------------------ πλαίσια email (Email builder)
+-- Τα blocks αποθηκεύονται ως JSON· το HTML παράγεται στον server (πίνακες, inline CSS). Κώδικας από τη βάση δεν εκτελείται ποτέ.
+CREATE TABLE IF NOT EXISTS ticket_email_layouts (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    name        VARCHAR(120) NOT NULL,
+    blocks      MEDIUMTEXT NOT NULL,
+    theme       TEXT NULL,
+    is_default  TINYINT(1) NOT NULL DEFAULT 0,
+    version     INT UNSIGNED NOT NULL DEFAULT 1,
+    updated_by  INT UNSIGNED NULL,
+    created_at  DATETIME NULL,
+    updated_at  DATETIME NULL,
+    KEY idx_tel_tenant (tenant_id, is_default)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS ticket_email_layout_versions (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    layout_id   INT UNSIGNED NOT NULL,
+    version     INT UNSIGNED NOT NULL,
+    name        VARCHAR(120) NOT NULL,
+    blocks      MEDIUMTEXT NOT NULL,
+    theme       TEXT NULL,
+    user_id     INT UNSIGNED NULL,
+    created_at  DATETIME NULL,
+    KEY idx_telv_layout (layout_id, version)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Πλαίσιο ανά mailbox (αλλιώς το προεπιλεγμένο του οργανισμού)
+ALTER TABLE ticket_mailboxes ADD COLUMN IF NOT EXISTS layout_id INT UNSIGNED NULL AFTER signature;

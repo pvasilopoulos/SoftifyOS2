@@ -55,7 +55,7 @@ $users = tenant_members();
                                                 <?php endforeach; ?>
                                             </div>
                                         </div>
-                                        <div class="field span-2"><label>Προσωπική υπογραφή email</label><textarea class="input" name="signature" rows="3" maxlength="5000"><?= e((string) ($a['signature'] ?? '')) ?></textarea></div>
+                                        <div class="field span-2"><label>Προσωπική υπογραφή email</label><textarea class="input" name="signature" data-tk-vars rows="3" maxlength="5000"><?= e((string) ($a['signature'] ?? '')) ?></textarea></div>
                                         <div class="span-2 tks-form-actions"><button class="btn btn-primary"><?= icon('check', 15) ?> Αποθήκευση</button></div>
                                     </form>
                                 </td>

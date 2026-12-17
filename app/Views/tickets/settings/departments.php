@@ -83,7 +83,7 @@ $form = static function (?array $d) use ($users, $members, $hours, $tops): strin
         <div class="field"><label>Όνομα αποστολέα email</label><input class="input" name="email_name" value="<?= $val('email_name') ?>" maxlength="120" placeholder="π.χ. Υποστήριξη Softify"></div>
         <div class="field span-2">
             <label>Υπογραφή email τμήματος</label>
-            <textarea class="input" name="signature" rows="4" maxlength="5000" placeholder="Μπαίνει κάτω από τις απαντήσεις, αν ο συνεργάτης δεν έχει δική του. Μεταβλητές: {agent.name}, {ticket.department}, {org.name}"><?= $val('signature') ?></textarea>
+            <textarea class="input" name="signature" data-tk-vars rows="4" maxlength="5000" placeholder="Μπαίνει κάτω από τις απαντήσεις, αν ο συνεργάτης δεν έχει δική του. Μεταβλητές: {agent.name}, {ticket.department}, {org.name}"><?= $val('signature') ?></textarea>
         </div>
         <label class="check"><input type="hidden" name="active" value="0"><input type="checkbox" name="active" value="1" <?= ($d['active'] ?? 1) ? 'checked' : '' ?>> Ενεργό</label>
         <div class="span-2 tks-form-actions">

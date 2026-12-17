@@ -29,6 +29,7 @@ $router->post('/tickets/checklist/{id}/toggle', [TW::class, 'toggleChecklist'], 
 $router->post('/tickets/checklist/{id}/delete', [TW::class, 'deleteChecklist'], $mw);
 $router->post('/tickets/time/{id}/delete', [TW::class, 'deleteTime'], $mw);
 
+$router->get('/tickets/vars', [\App\Controllers\EmailDesignController::class, 'vars'], $mw);
 $router->get('/tickets/{id}', [T::class, 'show'], $mw);
 $router->post('/tickets/{id}/fields', [TW::class, 'fields'], $mw);
 $router->post('/tickets/{id}/approvals', [TW::class, 'requestApproval'], $mw);
@@ -71,6 +72,13 @@ $router->post('/settings/tickets/email/mailboxes', [TS::class, 'saveMailbox'], $
 $router->post('/settings/tickets/email/mailboxes/{id}', [TS::class, 'saveMailbox'], $ms);
 $router->post('/settings/tickets/email/mailboxes/{id}/action', [TS::class, 'mailboxAction'], $ms);
 $router->get('/settings/tickets/maillog', [TS::class, 'mailLog'], $ms);
+$router->get('/settings/tickets/design', [\App\Controllers\EmailDesignController::class, 'index'], $ms);
+$router->post('/settings/tickets/design', [\App\Controllers\EmailDesignController::class, 'create'], $ms);
+$router->post('/settings/tickets/design/preview', [\App\Controllers\EmailDesignController::class, 'preview'], $ms);
+$router->get('/settings/tickets/design/{id}', [\App\Controllers\EmailDesignController::class, 'edit'], $ms);
+$router->post('/settings/tickets/design/{id}', [\App\Controllers\EmailDesignController::class, 'save'], $ms);
+$router->post('/settings/tickets/design/{id}/test', [\App\Controllers\EmailDesignController::class, 'test'], $ms);
+$router->post('/settings/tickets/design/{id}/action', [\App\Controllers\EmailDesignController::class, 'action'], $ms);
 $router->post('/settings/tickets/maillog/retry', [TS::class, 'retryMail'], $ms);
 $router->get('/settings/tickets/templates', [TS::class, 'templates'], $ms);
 $router->post('/settings/tickets/templates', [TS::class, 'saveTemplate'], $ms);
