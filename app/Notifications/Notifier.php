@@ -199,6 +199,17 @@ final class Notifier
         self::$prefCache = [];
     }
 
+    /** Ήχοι ειδοποίησης (παράγονται στον browser)· 0 = χωρίς ήχο */
+    public const SOUNDS = [
+        1 => ['Καμπανάκι', 'Δύο σύντομες νότες'],
+        2 => ['Ding', 'Καθαρό καμπανάκι'],
+        3 => ['Pop', 'Σύντομο και διακριτικό'],
+        4 => ['Απαλό', 'Χαμηλό, ήρεμο'],
+        5 => ['Ψηφιακό', 'Τρία γρήγορα μπιπ'],
+        6 => ['Κρύσταλλο', 'Ανιούσα μελωδία'],
+        7 => ['Μαρίμπα', 'Ξύλινες νότες'],
+    ];
+
     /** Ώρες ησυχίας και ήχος */
     public static function userSettings(int $userId): array
     {
@@ -206,11 +217,11 @@ final class Notifier
         return [
             'quiet_from' => $r && $r['quiet_from'] ? substr((string) $r['quiet_from'], 0, 5) : '',
             'quiet_to'   => $r && $r['quiet_to'] ? substr((string) $r['quiet_to'], 0, 5) : '',
-            'sound'      => $r ? (bool) $r['sound'] : true,
+            'sound'      => $r ? (isset(self::SOUNDS[(int) $r['sound']]) ? (int) $r['sound'] : 0) : 1,
         ];
     }
 
-    public static function saveUserSettings(int $userId, string $from, string $to, bool $sound): void
+    public static function saveUserSettings(int $userId, string $from, string $to, int $sound): void
     {
         $t = static fn (string $v) => preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $v) ? $v . ':00' : null;
         $f = $t($from);
@@ -221,7 +232,7 @@ final class Notifier
         db()->query(
             'INSERT INTO notification_user_settings (user_id, quiet_from, quiet_to, sound, updated_at) VALUES (?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE quiet_from = VALUES(quiet_from), quiet_to = VALUES(quiet_to), sound = VALUES(sound), updated_at = VALUES(updated_at)',
-            [$userId, $f, $tt, $sound ? 1 : 0, now()]
+            [$userId, $f, $tt, isset(self::SOUNDS[$sound]) ? $sound : 0, now()]
         );
     }
 

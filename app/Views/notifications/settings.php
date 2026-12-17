@@ -67,10 +67,25 @@ use App\Notifications\Notifier;
                 <div class="field"><label for="quiet_to">Έως</label><input class="input" type="time" id="quiet_to" name="quiet_to" value="<?= e($settings['quiet_to']) ?>"></div>
                 <p class="help">Στις ώρες ησυχίας δεν εμφανίζονται ειδοποιήσεις browser ούτε ακούγεται ήχος· οι ειδοποιήσεις μένουν στο κουδούνι. Αφήστε κενό για καμία.</p>
             </div>
-            <label class="setting-row" for="ntf_sound" style="display:flex;gap:12px;align-items:flex-start">
-                <span class="switch"><input type="checkbox" id="ntf_sound" name="sound" value="1" <?= $settings['sound'] ? 'checked' : '' ?>><i></i></span>
-                <span><strong>Ήχος σε νέα ειδοποίηση</strong><span class="help" style="display:block">Σύντομος ήχος όταν φτάνει νέα ειδοποίηση και η εφαρμογή είναι ανοιχτή.</span></span>
-            </label>
+            <fieldset class="ntfs-sounds" data-ntf-sounds>
+                <legend>Ήχος σε νέα ειδοποίηση <span class="help">Ακούγεται όταν φτάνει νέα ειδοποίηση και η εφαρμογή είναι ανοιχτή. Επιλέξτε για να τον ακούσετε.</span></legend>
+                <div class="ntfs-sound-grid">
+                    <?php foreach ([0 => ['Χωρίς ήχο', 'Μόνο ο μετρητής']] + Notifier::SOUNDS as $k => [$sl, $sd]): ?>
+                        <label class="ntfs-sound">
+                            <input type="radio" name="sound" value="<?= $k ?>" <?= $settings['sound'] === $k ? 'checked' : '' ?> data-ntf-sound>
+                            <span class="ntfs-sound-ic"><?= icon($k ? 'bell' : 'bell-off', 16) ?></span>
+                            <span class="ntfs-sound-text"><strong><?= e($sl) ?></strong><small><?= e($sd) ?></small></span>
+                            <?php if ($k): ?><button type="button" class="btn-icon btn-icon-sm" data-ntf-play="<?= $k ?>" title="Ακρόαση" aria-label="Ακρόαση: <?= e($sl) ?>"><?= icon('play', 14) ?></button><?php endif; ?>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+                <div class="ntfs-volume">
+                    <label for="ntf_volume">Ένταση</label>
+                    <input type="range" id="ntf_volume" min="10" max="100" step="5" value="70" data-ntf-volume>
+                    <output data-ntf-volume-out>70%</output>
+                    <span class="help">Αποθηκεύεται σε αυτή τη συσκευή.</span>
+                </div>
+            </fieldset>
         </div>
         <div class="card-footer"><button class="btn btn-primary" type="submit"><?= icon('check', 16) ?> Αποθήκευση</button></div>
     </div>

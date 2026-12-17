@@ -78,7 +78,7 @@ final class NotificationController extends Controller
     public function saveSettings(): void
     {
         Notifier::saveUserPrefs($this->uid(), (array) ($_POST['p'] ?? []));
-        Notifier::saveUserSettings($this->uid(), (string) input('quiet_from', ''), (string) input('quiet_to', ''), !empty($_POST['sound']));
+        Notifier::saveUserSettings($this->uid(), (string) input('quiet_from', ''), (string) input('quiet_to', ''), (int) input('sound', 0));
         Session::toast('success', 'Οι ρυθμίσεις ειδοποιήσεων αποθηκεύτηκαν.');
         redirect('/notifications/settings');
     }

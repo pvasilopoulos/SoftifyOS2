@@ -151,23 +151,46 @@
     let timer = null;
     let failures = 0;
 
-    function beep() {
+    // Ήχοι ειδοποίησης: συντίθενται με Web Audio (χωρίς αρχεία). Κάθε νότα: [συχνότητα Hz, έναρξη s, διάρκεια s, κυματομορφή, ένταση]
+    const SOUNDS = {
+        1: [[880, 0, 0.16, 'sine', 1], [1320, 0.09, 0.26, 'sine', 1]],                                         // Καμπανάκι
+        2: [[1568, 0, 0.9, 'sine', 1], [3136, 0, 0.5, 'sine', 0.25], [4704, 0, 0.25, 'sine', 0.1]],           // Ding
+        3: [[420, 0, 0.07, 'sine', 1.1, 980]],                                                                  // Pop (γλίστρημα)
+        4: [[523, 0, 0.45, 'sine', 0.8], [659, 0.18, 0.6, 'sine', 0.7]],                                       // Απαλό
+        5: [[1200, 0, 0.06, 'square', 0.35], [1200, 0.1, 0.06, 'square', 0.35], [1600, 0.2, 0.09, 'square', 0.35]], // Ψηφιακό
+        6: [[1047, 0, 0.35, 'triangle', 0.9], [1319, 0.08, 0.35, 'triangle', 0.8], [1568, 0.16, 0.5, 'triangle', 0.8], [2093, 0.24, 0.7, 'triangle', 0.6]], // Κρύσταλλο
+        7: [[587, 0, 0.18, 'sine', 1], [1761, 0, 0.05, 'sine', 0.3], [880, 0.12, 0.22, 'sine', 1], [2640, 0.12, 0.05, 'sine', 0.3]], // Μαρίμπα
+    };
+    const VOL_KEY = `softify.ntf.${uid}.volume`;
+    const volume = () => { const v = Number(localStorage.getItem(VOL_KEY)); return v >= 10 && v <= 100 ? v / 100 : 0.7; };
+    let audio = null;
+
+    function playSound(tone, vol = volume()) {
+        const notes = SOUNDS[Number(tone)];
+        if (!notes) return;
         try {
             const Ctx = window.AudioContext || window.webkitAudioContext;
-            const ctx = new Ctx();
-            const o = ctx.createOscillator();
-            const g = ctx.createGain();
-            o.type = 'sine';
-            o.frequency.setValueAtTime(880, ctx.currentTime);
-            o.frequency.setValueAtTime(1320, ctx.currentTime + 0.09);
-            g.gain.setValueAtTime(0.0001, ctx.currentTime);
-            g.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.02);
-            g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.32);
-            o.connect(g).connect(ctx.destination);
-            o.start();
-            o.stop(ctx.currentTime + 0.34);
-            o.onended = () => ctx.close();
-        } catch (e) { /* χωρίς ήχο */ }
+            audio = audio && audio.state !== 'closed' ? audio : new Ctx();
+            if (audio.state === 'suspended') audio.resume();
+            const t0 = audio.currentTime + 0.02;
+            const master = audio.createGain();
+            master.gain.value = 0.16 * vol;
+            master.connect(audio.destination);
+            notes.forEach(([f, start, dur, type, amp, glide]) => {
+                const o = audio.createOscillator();
+                const g = audio.createGain();
+                const s = t0 + start;
+                o.type = type;
+                o.frequency.setValueAtTime(f, s);
+                if (glide) o.frequency.exponentialRampToValueAtTime(glide, s + dur);
+                g.gain.setValueAtTime(0.0001, s);
+                g.gain.exponentialRampToValueAtTime(Math.max(0.0002, amp), s + 0.012);
+                g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
+                o.connect(g).connect(master);
+                o.start(s);
+                o.stop(s + dur + 0.02);
+            });
+        } catch (e) { /* ο browser δεν επιτρέπει ήχο */ }
     }
 
     /** Μόνο μία καρτέλα ανακοινώνει κάθε νέα ειδοποίηση (ήχος/toast/browser) */
@@ -183,7 +206,7 @@
     function announce(fresh, r) {
         const top = fresh.reduce((m, n) => Math.max(m, n.id), 0);
         if (!top || !claim(top)) return;
-        if (r.sound && !r.quiet) beep();
+        if (r.sound && !r.quiet) playSound(r.sound);
         fresh.slice(0, 3).reverse().forEach((n) => {
             if (n.browser && 'Notification' in window && Notification.permission === 'granted' && (document.hidden || !document.hasFocus())) {
                 try {
@@ -348,12 +371,36 @@
         render();
         ask.addEventListener('click', () => Notification.requestPermission().then(render));
         permCard.querySelector('[data-ntf-test]').addEventListener('click', () => {
-            const sound = document.getElementById('ntf_sound');
-            if (!sound || sound.checked) beep();
+            const sel = document.querySelector('[data-ntf-sound]:checked');
+            if (sel && sel.value !== '0') playSound(sel.value);
             if ('Notification' in window && Notification.permission === 'granted') {
                 try { new Notification('Δοκιμαστική ειδοποίηση', { body: 'Έτσι θα εμφανίζονται οι ειδοποιήσεις του SoftifyOS.', tag: 'softify-ntf-test', icon: APP_ICON }); } catch (e) { /* */ }
             }
             window.CRM.toast('Δοκιμαστική ειδοποίηση: έτσι εμφανίζονται όσο βλέπετε την εφαρμογή.', 'info');
+        });
+    }
+
+    // ------------------------------------------------------------------ επιλογή ήχου & ένταση
+    const soundsBox = document.querySelector('[data-ntf-sounds]');
+    if (soundsBox) {
+        const range = soundsBox.querySelector('[data-ntf-volume]');
+        const out = soundsBox.querySelector('[data-ntf-volume-out]');
+        const current = () => soundsBox.querySelector('[data-ntf-sound]:checked')?.value || '0';
+        range.value = Math.round(volume() * 100);
+        out.textContent = range.value + '%';
+        const syncVol = () => { range.disabled = current() === '0'; soundsBox.classList.toggle('muted-sound', current() === '0'); };
+        syncVol();
+        soundsBox.addEventListener('change', (e) => { if (e.target.matches('[data-ntf-sound]')) { playSound(e.target.value); syncVol(); } });
+        soundsBox.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-ntf-play]');
+            if (!b) return;
+            e.preventDefault();
+            playSound(b.dataset.ntfPlay);
+        });
+        range.addEventListener('input', () => { out.textContent = range.value + '%'; });
+        range.addEventListener('change', () => {
+            try { localStorage.setItem(VOL_KEY, range.value); } catch (e) { /* */ }
+            playSound(current());
         });
     }
 

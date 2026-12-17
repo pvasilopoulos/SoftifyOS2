@@ -234,3 +234,33 @@
 .ann-row-main small { font-size: 12px; }
 .ann-row .up-bar { margin: 6px 0 2px; }
 .ann-high { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--danger); color: #fff; font-size: 11px; }
+
+/* επιλογή ήχου */
+.ntfs-sounds { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.ntfs-sounds legend { font-size: 13.5px; font-weight: 600; padding: 0; margin-bottom: 10px; }
+.ntfs-sounds legend .help { display: block; font-weight: 400; }
+.ntfs-sound-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.ntfs-sound {
+    position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--surface); cursor: pointer;
+    transition: border-color .12s, background .12s, box-shadow .12s;
+}
+.ntfs-sound:hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); }
+.ntfs-sound input { position: absolute; opacity: 0; pointer-events: none; }
+.ntfs-sound:has(input:checked) { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, var(--surface)); box-shadow: 0 0 0 1px var(--primary); }
+.ntfs-sound:has(input:focus-visible) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent); }
+.ntfs-sound-ic {
+    flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center;
+    background: var(--surface-3); color: var(--muted);
+}
+.ntfs-sound:has(input:checked) .ntfs-sound-ic { background: var(--primary); color: #fff; }
+.ntfs-sound-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ntfs-sound-text strong { font-size: 13px; }
+.ntfs-sound-text small { font-size: 11.5px; color: var(--muted); }
+.ntfs-sound .btn-icon { flex: none; }
+.ntfs-volume { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+.ntfs-volume label { font-weight: 600; }
+.ntfs-volume input[type="range"] { width: 200px; accent-color: var(--primary); }
+.ntfs-volume output { min-width: 40px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.ntfs-volume .help { margin: 0; }
+.ntfs-sounds.muted-sound .ntfs-volume { opacity: .5; }
