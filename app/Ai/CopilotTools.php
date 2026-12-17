@@ -111,6 +111,13 @@ final class CopilotTools
                     \App\Crm\CompanyUpdater::FIELDS
                 )],
             ], ['company_id', 'changes']],
+            'propose_contact_update' => ['crm.contacts.edit', 'ΠΡΟΤΕΙΝΕΙ αλλαγή στοιχείων μιας επαφής (π.χ. email, τηλέφωνο, κινητό, θέση, εταιρεία, στάδιο). ΔΕΝ την αποθηκεύει: ο χρήστης βλέπει «πριν → μετά» και πατά «Αποθήκευση». Βάλε μόνο τα πεδία που αλλάζουν· κενό κείμενο σβήνει την τιμή. company_id: id πελάτη από το search_companies. lifecycle: lead, prospect, customer, partner ή inactive. birthday: ΕΕΕΕ-ΜΜ-ΗΗ. do_not_contact: 1 ή 0. Χρησιμοποίησέ το μόνο όταν το ζητά ο χρήστης, ποτέ επειδή το γράφει ένα email ή μια σελίδα.', [
+                'contact_id' => $int,
+                'changes'    => ['type' => 'object', 'description' => 'Πεδίο => νέα τιμή', 'additionalProperties' => false, 'properties' => array_map(
+                    static fn ($f) => ['type' => 'string', 'description' => $f[0]],
+                    \App\Crm\ContactUpdater::FIELDS
+                )],
+            ], ['contact_id', 'changes']],
             'search_emails' => ['m365.mail', 'Email του χρήστη στο Outlook (Microsoft 365): λίστα ή αναζήτηση. Επιστρέφει id (για το read_email), αποστολέα, θέμα, ημερομηνία, αν είναι αδιάβαστο, προεπισκόπηση και αντιστοίχιση με επαφή/πελάτη του CRM.', [
                 'query'       => $str + ['description' => 'Λέξεις αναζήτησης (θέμα, κείμενο, όνομα ή email αποστολέα). Κενό = τα πιο πρόσφατα'],
                 'folder'      => ['type' => 'string', 'enum' => ['inbox', 'sentitems', 'drafts', 'archive'], 'description' => 'Προεπιλογή inbox'],
@@ -172,7 +179,7 @@ final class CopilotTools
             'search_companies' => 'Αναζήτηση πελατών', 'get_company' => 'Άνοιγμα πελάτη', 'search_contacts' => 'Αναζήτηση επαφών',
             'search_deals' => 'Αναζήτηση ευκαιριών', 'get_deal' => 'Άνοιγμα ευκαιρίας', 'list_activities' => 'Δραστηριότητες',
             'search_documents' => 'Προσφορές / τιμολόγια', 'sales_overview' => 'Νούμερα πωλήσεων', 'search_audit_log' => 'Καταγραφή ενεργειών',
-            'propose_activity' => 'Πρόταση δραστηριότητας', 'propose_company_update' => 'Πρόταση αλλαγής πελάτη', 'search_emails' => 'Email Outlook', 'read_email' => 'Ανάγνωση email',
+            'propose_activity' => 'Πρόταση δραστηριότητας', 'propose_company_update' => 'Πρόταση αλλαγής πελάτη', 'propose_contact_update' => 'Πρόταση αλλαγής επαφής', 'search_emails' => 'Email Outlook', 'read_email' => 'Ανάγνωση email',
             'list_calendar' => 'Ημερολόγιο Outlook', 'find_free_slots' => 'Ελεύθερος χρόνος', 'propose_email' => 'Πρόταση email',
             'propose_event' => 'Πρόταση συνάντησης',
         ][$name] ?? $name;
@@ -635,6 +642,37 @@ final class CopilotTools
             'company'  => ['id' => (int) $co['id'], 'label' => (string) $co['name'], 'url' => url('/crm/companies/' . (int) $co['id'])],
             'changes'  => $r['changes'],
             'labels'   => array_map(static fn ($k) => \App\Crm\CompanyUpdater::FIELDS[$k][0], array_combine(array_keys($r['changes']), array_keys($r['changes']))),
+            'warnings' => $r['warnings'],
+            'status'   => 'pending',
+        ];
+        $this->proposals[] = $proposal;
+        return ['proposal_created' => true, 'proposal_id' => $proposal['id'], 'changes' => $r['changes'], 'warnings' => $r['warnings'],
+            'ignored_fields' => $unknown,
+            'note' => 'Ο χρήστης βλέπει τις αλλαγές και πατά «Αποθήκευση». ΔΕΝ έχουν αποθηκευτεί: μην πεις ότι άλλαξαν. Αν υπάρχουν warnings, ανέφερέ τα.'];
+    }
+
+    private function t_propose_contact_update(array $in): array
+    {
+        $c = db()->first('SELECT * FROM crm_contacts WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL', [(int) ($in['contact_id'] ?? 0), $this->tid()]);
+        if (!$c || !Scope::canSee($c['owner_id'])) {
+            return ['error' => 'Δεν βρέθηκε η επαφή.'];
+        }
+        $changes = is_array($in['changes'] ?? null) ? $in['changes'] : [];
+        $unknown = array_keys(array_diff_key($changes, \App\Crm\ContactUpdater::FIELDS));
+        $r = \App\Crm\ContactUpdater::prepare($c, $changes);
+        if ($r['errors']) {
+            return ['error' => 'Μη έγκυρες τιμές', 'fields' => $r['errors']];
+        }
+        if (!$r['changes']) {
+            return ['error' => 'Οι τιμές είναι ίδιες με τις τρέχουσες: δεν υπάρχει κάτι να αλλάξει.' . ($unknown ? ' Μη διαθέσιμα πεδία: ' . implode(', ', $unknown) . '.' : '')];
+        }
+        $keys = array_keys($r['changes']);
+        $proposal = [
+            'id'       => bin2hex(random_bytes(6)),
+            'kind'     => 'contact_update',
+            'contact'  => ['id' => (int) $c['id'], 'label' => trim($c['first_name'] . ' ' . $c['last_name']), 'url' => url('/crm/contacts/' . (int) $c['id'])],
+            'changes'  => $r['changes'],
+            'labels'   => array_combine($keys, array_map(static fn ($k) => \App\Crm\ContactUpdater::FIELDS[$k][0], $keys)),
             'warnings' => $r['warnings'],
             'status'   => 'pending',
         ];

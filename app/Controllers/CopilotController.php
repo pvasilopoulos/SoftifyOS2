@@ -112,6 +112,8 @@ final class CopilotController extends Controller
             }
         } elseif (input('do') === 'accept' && $kind === 'company_update') {
             [$p, $result] = $this->updateCompany($p);
+        } elseif (input('do') === 'accept' && $kind === 'contact_update') {
+            [$p, $result] = $this->updateContact($p);
         } elseif (input('do') === 'accept') {
             if (!can('crm.activities.create')) {
                 json(['ok' => false, 'error' => 'Δεν έχετε δικαίωμα δημιουργίας δραστηριοτήτων.'], 403);
@@ -177,6 +179,25 @@ final class CopilotController extends Controller
         $p['status'] = 'accepted';
         $url = url('/crm/companies/' . (int) $co['id']);
         return [$p, ['ok' => true, 'message' => $applied ? 'Οι αλλαγές αποθηκεύτηκαν (' . count($applied) . ').' : 'Τα στοιχεία ήταν ήδη ενημερωμένα.', 'url' => $url]];
+    }
+
+    /** Αποθήκευση της προτεινόμενης αλλαγής επαφής, με τους ίδιους ελέγχους με τη φόρμα */
+    private function updateContact(array $p): array
+    {
+        if (!can('crm.contacts.edit')) {
+            json(['ok' => false, 'error' => 'Δεν έχετε δικαίωμα επεξεργασίας επαφών.'], 403);
+        }
+        $c = db()->first('SELECT * FROM crm_contacts WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL', [(int) ($p['contact']['id'] ?? 0), (int) Tenant::id()]);
+        if (!$c || !Scope::canSee($c['owner_id'])) {
+            json(['ok' => false, 'error' => 'Η επαφή δεν βρέθηκε ή δεν έχετε πρόσβαση.'], 404);
+        }
+        $r = \App\Crm\ContactUpdater::prepare($c, array_map(static fn ($x) => $x['to'] ?? '', (array) ($p['changes'] ?? [])));
+        if ($r['errors']) {
+            json(['ok' => false, 'error' => 'Μη έγκυρη τιμή: ' . reset($r['errors'])], 422);
+        }
+        $applied = \App\Crm\ContactUpdater::apply($c, array_map(static fn ($x) => $x['to'], $r['changes']), 'ai.copilot');
+        $p['status'] = 'accepted';
+        return [$p, ['ok' => true, 'message' => $applied ? 'Οι αλλαγές αποθηκεύτηκαν (' . count($applied) . ').' : 'Τα στοιχεία ήταν ήδη ενημερωμένα.', 'url' => url('/crm/contacts/' . (int) $c['id'])]];
     }
 
     /** Αποστολή του προτεινόμενου email, με τις διορθώσεις του χρήστη από την κάρτα */

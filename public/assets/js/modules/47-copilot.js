@@ -155,15 +155,16 @@
                 + '<div class="cp-proposal-actions"><button type="button" class="btn btn-primary btn-sm" data-cp-accept>Προσθήκη στο ημερολόγιο</button>'
                 + '<button type="button" class="btn btn-ghost btn-sm" data-cp-dismiss>Όχι</button></div></div>';
         }
-        if (p.kind === 'company_update') {
+        if (p.kind === 'company_update' || p.kind === 'contact_update') {
+            var rec = p.company || p.contact || {};
             var rows = Object.keys(p.changes || {}).map(function (k) {
-                var c = p.changes[k];
+                var c = p.changes[k], from = c.from_label !== undefined ? c.from_label : c.from, to = c.to_label !== undefined ? c.to_label : c.to;
                 return '<div class="cp-change"><span class="cp-change-label">' + esc((p.labels || {})[k] || k) + '</span>'
-                    + '<span class="cp-change-from">' + (c.from ? esc(c.from) : '<i>κενό</i>') + '</span><span class="cp-change-arrow">→</span>'
-                    + '<span class="cp-change-to">' + (c.to ? esc(c.to) : '<i>κενό</i>') + '</span></div>';
+                    + '<span class="cp-change-from">' + (from ? esc(from) : '<i>κενό</i>') + '</span><span class="cp-change-arrow">→</span>'
+                    + '<span class="cp-change-to">' + (to ? esc(to) : '<i>κενό</i>') + '</span></div>';
             }).join('');
             return '<div class="cp-proposal" data-proposal="' + esc(p.id) + '">'
-                + '<div class="cp-proposal-head"><span class="cp-tag strong">Αλλαγή πελάτη</span><a class="small" href="' + esc(p.company.url) + '">' + esc(p.company.label) + '</a></div>'
+                + '<div class="cp-proposal-head"><span class="cp-tag strong">' + (p.kind === 'contact_update' ? 'Αλλαγή επαφής' : 'Αλλαγή πελάτη') + '</span><a class="small" href="' + esc(rec.url) + '">' + esc(rec.label) + '</a></div>'
                 + '<div class="cp-changes">' + rows + '</div>'
                 + (p.warnings || []).map(function (w) { return '<p class="small cp-warn">⚠ ' + esc(w) + '</p>'; }).join('')
                 + '<div class="cp-proposal-actions"><button type="button" class="btn btn-primary btn-sm" data-cp-accept>Αποθήκευση</button>'

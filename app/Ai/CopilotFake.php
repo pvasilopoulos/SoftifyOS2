@@ -80,6 +80,10 @@ final class CopilotFake
                 'company_id' => (int) $ctx['entity_id'],
                 'changes'    => preg_match('/\b(\d{9})\b/u', $q, $m) ? ['vat_number' => $m[1]] : ['phone' => '210 1234567'],
             ]],
+            ($ctx['entity_type'] ?? '') === 'contact' && !empty($ctx['entity_id']) && $has('βάλε', 'άλλαξε', 'αλλαξε', 'ενημέρωσε', 'διόρθωσε') => ['propose_contact_update', [
+                'contact_id' => (int) $ctx['entity_id'],
+                'changes'    => preg_match('/[\w.+-]+@[\w-]+\.[\w.]+/u', $q, $m) ? ['email' => $m[0]] : ['job_title' => 'Διευθυντής πωλήσεων', 'lifecycle' => 'customer'],
+            ]],
             $has('ελεύθερ', 'διαθέσιμ', 'κενό') => ['find_free_slots', ['days' => 5, 'duration_minutes' => 60]],
             $email !== null && $has('email', 'μέιλ', 'mail', 'σύνοψ', 'αυτό') => ['read_email', ['id' => $email]],
             $has('email', 'μέιλ', 'mail', 'αδιάβαστ', 'εισερχ') => ['search_emails', ['unread_only' => $has('αδιάβαστ'), 'limit' => 8]],
@@ -113,6 +117,7 @@ final class CopilotFake
             case 'propose_activity':
                 return "Ετοίμασα την εργασία. Πατήστε **Δημιουργία** στην κάρτα για να αποθηκευτεί.";
             case 'propose_company_update':
+            case 'propose_contact_update':
                 return "Ετοίμασα την αλλαγή. Ελέγξτε το «πριν → μετά» και πατήστε **Αποθήκευση** στην κάρτα."
                     . (!empty($d['warnings']) ? "\n\n" . implode("\n", array_map(static fn ($w) => '- ⚠ ' . $w, $d['warnings'])) : '');
             case 'propose_email':
