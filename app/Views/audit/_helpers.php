@@ -25,7 +25,7 @@ if (!function_exists('au_field_label')) {
             'from' => 'Από', 'to' => 'Προς', 'required' => 'Απαιτούμενο δικαίωμα', 'message' => 'Μήνυμα', 'size' => 'Μέγεθος', 'table' => 'Πίνακας',
             'filters' => 'Φίλτρα', 'results' => 'Αποτελέσματα', 'mode' => 'Τρόπος', 'hint' => 'Με οδηγία',
             'role_id' => 'Ρόλος', 'permission_id' => 'Δικαίωμα', 'user_id' => 'Χρήστης', 'key' => 'Κλειδί', 'value' => 'Τιμή',
-            'ai_enabled' => 'AI ενεργό', 'ai_model' => 'Μοντέλο AI', 'ai_api_key' => 'Κλειδί API AI', 'app_name' => 'Όνομα εφαρμογής',
+            'ai_enabled' => 'AI ενεργό', 'ai_web_search' => 'AI: αναζήτηση στο διαδίκτυο', 'ai_model' => 'Μοντέλο AI', 'ai_api_key' => 'Κλειδί API AI', 'app_name' => 'Όνομα εφαρμογής',
             'columns' => 'Στήλες', 'sort' => 'Ταξινόμηση', 'scope' => 'Εμβέλεια', 'scope_id' => 'Αφορά', 'entity' => 'Οντότητα', 'list' => 'Λίστα',
             'field_key' => 'Κλειδί πεδίου', 'options' => 'Επιλογές', 'show_in_list' => 'Στη λίστα', 'help' => 'Βοήθεια', 'code' => 'Κωδικός',
             'floor' => 'Όροφος', 'area_m2' => 'Εμβαδόν m²', 'capacity' => 'Χωρητικότητα', 'season_months' => 'Μήνες λειτουργίας',

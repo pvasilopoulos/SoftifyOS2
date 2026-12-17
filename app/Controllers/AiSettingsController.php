@@ -24,6 +24,7 @@ final class AiSettingsController extends Controller
             'title'    => 'SoftiAI',
             'enabled'  => setting('ai_enabled', '0') === '1',
             'model'    => Claude::model(),
+            'web'      => \App\Ai\Copilot::webEnabled(),
             'hasKey'   => Claude::apiKey() !== '',
             'fake'     => Claude::fake(),
             'usage'    => $usage,
@@ -40,8 +41,9 @@ final class AiSettingsController extends Controller
         if (!isset(Claude::MODELS[$model])) {
             $model = Claude::DEFAULT_MODEL;
         }
-        $before = ['ai_enabled' => setting('ai_enabled', '0'), 'ai_model' => Claude::model()];
-        $after = ['ai_enabled' => $enabled, 'ai_model' => $model];
+        $web = !empty($_POST['ai_web_search']) ? '1' : '0';
+        $before = ['ai_enabled' => setting('ai_enabled', '0'), 'ai_model' => Claude::model(), 'ai_web_search' => setting('ai_web_search', '1')];
+        $after = ['ai_enabled' => $enabled, 'ai_model' => $model, 'ai_web_search' => $web];
         foreach ($after as $k => $v) {
             Settings::set($k, $v);
         }

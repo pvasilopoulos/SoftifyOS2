@@ -9,11 +9,14 @@ namespace App\Ai;
  */
 final class CopilotFake
 {
-    public static function respond(array $messages, array $context): array
+    public static function respond(array $messages, array $context, bool $web = false): array
     {
         $last = end($messages);
         if (is_string($last['content'])) {
             $q = mb_strtolower((string) preg_replace('#^<context>.*?</context>\s*#su', '', $last['content']));
+            if ($web && array_filter(['διαδίκτυ', 'ίντερνετ', 'internet', 'web', 'google', 'online', 'νέα για', 'ειδήσεις'], static fn ($w) => str_contains($q, $w))) {
+                return self::webSearch(trim($q));
+            }
             [$tool, $input] = self::pick($q, $context);
             return [
                 'stop_reason' => 'tool_use',
@@ -33,6 +36,32 @@ final class CopilotFake
             'stop_reason' => 'end_turn',
             'usage'       => ['input_tokens' => 0, 'output_tokens' => 0],
             'content'     => [['type' => 'text', 'text' => self::write((string) ($use['name'] ?? ''), is_array($data) ? $data : [], !empty($result['is_error']) ? (string) $result['content'] : null)]],
+        ];
+    }
+
+    /** Μίμηση αναζήτησης στο διαδίκτυο (σε μία απάντηση, όπως τα εργαλεία του server), χωρίς δίκτυο */
+    private static function webSearch(string $q): array
+    {
+        $id = 'srvtoolu_fake_' . bin2hex(random_bytes(4));
+        $r1 = ['url' => 'https://example.com/nea/softify-demo', 'title' => 'Δοκιμαστικό άρθρο ειδήσεων'];
+        $r2 = ['url' => 'https://example.org/odigos', 'title' => 'Δοκιμαστικός οδηγός'];
+        $cite = static fn (array $r) => ['type' => 'web_search_result_location', 'url' => $r['url'], 'title' => $r['title'], 'cited_text' => '…', 'encrypted_index' => 'fake'];
+        return [
+            'stop_reason' => 'end_turn',
+            'usage'       => ['input_tokens' => 0, 'output_tokens' => 0],
+            'content'     => [
+                ['type' => 'text', 'text' => 'Ψάχνω στο διαδίκτυο…'],
+                ['type' => 'server_tool_use', 'id' => $id, 'name' => 'web_search', 'input' => ['query' => mb_strimwidth($q, 0, 80, '')]],
+                ['type' => 'web_search_tool_result', 'tool_use_id' => $id, 'content' => [
+                    ['type' => 'web_search_result', 'url' => $r1['url'], 'title' => $r1['title'], 'encrypted_content' => 'fake', 'page_age' => null],
+                    ['type' => 'web_search_result', 'url' => $r2['url'], 'title' => $r2['title'], 'encrypted_content' => 'fake', 'page_age' => null],
+                ]],
+                ['type' => 'text', 'text' => "*(Δοκιμαστική απάντηση — ψεύτικη λειτουργία AI)*\n\nΒρήκα δύο σχετικές σελίδες. Σύμφωνα με την πρώτη, "],
+                ['type' => 'text', 'text' => 'το θέμα συζητείται αυτή την εβδομάδα', 'citations' => [$cite($r1)]],
+                ['type' => 'text', 'text' => ', ενώ η δεύτερη εξηγεί '],
+                ['type' => 'text', 'text' => 'τα βασικά βήματα', 'citations' => [$cite($r2)]],
+                ['type' => 'text', 'text' => ".\n\n- Πηγή: [example.com](https://example.com/nea/softify-demo)"],
+            ],
         ];
     }
 

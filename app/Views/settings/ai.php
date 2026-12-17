@@ -58,6 +58,11 @@ $on = $fake || ($enabled && $hasKey);
                 <span class="switch"><input type="checkbox" id="ai_enabled" name="ai_enabled" value="1" <?= $enabled ? 'checked' : '' ?> <?= $dis ?>><i></i></span>
                 <span><strong>Ενεργό SoftiAI</strong><span class="help" style="display:block">Εμφανίζεται σε όσους ρόλους έχουν το δικαίωμα «SoftiAI» (Ρόλοι → Δικαιώματα).</span></span>
             </label>
+            <label class="setting-row" for="ai_web_search" style="display:flex;gap:12px;align-items:flex-start">
+                <span class="switch"><input type="checkbox" id="ai_web_search" name="ai_web_search" value="1" <?= $web ? 'checked' : '' ?> <?= $dis ?>><i></i></span>
+                <span><strong>Αναζήτηση στο διαδίκτυο</strong><span class="help" style="display:block">Ο βοηθός ψάχνει και διαβάζει σελίδες για δημόσιες πληροφορίες (νέα εταιρειών, νομοθεσία, τιμές) και δείχνει τις πηγές.
+                    Έως 5 αναζητήσεις και 5 σελίδες ανά ερώτηση· κάθε αναζήτηση χρεώνεται επιπλέον από την Anthropic. Πρέπει να είναι ενεργή και στο Claude Console (Settings → Privacy).</span></span>
+            </label>
             <div class="alert alert-warning" style="display:block">
                 <strong>Προστασία δεδομένων.</strong> Όταν ένας χρήστης πατά κουμπί του AI, στέλνονται στην Anthropic μόνο τα στοιχεία που χρειάζονται για τη συγκεκριμένη ενέργεια
                 (π.χ. το ιστορικό του πελάτη ή το email στο οποίο απαντά). Δεν στέλνεται τίποτα αυτόματα. Ενημερώστε τη σύμβαση επεξεργασίας δεδομένων (GDPR) του οργανισμού σας πριν το ενεργοποιήσετε.

@@ -83,7 +83,9 @@
     // ------------------------------------------------------------ markdown (ασφαλές υποσύνολο)
     function inline(s) {
         return s
-            .replace(/\[([^\]]+)\]\((\/[^)\s]*)\)/g, function (_, t, href) { return '<a href="' + base + href.replace(/"/g, '') + '">' + t + '</a>'; })
+            .replace(/\[([^\]]+)\]\((\/(?!\/)[^)\s]*)\)/g, function (_, t, href) { return '<a href="' + base + href.replace(/"/g, '') + '">' + t + '</a>'; })
+            // Πηγές από το διαδίκτυο: μόνο http(s), σε νέα καρτέλα
+            .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, function (_, t, href) { return '<a class="cp-ext" href="' + href.replace(/"/g, '') + '" target="_blank" rel="noopener noreferrer nofollow">' + t + '</a>'; })
             .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
             .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
             .replace(/`([^`]+)`/g, '<code>$1</code>');
@@ -179,8 +181,16 @@
         body.scrollTop = body.scrollHeight;
         return el;
     }
+    function sourcesHtml(list) {
+        list = (list || []).filter(function (s) { return /^https?:\/\//i.test(s.url || ''); });
+        if (!list.length) return '';
+        return '<div class="cp-sources"><div class="cp-sources-h">Πηγές</div>' + list.map(function (s, i) {
+            return '<a class="cp-source" href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer nofollow" title="' + esc(s.url) + '">'
+                + '<span class="cp-source-n">' + (i + 1) + '</span><span class="cp-source-t">' + esc(s.title) + '</span><span class="cp-source-h">' + esc(s.host) + '</span></a>';
+        }).join('') + '</div>';
+    }
     function assistant(m) {
-        return stepsHtml(m.steps) + '<div class="cp-text">' + markdown(m.text || m.reply) + '</div>' + (m.proposals || []).map(proposalCard).join('');
+        return stepsHtml(m.steps) + '<div class="cp-text">' + markdown(m.text || m.reply) + '</div>' + sourcesHtml(m.sources) + (m.proposals || []).map(proposalCard).join('');
     }
 
     function clear() {
@@ -197,7 +207,7 @@
         }).catch(function () { conversation = 0; sessionStorage.removeItem(KEY); });
     }
 
-    var PHASES = ['Σκέφτομαι…', 'Ψάχνω στα δεδομένα…', 'Συνδυάζω τα αποτελέσματα…', 'Γράφω την απάντηση…'];
+    var PHASES = ['Σκέφτομαι…', 'Ψάχνω στα δεδομένα…', 'Ψάχνω και στο διαδίκτυο αν χρειάζεται…', 'Συνδυάζω τα αποτελέσματα…', 'Γράφω την απάντηση…'];
     function ask(message) {
         message = (message || '').trim();
         if (!message || sending) return;
