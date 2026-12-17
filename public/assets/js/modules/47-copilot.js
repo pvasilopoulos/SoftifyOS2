@@ -155,6 +155,20 @@
                 + '<div class="cp-proposal-actions"><button type="button" class="btn btn-primary btn-sm" data-cp-accept>Προσθήκη στο ημερολόγιο</button>'
                 + '<button type="button" class="btn btn-ghost btn-sm" data-cp-dismiss>Όχι</button></div></div>';
         }
+        if (p.kind === 'company_update') {
+            var rows = Object.keys(p.changes || {}).map(function (k) {
+                var c = p.changes[k];
+                return '<div class="cp-change"><span class="cp-change-label">' + esc((p.labels || {})[k] || k) + '</span>'
+                    + '<span class="cp-change-from">' + (c.from ? esc(c.from) : '<i>κενό</i>') + '</span><span class="cp-change-arrow">→</span>'
+                    + '<span class="cp-change-to">' + (c.to ? esc(c.to) : '<i>κενό</i>') + '</span></div>';
+            }).join('');
+            return '<div class="cp-proposal" data-proposal="' + esc(p.id) + '">'
+                + '<div class="cp-proposal-head"><span class="cp-tag strong">Αλλαγή πελάτη</span><a class="small" href="' + esc(p.company.url) + '">' + esc(p.company.label) + '</a></div>'
+                + '<div class="cp-changes">' + rows + '</div>'
+                + (p.warnings || []).map(function (w) { return '<p class="small cp-warn">⚠ ' + esc(w) + '</p>'; }).join('')
+                + '<div class="cp-proposal-actions"><button type="button" class="btn btn-primary btn-sm" data-cp-accept>Αποθήκευση</button>'
+                + '<button type="button" class="btn btn-ghost btn-sm" data-cp-dismiss>Όχι</button></div></div>';
+        }
         var links = Object.keys(p.links || {}).map(function (k) { return '<span class="cp-tag">' + esc(p.links[k].label) + '</span>'; }).join('');
         return '<div class="cp-proposal" data-proposal="' + esc(p.id) + '">'
             + '<div class="cp-proposal-head"><span class="cp-tag strong">' + esc(TYPE[p.type] || p.type) + '</span>'

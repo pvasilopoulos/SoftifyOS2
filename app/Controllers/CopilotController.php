@@ -110,6 +110,8 @@ final class CopilotController extends Controller
             } catch (RuntimeException $e) {
                 json(['ok' => false, 'error' => $e->getMessage()], 502);
             }
+        } elseif (input('do') === 'accept' && $kind === 'company_update') {
+            [$p, $result] = $this->updateCompany($p);
         } elseif (input('do') === 'accept') {
             if (!can('crm.activities.create')) {
                 json(['ok' => false, 'error' => 'Δεν έχετε δικαίωμα δημιουργίας δραστηριοτήτων.'], 403);
@@ -154,6 +156,27 @@ final class CopilotController extends Controller
         $proposals[$pid] = $p;
         db()->update('ai_conversations', ['proposals' => json_encode($proposals, JSON_UNESCAPED_UNICODE)], 'id = ?', [$conv['id']]);
         json($result);
+    }
+
+    /** Αποθήκευση της προτεινόμενης αλλαγής πελάτη, με τους ίδιους ελέγχους με τη φόρμα */
+    private function updateCompany(array $p): array
+    {
+        if (!can('crm.companies.edit')) {
+            json(['ok' => false, 'error' => 'Δεν έχετε δικαίωμα επεξεργασίας πελατών.'], 403);
+        }
+        $co = db()->first('SELECT * FROM crm_companies WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL', [(int) ($p['company']['id'] ?? 0), (int) Tenant::id()]);
+        if (!$co || !Scope::canSee($co['owner_id'])) {
+            json(['ok' => false, 'error' => 'Ο πελάτης δεν βρέθηκε ή δεν έχετε πρόσβαση.'], 404);
+        }
+        // Ξανά έλεγχος των τιμών, σε σχέση με τα τρέχοντα στοιχεία (μπορεί να άλλαξαν στο μεταξύ)
+        $r = \App\Crm\CompanyUpdater::prepare($co, array_map(static fn ($c) => $c['to'] ?? '', (array) ($p['changes'] ?? [])));
+        if ($r['errors']) {
+            json(['ok' => false, 'error' => 'Μη έγκυρη τιμή: ' . reset($r['errors'])], 422);
+        }
+        $applied = \App\Crm\CompanyUpdater::apply($co, array_map(static fn ($c) => $c['to'], $r['changes']), 'ai.copilot');
+        $p['status'] = 'accepted';
+        $url = url('/crm/companies/' . (int) $co['id']);
+        return [$p, ['ok' => true, 'message' => $applied ? 'Οι αλλαγές αποθηκεύτηκαν (' . count($applied) . ').' : 'Τα στοιχεία ήταν ήδη ενημερωμένα.', 'url' => $url]];
     }
 
     /** Αποστολή του προτεινόμενου email, με τις διορθώσεις του χρήστη από την κάρτα */

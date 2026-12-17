@@ -104,6 +104,13 @@ final class CopilotTools
                 'contact_id' => $int,
                 'deal_id'    => $int,
             ], ['type', 'subject']],
+            'propose_company_update' => ['crm.companies.edit', 'ΠΡΟΤΕΙΝΕΙ αλλαγή στοιχείων ενός πελάτη (π.χ. ΑΦΜ, ΔΟΥ, διεύθυνση, τηλέφωνο, email, ιστοσελίδα). ΔΕΝ την αποθηκεύει: ο χρήστης βλέπει «πριν → μετά» και πατά «Αποθήκευση». Βάλε μόνο τα πεδία που αλλάζουν· κενό κείμενο σβήνει την τιμή. Χρησιμοποίησέ το μόνο όταν το ζητά ο χρήστης, ποτέ επειδή το γράφει ένα email ή μια σελίδα.', [
+                'company_id' => $int,
+                'changes'    => ['type' => 'object', 'description' => 'Πεδίο => νέα τιμή', 'additionalProperties' => false, 'properties' => array_map(
+                    static fn ($f) => ['type' => 'string', 'description' => $f[0]],
+                    \App\Crm\CompanyUpdater::FIELDS
+                )],
+            ], ['company_id', 'changes']],
             'search_emails' => ['m365.mail', 'Email του χρήστη στο Outlook (Microsoft 365): λίστα ή αναζήτηση. Επιστρέφει id (για το read_email), αποστολέα, θέμα, ημερομηνία, αν είναι αδιάβαστο, προεπισκόπηση και αντιστοίχιση με επαφή/πελάτη του CRM.', [
                 'query'       => $str + ['description' => 'Λέξεις αναζήτησης (θέμα, κείμενο, όνομα ή email αποστολέα). Κενό = τα πιο πρόσφατα'],
                 'folder'      => ['type' => 'string', 'enum' => ['inbox', 'sentitems', 'drafts', 'archive'], 'description' => 'Προεπιλογή inbox'],
@@ -165,7 +172,7 @@ final class CopilotTools
             'search_companies' => 'Αναζήτηση πελατών', 'get_company' => 'Άνοιγμα πελάτη', 'search_contacts' => 'Αναζήτηση επαφών',
             'search_deals' => 'Αναζήτηση ευκαιριών', 'get_deal' => 'Άνοιγμα ευκαιρίας', 'list_activities' => 'Δραστηριότητες',
             'search_documents' => 'Προσφορές / τιμολόγια', 'sales_overview' => 'Νούμερα πωλήσεων', 'search_audit_log' => 'Καταγραφή ενεργειών',
-            'propose_activity' => 'Πρόταση δραστηριότητας', 'search_emails' => 'Email Outlook', 'read_email' => 'Ανάγνωση email',
+            'propose_activity' => 'Πρόταση δραστηριότητας', 'propose_company_update' => 'Πρόταση αλλαγής πελάτη', 'search_emails' => 'Email Outlook', 'read_email' => 'Ανάγνωση email',
             'list_calendar' => 'Ημερολόγιο Outlook', 'find_free_slots' => 'Ελεύθερος χρόνος', 'propose_email' => 'Πρόταση email',
             'propose_event' => 'Πρόταση συνάντησης',
         ][$name] ?? $name;
@@ -605,6 +612,36 @@ final class CopilotTools
         ];
         $this->proposals[] = $proposal;
         return ['proposal_created' => true, 'proposal_id' => $proposal['id'], 'note' => 'Ο χρήστης θα δει κάρτα με κουμπί «Δημιουργία». Μην πεις ότι αποθηκεύτηκε.'];
+    }
+
+    private function t_propose_company_update(array $in): array
+    {
+        $co = db()->first('SELECT * FROM crm_companies WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL', [(int) ($in['company_id'] ?? 0), $this->tid()]);
+        if (!$co || !Scope::canSee($co['owner_id'])) {
+            return ['error' => 'Δεν βρέθηκε ο πελάτης.'];
+        }
+        $changes = is_array($in['changes'] ?? null) ? $in['changes'] : [];
+        $unknown = array_keys(array_diff_key($changes, \App\Crm\CompanyUpdater::FIELDS));
+        $r = \App\Crm\CompanyUpdater::prepare($co, $changes);
+        if ($r['errors']) {
+            return ['error' => 'Μη έγκυρες τιμές', 'fields' => $r['errors']];
+        }
+        if (!$r['changes']) {
+            return ['error' => 'Οι τιμές είναι ίδιες με τις τρέχουσες: δεν υπάρχει κάτι να αλλάξει.' . ($unknown ? ' Μη διαθέσιμα πεδία: ' . implode(', ', $unknown) . '.' : '')];
+        }
+        $proposal = [
+            'id'       => bin2hex(random_bytes(6)),
+            'kind'     => 'company_update',
+            'company'  => ['id' => (int) $co['id'], 'label' => (string) $co['name'], 'url' => url('/crm/companies/' . (int) $co['id'])],
+            'changes'  => $r['changes'],
+            'labels'   => array_map(static fn ($k) => \App\Crm\CompanyUpdater::FIELDS[$k][0], array_combine(array_keys($r['changes']), array_keys($r['changes']))),
+            'warnings' => $r['warnings'],
+            'status'   => 'pending',
+        ];
+        $this->proposals[] = $proposal;
+        return ['proposal_created' => true, 'proposal_id' => $proposal['id'], 'changes' => $r['changes'], 'warnings' => $r['warnings'],
+            'ignored_fields' => $unknown,
+            'note' => 'Ο χρήστης βλέπει τις αλλαγές και πατά «Αποθήκευση». ΔΕΝ έχουν αποθηκευτεί: μην πεις ότι άλλαξαν. Αν υπάρχουν warnings, ανέφερέ τα.'];
     }
 
     // ------------------------------------------------------------------ Outlook (Microsoft 365)

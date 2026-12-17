@@ -114,3 +114,13 @@
 .cp-source-n { width: 16px; height: 16px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10px; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); }
 .cp-source-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cp-source-h { color: var(--muted); font-size: 11px; white-space: nowrap; }
+
+/* Πρόταση αλλαγής πελάτη: πριν → μετά */
+.cp-changes { display: grid; gap: 4px; font-size: 13px; }
+.cp-change { display: grid; grid-template-columns: minmax(80px, auto) minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: baseline; padding: 4px 0; border-top: 1px dashed var(--border); }
+.cp-change:first-child { border-top: 0; }
+.cp-change-label { color: var(--muted); font-size: 12px; }
+.cp-change-from { color: var(--muted); text-decoration: line-through; word-break: break-word; }
+.cp-change-to { font-weight: 600; word-break: break-word; }
+.cp-change-arrow { color: var(--muted); }
+.cp-warn { color: var(--warning, #b45309); }
