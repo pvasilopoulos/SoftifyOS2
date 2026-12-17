@@ -49,7 +49,26 @@ final class Setup
         'ai_instructions'      => ['', 'Οδηγίες για τις απαντήσεις', 'nullable|max:3000'],
         'ai_kb'                => ['1', 'Γνώση από λυμένα tickets και macros', 'in:0,1'],
         'ai_notes'             => ['1', 'Εσωτερικές σημειώσεις στο πλαίσιο', 'in:0,1'],
+        // Γνωσιακή βάση, πύλη πελατών, αξιολογήσεις (φάση 7)
+        'kb_public'            => ['1', 'Δημόσια γνωσιακή βάση', 'in:0,1'],
+        'portal_enabled'       => ['0', 'Πύλη πελατών', 'in:0,1'],
+        'portal_title'         => ['Κέντρο υποστήριξης', 'Τίτλος πύλης', 'required|max:120'],
+        'portal_intro'         => ['', 'Κείμενο καλωσορίσματος', 'nullable|max:1000'],
+        'portal_access'        => ['contacts', 'Ποιοι συνδέονται', 'in:contacts,requesters'],
+        'portal_new_tickets'   => ['1', 'Νέα αιτήματα από την πύλη', 'in:0,1'],
+        'portal_company'       => ['0', 'Οι επαφές βλέπουν τα αιτήματα όλης της εταιρείας', 'in:0,1'],
+        'portal_attachments'   => ['1', 'Συνημμένα από πελάτες', 'in:0,1'],
+        'portal_close'         => ['1', 'Ο πελάτης μπορεί να κλείσει το αίτημά του', 'in:0,1'],
+        'csat_enabled'         => ['0', 'Αξιολόγηση μετά την επίλυση', 'in:0,1'],
+        'csat_delay_hours'     => ['0', 'Αποστολή μετά από (ώρες)', 'integer|between:0,168'],
+        'csat_scale'           => ['5', 'Κλίμακα', 'in:2,5'],
+        'csat_comment'         => ['1', 'Σχόλιο με την αξιολόγηση', 'in:0,1'],
+        'csat_expire_days'     => ['30', 'Ισχύς συνδέσμου (ημέρες)', 'integer|between:1,365'],
     ];
+
+    /** Ρυθμίσεις της σελίδας «Πύλη, φόρμα & CSAT» */
+    public const PORTAL_KEYS = ['kb_public', 'portal_enabled', 'portal_title', 'portal_intro', 'portal_access', 'portal_new_tickets', 'portal_company',
+        'portal_attachments', 'portal_close', 'csat_enabled', 'csat_delay_hours', 'csat_scale', 'csat_comment', 'csat_expire_days'];
 
     /** Ρυθμίσεις της σελίδας «Χρόνος & χρέωση» (οι υπόλοιπες είναι στα «Γενικά») */
     public const BILLING_KEYS = ['time_tracking', 'time_unit', 'billable_default', 'hourly_rate', 'contract_auto', 'invoice_grouping', 'invoice_round', 'invoice_vat', 'invoice_product_id', 'asset_kinds', 'warranty_alert_days'];

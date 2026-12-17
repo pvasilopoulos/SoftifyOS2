@@ -1,7 +1,7 @@
 <?php
 /**
  * Απλός επεξεργαστής κειμένου (contenteditable) που γράφει HTML σε κρυφό textarea. Ο server καθαρίζει το HTML.
- * @var string $name  @var string $value  @var string $placeholder
+ * @var string $name  @var string $value  @var string $placeholder  @var ?int $max  (μέγιστο μήκος HTML, π.χ. άρθρα γνωσιακής βάσης)
  */
 $id = 'rte-' . substr(md5($name . mt_rand()), 0, 6);
 ?>
@@ -18,6 +18,6 @@ $id = 'rte-' . substr(md5($name . mt_rand()), 0, 6);
         <button type="button" data-cmd="removeFormat" title="Καθαρισμός μορφοποίησης" aria-label="Καθαρισμός μορφοποίησης"><?= icon('x', 13) ?></button>
         <?= $extra ?? '' ?>
     </div>
-    <div class="tk-rte-area" contenteditable="true" role="textbox" aria-multiline="true" id="<?= e($id) ?>" data-placeholder="<?= e($placeholder ?? '') ?>"><?= App\Crm\HtmlSanitizer::clean((string) ($value ?? '')) ?></div>
+    <div class="tk-rte-area" contenteditable="true" role="textbox" aria-multiline="true" id="<?= e($id) ?>" data-placeholder="<?= e($placeholder ?? '') ?>"><?= App\Crm\HtmlSanitizer::clean((string) ($value ?? ''), (int) ($max ?? App\Crm\HtmlSanitizer::MAX)) ?></div>
     <textarea name="<?= e($name) ?>" hidden data-tk-rte-value><?= e((string) ($value ?? '')) ?></textarea>
 </div>

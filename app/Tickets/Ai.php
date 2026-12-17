@@ -370,6 +370,18 @@ final class Ai
                 $sources[(string) $r['number']] = ['label' => $r['number'] . ' · ' . $r['subject'], 'url' => url(Tickets::url((int) $r['id']))];
             }
         }
+        if ($words) {
+            foreach (Kb::search((int) $t['tenant_id'], implode(' ', $words), 'staff', 4) as $r) {
+                $a = db()->first("SELECT a.id, a.title, a.slug, a.body_text, a.visibility FROM kb_articles a LEFT JOIN kb_categories c ON c.id = a.category_id
+                    WHERE a.id = ? AND a.status = 'published' AND a.deleted_at IS NULL", [$r['id']]);
+                if (!$a) {
+                    continue;
+                }
+                $key = 'KB' . $a['id'];
+                $parts[] = "[{$key}] Άρθρο γνωσιακής βάσης «{$a['title']}»" . ($a['visibility'] === 'internal' ? ' (εσωτερικό· όχι σύνδεσμος προς τον πελάτη)' : '') . ":\n" . mb_substr((string) $a['body_text'], 0, 1500);
+                $sources[$key] = ['label' => 'Άρθρο: ' . $a['title'], 'url' => url('/kb/' . $a['id'])];
+            }
+        }
         $uid = (int) \App\Core\Auth::id();
         $macros = array_filter(Macros::forTicket($t, $uid), static fn ($m) => trim(strip_tags((string) $m['body'])) !== '');
         $hits = [];

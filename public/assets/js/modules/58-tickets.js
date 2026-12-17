@@ -670,6 +670,29 @@
             } finally { btn.disabled = false; }
         });
 
+        // Γνωσιακή βάση: σύνδεσμος σε άρθρο που βλέπει ο πελάτης
+        const kb = $('[data-tk-kb]', form);
+        if (kb) {
+            const q = $('[data-tk-kb-q]', kb);
+            const list = $('[data-tk-kb-list]', kb);
+            let timer = 0;
+            const load = async () => {
+                try {
+                    const r = await api(u('/kb/lookup?q=' + encodeURIComponent(q.value.trim())));
+                    list.innerHTML = r.items.length
+                        ? r.items.map((a, i) => `<button type="button" class="tk-kb-item" data-i="${i}"><b>${esc(a.title)}</b>${a.visibility === 'portal' ? ' <small class="muted">· πελάτες πύλης</small>' : ''}<span>${esc(a.excerpt || '')}</span></button>`).join('')
+                        : '<p class="muted small">Δεν βρέθηκαν δημοσιευμένα άρθρα.</p>';
+                    $$('[data-i]', list).forEach((b) => b.addEventListener('click', () => {
+                        const a = r.items[+b.dataset.i];
+                        editor.insert(`<a href="${esc(a.url)}">${esc(a.title)}</a>&nbsp;`);
+                        kb.open = false;
+                    }));
+                } catch (err) { toast(err.message, 'error'); }
+            };
+            kb.addEventListener('toggle', () => { if (kb.open) { load(); q.focus(); } });
+            q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 250); });
+        }
+
         // Παράθεση μηνύματος
         $$('[data-tk-quote]').forEach((b) => b.addEventListener('click', () => {
             const art = $(`#m${b.dataset.tkQuote}`);

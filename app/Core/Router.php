@@ -72,7 +72,8 @@ final class Router
                 }
             }
             // CSRF για κάθε μέθοδο που αλλάζει δεδομένα (εκτός Bearer token)
-            if (!in_array($method, ['GET', 'HEAD', 'OPTIONS'], true) && !Auth::viaToken() && !Csrf::verify()) {
+            // (οι δημόσιες φόρμες για ενσωμάτωση σε άλλους ιστότοπους, «nocsrf», ελέγχουν δικό τους υπογεγραμμένο token)
+            if (!in_array($method, ['GET', 'HEAD', 'OPTIONS'], true) && !Auth::viaToken() && !in_array('nocsrf', $route['middleware'], true) && !Csrf::verify()) {
                 abort(419, 'Η σελίδα έληξε. Ανανεώστε και δοκιμάστε ξανά.');
             }
 

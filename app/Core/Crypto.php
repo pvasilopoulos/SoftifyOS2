@@ -43,6 +43,12 @@ final class Crypto
         return $plain === false ? null : $plain;
     }
 
+    /** HMAC-SHA256 με κλειδί που παράγεται από το κλειδί της εφαρμογής (υπογραφή δημόσιων tokens) */
+    public static function mac(string $data, string $purpose = 'mac'): string
+    {
+        return hash_hmac('sha256', $data, hash_hmac('sha256', $purpose, self::key(), true));
+    }
+
     private static function key(): string
     {
         if (self::$key !== null) {

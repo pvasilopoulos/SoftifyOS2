@@ -80,6 +80,9 @@ $eventText = static function (array $ev) use ($memberName): string {
         'time_deleted'        => 'Διέγραψε χρόνο ' . $ev['from_value'],
         'invoiced'            => 'Ο χρόνος τιμολογήθηκε (' . $ev['to_value'] . ')',
         'ai_classified'       => 'Αυτόματη ταξινόμηση SoftiAI: ' . $ev['to_value'],
+        'csat_sent'           => 'Στάλθηκε αίτημα αξιολόγησης στον πελάτη',
+        'csat'                => 'Ο πελάτης αξιολόγησε την εξυπηρέτηση: ' . $ev['to_value'] . '/5',
+        'portal_closed'       => 'Ο πελάτης σημείωσε το αίτημα ως επιλυμένο (πύλη)',
         default               => $ev['action'] . ($ev['to_value'] ? ': ' . $ev['to_value'] : ''),
     });
 };
@@ -251,6 +254,13 @@ $replyTo = $t['requester_email'] ?: '';
                                 <?php foreach ($macroList as $mc): ?><option value="<?= (int) $mc['id'] ?>" title="<?= e(mb_substr((string) $mc['body'], 0, 200)) ?>"><?= e($mc['name']) ?><?= $mc['actions'] && $mc['actions'] !== '[]' ? ' ⚡' : '' ?></option><?php endforeach; ?>
                             </select>
                         <?php endif; ?>
+                        <details class="tk-ai-draft" data-tk-kb>
+                            <summary class="btn btn-ghost btn-sm" title="Σύνδεσμος σε άρθρο της γνωσιακής βάσης"><?= icon('book', 14) ?> Άρθρο</summary>
+                            <div class="tk-ai-pop">
+                                <input class="input input-sm" type="search" data-tk-kb-q placeholder="Αναζήτηση άρθρου…" aria-label="Αναζήτηση άρθρου γνωσιακής βάσης">
+                                <div class="tk-kb-list" data-tk-kb-list></div>
+                            </div>
+                        </details>
                         <?php if ($ai !== null): ?>
                             <details class="tk-ai-draft" data-tk-ai-draft>
                                 <summary class="btn btn-ghost btn-sm" title="Πρόταση απάντησης από το SoftiAI"><?= icon('sparkles', 14) ?> Πρόταση</summary>
@@ -435,7 +445,8 @@ $replyTo = $t['requester_email'] ?: '';
                     <?php if ($t['first_responded_at']): ?><div><span class="muted">Πρώτη απάντηση</span> <b><?= e(format_date($t['first_responded_at'])) ?></b></div><?php endif; ?>
                     <?php if ($t['resolved_at']): ?><div><span class="muted">Επιλύθηκε</span> <b><?= e(format_date($t['resolved_at'])) ?></b></div><?php endif; ?>
                     <?php if ($t['reopened']): ?><div><span class="muted">Ξανάνοιξε</span> <b><?= (int) $t['reopened'] ?>×</b></div><?php endif; ?>
-                    <?php if ($t['csat_score'] !== null): ?><div><span class="muted">Αξιολόγηση</span> <b><?= (int) $t['csat_score'] ?>/5</b></div><?php endif; ?>
+                    <?php if ($t['csat_score'] !== null): ?><div><span class="muted">Αξιολόγηση</span> <b class="tk-csat is-<?= (int) $t['csat_score'] >= 4 ? 'good' : ((int) $t['csat_score'] === 3 ? 'mid' : 'bad') ?>"><?= (int) $t['csat_score'] ?>/5</b></div>
+                        <?php if ($t['csat_comment']): ?><blockquote class="tk-csat-comment">«<?= e((string) $t['csat_comment']) ?>»</blockquote><?php endif; ?><?php endif; ?>
                 </div>
             </section>
         </aside>

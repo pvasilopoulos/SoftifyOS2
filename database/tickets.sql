@@ -650,3 +650,119 @@ CREATE TABLE IF NOT EXISTS ticket_ai (
     UNIQUE KEY uq_tai_ticket_kind (ticket_id, kind),
     KEY idx_tai_tenant (tenant_id, kind)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------------ Γνωσιακή βάση, πύλη πελατών, φόρμα, CSAT (Φάση 7)
+
+-- Κατηγορίες και άρθρα. Ορατότητα: public (όλοι), portal (συνδεδεμένοι πελάτες), internal (μόνο η ομάδα)
+CREATE TABLE IF NOT EXISTS kb_categories (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    name        VARCHAR(120) NOT NULL,
+    description VARCHAR(255) NULL,
+    icon        VARCHAR(30) NULL,
+    visibility  VARCHAR(10) NOT NULL DEFAULT 'public',
+    sort        INT NOT NULL DEFAULT 0,
+    created_at  DATETIME NOT NULL,
+    KEY idx_kbc_tenant (tenant_id, sort)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS kb_articles (
+    id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id    INT UNSIGNED NOT NULL,
+    category_id  INT UNSIGNED NULL,
+    title        VARCHAR(200) NOT NULL,
+    slug         VARCHAR(190) NOT NULL,
+    excerpt      VARCHAR(300) NULL,
+    body_html    MEDIUMTEXT NOT NULL,
+    body_text    MEDIUMTEXT NOT NULL,
+    keywords     VARCHAR(255) NULL,
+    status       VARCHAR(10) NOT NULL DEFAULT 'draft',
+    visibility   VARCHAR(10) NOT NULL DEFAULT 'public',
+    pinned       TINYINT(1) NOT NULL DEFAULT 0,
+    views        INT UNSIGNED NOT NULL DEFAULT 0,
+    helpful_yes  INT UNSIGNED NOT NULL DEFAULT 0,
+    helpful_no   INT UNSIGNED NOT NULL DEFAULT 0,
+    author_id    INT UNSIGNED NULL,
+    updated_by   INT UNSIGNED NULL,
+    published_at DATETIME NULL,
+    created_at   DATETIME NOT NULL,
+    updated_at   DATETIME NULL,
+    deleted_at   DATETIME NULL,
+    UNIQUE KEY uq_kba_slug (tenant_id, slug),
+    KEY idx_kba_list (tenant_id, deleted_at, status, category_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Σύνδεσμοι σύνδεσης στην πύλη (μόνο το hash του token, μιας χρήσης, 30 λεπτά)
+CREATE TABLE IF NOT EXISTS ticket_portal_tokens (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    email       VARCHAR(190) NOT NULL,
+    token_hash  CHAR(64) NOT NULL,
+    expires_at  DATETIME NOT NULL,
+    used_at     DATETIME NULL,
+    ip          VARCHAR(45) NULL,
+    created_at  DATETIME NOT NULL,
+    UNIQUE KEY uq_tpt_hash (token_hash),
+    KEY idx_tpt_email (tenant_id, email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Φόρμες επικοινωνίας για ιστοσελίδες (σύνδεσμος ή ενσωμάτωση σε iframe)
+CREATE TABLE IF NOT EXISTS ticket_forms (
+    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id       INT UNSIGNED NOT NULL,
+    public_key      CHAR(20) NOT NULL,
+    name            VARCHAR(120) NOT NULL,
+    title           VARCHAR(160) NULL,
+    intro           VARCHAR(1000) NULL,
+    department_id   INT UNSIGNED NULL,
+    type_id         INT UNSIGNED NULL,
+    priority_id     INT UNSIGNED NULL,
+    ask_phone       TINYINT(1) NOT NULL DEFAULT 0,
+    ask_company     TINYINT(1) NOT NULL DEFAULT 0,
+    ask_category    TINYINT(1) NOT NULL DEFAULT 1,
+    custom_fields   TINYINT(1) NOT NULL DEFAULT 1,
+    success_message VARCHAR(1000) NULL,
+    allowed_domains VARCHAR(1000) NULL,
+    active          TINYINT(1) NOT NULL DEFAULT 1,
+    submissions     INT UNSIGNED NOT NULL DEFAULT 0,
+    created_at      DATETIME NOT NULL,
+    updated_at      DATETIME NULL,
+    UNIQUE KEY uq_tform_key (public_key),
+    KEY idx_tform_tenant (tenant_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Αξιολογήσεις (CSAT): μία ανά ticket, με token μιας χρήσης (αποθηκεύεται μόνο το hash)
+CREATE TABLE IF NOT EXISTS ticket_surveys (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    tenant_id   INT UNSIGNED NOT NULL,
+    ticket_id   INT UNSIGNED NOT NULL,
+    token_hash  CHAR(64) NOT NULL,
+    agent_id    INT UNSIGNED NULL,
+    email       VARCHAR(190) NULL,
+    send_at     DATETIME NOT NULL,
+    sent_at     DATETIME NULL,
+    score       TINYINT NULL,
+    comment     VARCHAR(1000) NULL,
+    answered_at DATETIME NULL,
+    created_at  DATETIME NOT NULL,
+    UNIQUE KEY uq_tsv_ticket (ticket_id),
+    UNIQUE KEY uq_tsv_hash (token_hash),
+    KEY idx_tsv_tenant (tenant_id, answered_at),
+    KEY idx_tsv_due (sent_at, send_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Όρια αιτημάτων στις δημόσιες σελίδες (σύνδεση, φόρμα, αξιολόγηση…)
+CREATE TABLE IF NOT EXISTS ticket_public_hits (
+    id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    bucket      VARCHAR(80) NOT NULL,
+    created_at  DATETIME NOT NULL,
+    KEY idx_tph_bucket (bucket, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO permissions (name, label, description, module, is_system) VALUES
+('tickets.kb', 'Γνωσιακή βάση', 'Συγγραφή, δημοσίευση και διαγραφή άρθρων της γνωσιακής βάσης', 'tickets', 1);
+
+INSERT IGNORE INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id FROM roles r JOIN permissions p ON p.name = 'tickets.kb'
+WHERE r.name IN ('admin', 'org_owner', 'manager', 'sales_manager')
+  AND NOT EXISTS (SELECT 1 FROM role_permissions x JOIN permissions px ON px.id = x.permission_id WHERE px.name = 'tickets.kb');

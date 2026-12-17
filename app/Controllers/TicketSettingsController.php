@@ -41,7 +41,7 @@ final class TicketSettingsController extends CrmController
     ];
 
     /** Ενότητες που έχουν ήδη σελίδα (οι υπόλοιπες προστίθενται ανά φάση) */
-    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'templates', 'macros', 'hours', 'rules', 'fields', 'billing', 'ai'];
+    public const READY = ['', 'departments', 'lists', 'agents', 'email', 'templates', 'macros', 'hours', 'rules', 'fields', 'billing', 'ai', 'portal'];
 
     private function nav(string $active, array $data = []): array
     {
@@ -73,7 +73,7 @@ final class TicketSettingsController extends CrmController
         $this->guard();
         $rules = [];
         $input = [];
-        foreach (array_diff_key(Setup::SETTINGS, array_flip(array_merge(Setup::BILLING_KEYS, Setup::AI_KEYS))) as $k => [$def, , $rule]) {
+        foreach (array_diff_key(Setup::SETTINGS, array_flip(array_merge(Setup::BILLING_KEYS, Setup::AI_KEYS, Setup::PORTAL_KEYS))) as $k => [$def, , $rule]) {
             $input[$k] = isset($_POST[$k]) ? trim((string) $_POST[$k]) : (str_contains($rule, 'in:0,1') ? '0' : $def);
             $rules[$k] = $rule;
         }
@@ -195,6 +195,109 @@ final class TicketSettingsController extends CrmController
         }
         Session::toast('success', 'Οι ρυθμίσεις αποθηκεύτηκαν.');
         redirect('/settings/tickets/ai');
+    }
+
+    // ================================================================== πύλη, φόρμες, αξιολογήσεις
+
+    public function portal(): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        Setup::ensure($tid);
+        $forms = db()->all('SELECT * FROM ticket_forms WHERE tenant_id = ? ORDER BY name', [$tid]);
+        $slug = (string) db()->value('SELECT slug FROM tenants WHERE id = ?', [$tid]);
+        $since = date('Y-m-d H:i:s', strtotime('-30 days'));
+        view('tickets/settings/portal', $this->nav('portal', ['title' => 'Πύλη, φόρμα & CSAT', 'values' => Setup::all($tid), 'forms' => $forms,
+            'helpPath' => '/help/' . rawurlencode($slug), 'helpAbs' => \App\Tickets\Portal::absolute('/help/' . rawurlencode($slug)),
+            'appUrl' => (string) setting('app_url', ''), 'edit' => (int) input('form', 0),
+            'stats' => \App\Tickets\Csat::stats($tid, $since), 'recent' => \App\Tickets\Csat::recent($tid, 8),
+            'portalCats' => (int) db()->value('SELECT COUNT(*) FROM ticket_categories WHERE tenant_id = ? AND active = 1 AND portal = 1', [$tid]),
+            'portalFields' => (int) db()->value('SELECT COUNT(*) FROM ticket_fields WHERE tenant_id = ? AND active = 1 AND portal = 1', [$tid]),
+            'kbCount' => (int) db()->value("SELECT COUNT(*) FROM kb_articles WHERE tenant_id = ? AND deleted_at IS NULL AND status = 'published'", [$tid])]));
+    }
+
+    public function savePortal(): void
+    {
+        $this->guard();
+        $rules = [];
+        $input = [];
+        foreach (Setup::PORTAL_KEYS as $k) {
+            [$def, , $rule] = Setup::SETTINGS[$k];
+            $input[$k] = isset($_POST[$k]) ? trim((string) $_POST[$k]) : (str_contains($rule, 'in:0,1') ? '0' : $def);
+            $rules[$k] = $rule;
+        }
+        $v = new Validator($input, $rules);
+        if ($v->fails()) {
+            Session::flash('_errors', $v->errors());
+            Session::flash('_old', $input);
+            Session::toast('error', 'Ελέγξτε τα πεδία.');
+            back();
+        }
+        $tid = $this->tid();
+        $before = [];
+        foreach ($input as $k => $val) {
+            $before[$k] = Setup::get($k, $tid);
+            if ($before[$k] !== $val) {
+                Setup::set($k, $val, $tid);
+            }
+        }
+        if ($diff = Audit::diff($before, $input, array_keys($input))) {
+            Audit::log('tickets.settings', 'Ρυθμίσεις πύλης πελατών / αξιολογήσεων', null, null, ['changes' => $diff]);
+        }
+        Session::toast('success', 'Οι ρυθμίσεις αποθηκεύτηκαν.');
+        redirect('/settings/tickets/portal');
+    }
+
+    public function saveForm(): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        $id = (int) input('id', 0);
+        $existing = $id ? db()->first('SELECT * FROM ticket_forms WHERE id = ? AND tenant_id = ?', [$id, $tid]) : null;
+        $d = [
+            'name' => mb_substr(trim((string) input('name', '')), 0, 120), 'title' => mb_substr(trim((string) input('title', '')), 0, 160) ?: null,
+            'intro' => mb_substr(trim((string) input('intro', '')), 0, 1000) ?: null,
+            'department_id' => Lists::one('departments', (int) input('department_id', 0)) ? (int) input('department_id') : null,
+            'type_id' => Lists::one('types', (int) input('type_id', 0)) ? (int) input('type_id') : null,
+            'priority_id' => Lists::one('priorities', (int) input('priority_id', 0)) ? (int) input('priority_id') : null,
+            'ask_phone' => input('ask_phone') === '1' ? 1 : 0, 'ask_company' => input('ask_company') === '1' ? 1 : 0,
+            'ask_category' => input('ask_category') === '1' ? 1 : 0, 'custom_fields' => input('custom_fields') === '1' ? 1 : 0,
+            'success_message' => mb_substr(trim((string) input('success_message', '')), 0, 1000) ?: null,
+            'allowed_domains' => mb_substr(trim((string) input('allowed_domains', '')), 0, 1000) ?: null,
+            'active' => input('active') === '1' ? 1 : 0, 'updated_at' => now(),
+        ];
+        if ($d['name'] === '') {
+            Session::flash('_errors', ['form_name' => 'Συμπληρώστε το όνομα της φόρμας.']);
+            Session::toast('error', 'Ελέγξτε τα πεδία.');
+            redirect('/settings/tickets/portal?form=' . ($existing ? $existing['id'] : -1) . '#forms');
+        }
+        // μόνο έγκυροι ιστότοποι (https://host) μένουν στη λίστα ενσωμάτωσης
+        if ($d['allowed_domains'] !== null) {
+            $d['allowed_domains'] = implode("\n", \App\Tickets\Portal::frameOrigins($d)) ?: null;
+        }
+        if ($existing) {
+            db()->update('ticket_forms', $d, 'id = ? AND tenant_id = ?', [$existing['id'], $tid]);
+            $id = (int) $existing['id'];
+        } else {
+            $id = db()->insert('ticket_forms', $d + ['tenant_id' => $tid, 'public_key' => \App\Tickets\Portal::newFormKey(), 'created_at' => now()]);
+        }
+        Audit::log('tickets.settings', ($existing ? 'Αλλαγή' : 'Νέα') . ' φόρμα επικοινωνίας: ' . $d['name'], 'ticket_form', $id);
+        Session::toast('success', 'Η φόρμα αποθηκεύτηκε.');
+        redirect('/settings/tickets/portal?form=' . $id . '#forms');
+    }
+
+    public function deleteForm(string $id): void
+    {
+        $this->guard();
+        $tid = $this->tid();
+        $f = db()->first('SELECT * FROM ticket_forms WHERE id = ? AND tenant_id = ?', [(int) $id, $tid]);
+        if (!$f) {
+            abort(404);
+        }
+        db()->query('DELETE FROM ticket_forms WHERE id = ? AND tenant_id = ?', [$f['id'], $tid]);
+        Audit::log('tickets.settings', 'Διαγραφή φόρμας επικοινωνίας: ' . $f['name'], 'ticket_form', (int) $f['id']);
+        Session::toast('success', 'Η φόρμα διαγράφηκε.');
+        redirect('/settings/tickets/portal#forms');
     }
 
     // ================================================================== τμήματα

@@ -336,3 +336,54 @@
     background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius, 10px); box-shadow: var(--shadow-lg); }
 .tk-ai-pop-row { display: flex; gap: 6px; }
 .tk-ai-pop-row select { flex: 1; min-width: 0; }
+
+/* ---------------------------------------------------------------- Φάση 7: γνωσιακή βάση, CSAT */
+.kb-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
+.kb-cats { padding: 8px; display: flex; flex-direction: column; gap: 2px; }
+.kb-cats .tk-queue em { margin-left: auto; font-style: normal; color: var(--muted); font-size: 12px; }
+.kb-cat-form { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 8px; }
+.kb-cat-form summary { cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 6px 8px; font-size: 13px; color: var(--text-2); border-radius: 8px; }
+.kb-cat-form summary:hover { background: var(--surface-3); }
+.kb-cat-form form { padding: 8px 4px 4px; }
+.kb-row2 { display: grid; grid-template-columns: 1fr 70px; gap: 6px; }
+.kb-table td:first-child { min-width: 260px; }
+.kb-excerpt { max-width: 520px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kb-show { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+.kb-prose { line-height: 1.65; overflow-wrap: anywhere; }
+.kb-prose img { max-width: 100%; height: auto; }
+.kb-meta dl { margin: 0; display: grid; gap: 4px; }
+.kb-meta dt { color: var(--muted); margin-top: 6px; }
+.kb-meta dd { margin: 0; }
+.kb-meta code { font-size: 11.5px; word-break: break-all; }
+.kb-edit { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.kb-edit .tk-rte-area { min-height: 320px; }
+.kb-side { position: sticky; top: 76px; }
+.tk-kb-list { display: flex; flex-direction: column; gap: 2px; max-height: 260px; overflow-y: auto; min-width: 300px; }
+.tk-kb-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; font: inherit; font-size: 13px; }
+.tk-kb-item:hover { background: var(--surface-3); }
+.tk-kb-item span { color: var(--muted); font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tk-csat { display: inline-flex; padding: 1px 8px; border-radius: 999px; font-weight: 600; font-size: 12px; }
+.tk-csat.is-good { background: var(--success-soft); color: #047857; }
+.tk-csat.is-mid { background: var(--warning-soft); color: #b45309; }
+.tk-csat.is-bad { background: var(--danger-soft); color: #b91c1c; }
+.tk-csat-comment { margin: 4px 0 0; padding: 4px 10px; border-left: 3px solid var(--border-strong); color: var(--text-2); font-style: italic; }
+.tk-csat-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.tk-csat-stats > div { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.tk-csat-stats b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.tk-csat-stats span { color: var(--muted); font-size: 12px; }
+.tk-form-edit { border-top: 1px solid var(--border); padding-top: 14px; }
+.tk-form-edit h4 { margin: 0; }
+.tk-checks { display: flex; flex-direction: column; gap: 4px; }
+.tk-code { font-family: var(--mono); font-size: 12px; }
+.tks-num { max-width: 110px; }
+.hc-row-actions { display: flex; gap: 8px; }
+@media (max-width: 1100px) {
+    .kb-layout { grid-template-columns: 1fr; }
+    .kb-cats { flex-direction: row; flex-wrap: wrap; }
+    .kb-cat-form { flex-basis: 100%; }
+}
+@media (max-width: 900px) {
+    .kb-show, .kb-edit { grid-template-columns: 1fr; }
+    .kb-side { position: static; }
+    .tk-csat-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

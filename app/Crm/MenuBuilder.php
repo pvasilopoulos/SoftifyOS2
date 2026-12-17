@@ -84,6 +84,7 @@ final class MenuBuilder
                 ['/tickets', 'inbox', 'Tickets', 'tickets.view'],
                 ['/contracts', 'file', 'Συμβόλαια', 'tickets.contracts'],
                 ['/equipment', 'package', 'Εξοπλισμός', 'tickets.view'],
+                ['/kb', 'book', 'Γνωσιακή βάση', 'tickets.view'],
             ] : [],
             // Μαζικές εργασίες στο παρασκήνιο
             'Εργασίες' => $crm && \App\Integrations\Registry::available() ? [

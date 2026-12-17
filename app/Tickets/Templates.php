@@ -40,7 +40,8 @@ final class Templates
     {
         $agentId ??= $t['assignee_id'] ? (int) $t['assignee_id'] : null;
         $customer = $t['requester_name'] ?: ($t['contact_id'] ? (string) db()->value("SELECT CONCAT_WS(' ', first_name, last_name) FROM crm_contacts WHERE id = ?", [$t['contact_id']]) : '');
-        return [
+        // οι τιμές του $extra (π.χ. {survey.link}) υπερισχύουν των κενών προεπιλογών
+        return array_replace([
             '{ticket.number}' => (string) $t['number'], '{ticket.subject}' => (string) $t['subject'],
             '{ticket.status}' => Lists::name('statuses', $t['status_id'], ''), '{ticket.priority}' => Lists::name('priorities', $t['priority_id'], ''),
             '{ticket.department}' => Lists::name('departments', $t['department_id'], ''),
@@ -50,7 +51,7 @@ final class Templates
             '{sla.due}' => !empty($t['resolution_due']) ? format_date((string) $t['resolution_due']) : '',
             '{org.name}' => (string) (db()->value('SELECT name FROM tenants WHERE id = ?', [$t['tenant_id']]) ?: ''),
             '{portal.link}' => '', '{survey.link}' => '',
-        ] + $extra;
+        ], $extra);
     }
 
     /** Πρότυπο (του τμήματος, αλλιώς γενικό, αλλιώς προεπιλογή). null αν είναι ανενεργό. */
@@ -76,8 +77,13 @@ final class Templates
         if (!$tpl) {
             return null;
         }
-        $vars = self::vars($t, null, $extra);
-        $subject = trim((string) preg_replace('/[\r\n]+/', ' ', strtr($tpl['subject'], $vars)));
+        return self::format($tpl, self::vars($t, null, $extra));
+    }
+
+    /** [θέμα, html] προτύπου με τις τιμές των μεταβλητών (και για email χωρίς ticket, π.χ. σύνδεσμος πύλης) */
+    public static function format(array $tpl, array $vars): array
+    {
+        $subject = trim((string) preg_replace('/[\r\n]+/', ' ', strtr($tpl['subject'], array_map(static fn ($v) => (string) $v, $vars))));
         $html = '';
         foreach (preg_split("/\n{2,}/", trim(str_replace("\r", '', $tpl['body']))) ?: [] as $p) {
             $p = e(strtr($p, array_map(static fn ($v) => (string) $v, $vars)));

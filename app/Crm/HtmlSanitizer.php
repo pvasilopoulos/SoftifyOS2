@@ -32,9 +32,9 @@ final class HtmlSanitizer
         'textarea', 'select', 'option', 'svg', 'math', 'template', 'noscript', 'link', 'meta', 'base', 'head', 'title', 'audio', 'video', 'source', 'canvas', 'dialog'];
     private const VAR = '\{\{\{?\s*[a-z0-9_.]+\s*\}?\}\}';
 
-    public static function clean(string $html): string
+    public static function clean(string $html, int $max = self::MAX): string
     {
-        $html = mb_substr($html, 0, self::MAX);
+        $html = mb_substr($html, 0, $max);
         if (trim($html) === '') {
             return '';
         }
